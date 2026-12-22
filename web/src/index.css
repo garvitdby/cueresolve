@@ -1,0 +1,29 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/anek-latin';
+@import '@fontsource-variable/anek-devanagari';
+
+/* Spike tape on a stage floor: tape colours mark places and departments, blue is the working light. */
+@theme {
+  --font-sans: 'Anek Latin Variable', 'Anek Devanagari Variable', system-ui, sans-serif;
+
+  --color-floor: #e9edf2;
+  --color-sheet: #ffffff;
+  --color-ink: #1b2a4a;
+  --color-ink-soft: #52607c;
+  --color-line: #c6cfdb;
+  --color-cue: #2450c8;
+
+  --color-tape-yellow: #f2c230;
+  --color-tape-pink: #e0457b;
+  --color-tape-green: #23875a;
+}
+
+@layer base {
+  body {
+    @apply bg-floor font-sans text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-cue);
+    outline-offset: 2px;
+  }
+}

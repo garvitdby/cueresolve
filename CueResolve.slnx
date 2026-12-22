@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CueResolve.Api/CueResolve.Api.csproj" />
+    <Project Path="src/CueResolve.Application/CueResolve.Application.csproj" />
+    <Project Path="src/CueResolve.Domain/CueResolve.Domain.csproj" />
+    <Project Path="src/CueResolve.Infrastructure/CueResolve.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CueResolve.IntegrationTests/CueResolve.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
