@@ -30,37 +30,37 @@ export function ServerStatus() {
 
   return (
     <div role="status" className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2">
-      <span
-        aria-hidden
-        className={`size-3 ${data ? 'bg-tape-green' : isError ? 'bg-tape-pink' : 'bg-tape-yellow motion-safe:animate-pulse'}`}
-      />
-      {data && (
-        <p>
-          Connected. Database time is{' '}
-          <time dateTime={data.databaseTime} className="font-semibold tabular-nums">
-            {new Date(data.databaseTime).toLocaleTimeString('en-IN', {
-              timeZone: 'Asia/Kolkata',
-              hour: 'numeric',
-              minute: '2-digit',
-            })}
-          </time>{' '}
-          in India.
-        </p>
-      )}
-      {isWaiting && (
-        <p>{isSlow ? 'Waking the server. This takes about a minute after a quiet spell.' : 'Connecting…'}</p>
-      )}
+      <div className="flex items-center gap-x-3">
+        <span
+          aria-hidden
+          className={`size-3 shrink-0 ${data ? 'bg-tape-green' : isError ? 'bg-tape-pink' : 'bg-tape-yellow motion-safe:animate-pulse'}`}
+        />
+        {data && (
+          <p>
+            Connected. Database time is{' '}
+            <time dateTime={data.databaseTime} className="font-semibold tabular-nums">
+              {new Date(data.databaseTime).toLocaleTimeString('en-IN', {
+                timeZone: 'Asia/Kolkata',
+                hour: 'numeric',
+                minute: '2-digit',
+              })}
+            </time>{' '}
+            in India.
+          </p>
+        )}
+        {isWaiting && (
+          <p>{isSlow ? 'Waking the server. This takes about a minute after a quiet spell.' : 'Connecting…'}</p>
+        )}
+        {isError && <p>The server did not respond. Check your connection, then try again.</p>}
+      </div>
       {isError && (
-        <>
-          <p>The server did not respond. Check your connection, then try again.</p>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className="min-h-11 rounded bg-cue px-4 font-semibold text-white"
-          >
-            Try again
-          </button>
-        </>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="min-h-11 rounded bg-cue px-4 font-semibold text-white"
+        >
+          Try again
+        </button>
       )}
     </div>
   )
