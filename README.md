@@ -24,6 +24,24 @@ cp .dev.vars.example .dev.vars
 npm run dev
 ```
 
+### Google sign-in
+
+The app runs without it, but nobody can sign in. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create an OAuth client of type "Web application" with these redirect URIs:
+
+```
+http://localhost:5173/api/auth/google/callback
+https://<your domain>/api/auth/google/callback
+```
+
+Then store its ID and secret outside the repo:
+
+```
+dotnet user-secrets set "Google:ClientId" "<id>" --project src/CueResolve.Api
+dotnet user-secrets set "Google:ClientSecret" "<secret>" --project src/CueResolve.Api
+```
+
+In production, set `Google__ClientId` and `Google__ClientSecret` as environment variables. The API will not start without them.
+
 ## Test
 
 ```

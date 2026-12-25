@@ -16,6 +16,6 @@ public static class StatusEndpoints
                 .SingleAsync(ct);
             var migrations = await db.Database.GetAppliedMigrationsAsync(ct);
             return new StatusResponse(time, migrations.LastOrDefault() ?? "none");
-        }).WithName("GetStatus");
+        }).AllowAnonymous().WithName("GetStatus");
     }
 }
