@@ -1,19 +1,17 @@
 # Notes
 
-Updated 2026-12-23. Setup, test and migration commands are in `README.md`.
+Updated 2026-12-26. Setup, test and migration commands are in `README.md`.
 
 ## Done
-- Phase 0 code is on `main` (3cb3679) in the public repo `garvitdby/cueresolve`; CI passed (api, web, secrets), 2026-12-22.
-- Tests, 2026-12-22: API integration 5/5, Worker proxy 3/3.
-- API is live on Render at `https://cueresolve-api.onrender.com`, checked 2026-12-22: `/health` 200; `/api/status` 403 without the secret or with a wrong one, 200 with it, returning Neon's time.
-- Neon has the first migration applied (`20261222101737_InitialCreate`).
-- Website and proxy are live at `https://cueresolve.garvitdubey.me`, deployed 2026-12-23 with the user's approval. The page shows a time read from Neon through the proxy, checked at 1280 and 375 px: no errors, no sideways scrolling.
-- Waking state checked on the live page during a real Render cold start, 2026-12-23: 502s, waking message, then connected by itself after about 35 seconds, at both widths.
+- Phase 0 is closed: built, deployed, and tried by the user on a computer and phone (confirmed 2026-12-26). Public repo: `garvitdby/cueresolve`.
+- The phone layout fix (93f6c65) and these notes were approved for merging from `phase-0-finish` into `main`, 2026-12-26.
+- Tests: Worker proxy 3/3, lint and web build passed, 2026-12-23. API integration 5/5, 2026-12-22 (API code unchanged since).
+- API live at `https://cueresolve-api.onrender.com`, 2026-12-23: `/health` 200; `/api/status` 403 without the secret, 200 with it.
+- Website and proxy live at `https://cueresolve.garvitdubey.me`, last deployed 2026-12-23 from the code in 93f6c65. At 1280 and 375 px it shows a time read from Neon, with no sideways scrolling.
+- Real Render cold start seen on the live page, 2026-12-23: 502s, waking message, then connected by itself after about 35 seconds.
 
 ## Next
-1. The user tries the live site on a computer and phone, and confirms in the Render dashboard that `cueresolve-api` is on the Free instance type (it does sleep, but stayed awake after 16 and 25 idle minutes on 2026-12-23).
-2. Merge branch `phase-0-finish` (phone layout fix, already deployed, and these notes) into `main`; ask before pushing. Phase 0 is then closed.
-3. Phase 1: Google sign-in, organizations, invites, roles, tenant isolation, contacts, activity log. Needs a Google OAuth client ID and secret from the user, entered as secrets. Add the unit test project here.
+1. Phase 1, on a new branch: Google sign-in, organizations, invites, roles, tenant isolation, contacts, activity log. Needs a Google OAuth client ID and secret, which the user enters as secrets (never in chat); the user was promised directions on where. Add the unit test project here.
 
 ## Decisions made in chat
 - Name: CueResolve. Subdomain: `cueresolve.garvitdubey.me`. Repo: public.
@@ -33,7 +31,7 @@ Updated 2026-12-23. Setup, test and migration commands are in `README.md`.
 - Local Postgres uses port 5434. Local and test databases run Postgres 18 to match Neon.
 
 ## Hosting settings
-- **Render:** web service `cueresolve-api`, Docker, health check path `/health`. The user was told to pick Free, branch `main` and Singapore (same region as Neon); those choices were not checked in the dashboard. Variables: `ConnectionStrings__Default`, `Proxy__Secret`.
+- **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. The user was told to pick branch `main` and Singapore (same region as Neon); those two were not checked, nor was the auto-deploy setting. It does sleep when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start. Variables: `ConnectionStrings__Default`, `Proxy__Secret`.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
 - **Connection string:** Neon's direct (not pooled) connection in .NET format, plus `;GSS Encryption Mode=Disable` to silence a harmless Kerberos warning.
 - **Cloudflare:** Worker name, domain and `API_ORIGIN` are in `web/cloudflare.config.ts`. `PROXY_SECRET` must equal Render's `Proxy__Secret`. Deploy from `web/`: `npx cf deploy --secrets-file ../.env.proxy` (`cf` is a project dependency, not a global command).
