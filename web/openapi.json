@@ -24,10 +24,81 @@
           }
         }
       }
+    },
+    "/api/auth/session": {
+      "get": {
+        "tags": [
+          "AuthEndpoints"
+        ],
+        "operationId": "GetSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sign-out": {
+      "post": {
+        "tags": [
+          "AuthEndpoints"
+        ],
+        "operationId": "SignOut",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "SessionResponse": {
+        "required": [
+          "user"
+        ],
+        "type": "object",
+        "properties": {
+          "user": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SessionUser"
+              }
+            ]
+          }
+        }
+      },
+      "SessionUser": {
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        }
+      },
       "StatusResponse": {
         "required": [
           "databaseTime",
@@ -49,6 +120,9 @@
   "tags": [
     {
       "name": "CueResolve.Api"
+    },
+    {
+      "name": "AuthEndpoints"
     }
   ]
 }

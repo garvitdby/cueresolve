@@ -18,7 +18,9 @@ public class SkeletonTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.NotNull(status);
         Assert.InRange(status.DatabaseTime, DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddMinutes(5));
-        Assert.EndsWith("InitialCreate", status.SchemaVersion);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Equal(db.Database.GetMigrations().Last(), status.SchemaVersion);
     }
 
     [Fact]

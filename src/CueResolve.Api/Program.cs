@@ -1,6 +1,8 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using CueResolve.Api.Auth;
 using CueResolve.Api.Proxy;
+using CueResolve.Api.Security;
 using CueResolve.Api.Status;
 using CueResolve.Infrastructure;
 using CueResolve.Infrastructure.Persistence;
@@ -16,11 +18,16 @@ if (builder.Environment.IsProduction() && !isGeneratingOpenApi)
         throw new InvalidOperationException("Proxy:Secret must be set in production.");
     if (string.IsNullOrEmpty(builder.Configuration.GetConnectionString("Default")))
         throw new InvalidOperationException("ConnectionStrings:Default must be set in production.");
+    if (string.IsNullOrEmpty(builder.Configuration[AuthSetup.ClientIdKey])
+        || string.IsNullOrEmpty(builder.Configuration[AuthSetup.ClientSecretKey]))
+        throw new InvalidOperationException("Google:ClientId and Google:ClientSecret must be set in production.");
 }
 
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddInfrastructure();
+builder.Services.AddAuth(builder.Configuration);
+builder.Services.AddRateLimits();
 if (!isGeneratingOpenApi) builder.Services.AddPersistedDataProtection();
 
 var app = builder.Build();
@@ -28,10 +35,16 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseMiddleware<ProxySecretMiddleware>();
+app.UseMiddleware<SameOriginMiddleware>();
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Does not touch the database, so host health checks do not keep it awake.
-app.MapGet(ProxySecretMiddleware.HealthPath, () => Results.Ok()).ExcludeFromDescription();
+app.MapGet(ProxySecretMiddleware.HealthPath, () => Results.Ok()).AllowAnonymous().ExcludeFromDescription();
 app.MapStatusEndpoints();
+app.MapAuthEndpoints();
 
 if (!isGeneratingOpenApi)
 {

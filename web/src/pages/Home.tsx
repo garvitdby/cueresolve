@@ -1,4 +1,5 @@
 import { ServerStatus } from '../components/ServerStatus'
+import { SignIn } from '../components/SignIn'
 import { SpikeMark } from '../components/SpikeMark'
 
 export function Home() {
@@ -16,6 +17,9 @@ export function Home() {
       </section>
       <div className="mt-10 border-t border-line pt-5">
         <ServerStatus />
+        <div className="mt-5 min-h-11">
+          <SignIn />
+        </div>
       </div>
     </>
   )
