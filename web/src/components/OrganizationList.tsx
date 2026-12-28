@@ -14,9 +14,9 @@ export function OrganizationList() {
   return (
     <div className="grid gap-10 md:grid-cols-2">
       <section aria-labelledby="your-organizations">
-        <h2 id="your-organizations" className="text-xl font-bold">
+        <h1 id="your-organizations" className="text-xl font-bold">
           Your organizations
-        </h2>
+        </h1>
         {data.length === 0 ? (
           <p className="mt-3 text-ink-soft">
             None yet. Create one for your group, or open the invite link someone sent you.

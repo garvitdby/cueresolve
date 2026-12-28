@@ -13,7 +13,7 @@ export function OrganizationSwitcher() {
       aria-label="Organization"
       value={current}
       onChange={(event) => navigate(event.target.value ? `/orgs/${event.target.value}` : '/')}
-      className="min-h-11 max-w-60 min-w-0 flex-1 truncate rounded border border-white/50 bg-ink px-2 text-base text-white focus-visible:outline-white"
+      className="min-h-11 max-w-60 min-w-44 flex-1 truncate rounded border border-white/50 bg-ink px-2 text-base text-white focus-visible:outline-white"
     >
       {data.map((organization) => (
         <option key={organization.id} value={organization.id}>

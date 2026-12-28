@@ -44,6 +44,7 @@ export function Invites({ organizationId, organizationName, role }: Props) {
         organizationId={organizationId}
         organizationName={organizationName}
         role={role}
+        activeIds={data?.map((invite) => invite.id) ?? []}
         onCreated={() => queryClient.invalidateQueries({ queryKey })}
       />
 
@@ -84,7 +85,12 @@ export function Invites({ organizationId, organizationName, role }: Props) {
   )
 }
 
-function CreateInvite({ organizationId, organizationName, role, onCreated }: Props & { onCreated: () => void }) {
+interface CreateProps extends Props {
+  activeIds: string[]
+  onCreated: () => Promise<void>
+}
+
+function CreateInvite({ organizationId, organizationName, role, activeIds, onCreated }: CreateProps) {
   const [invited, setInvited] = useState<Role>('Cast')
   const [days, setDays] = useState(7)
   const [uses, setUses] = useState('25')
@@ -96,8 +102,9 @@ function CreateInvite({ organizationId, organizationName, role, onCreated }: Pro
         body: { role: invited, expiresInDays: days, maxUses: isAdminLink ? 1 : Number(uses) },
       })
       if (!data) throw failure(error, 'The link was not created. Please try again.')
-      return { link: `${window.location.origin}/invite#${data.token}`, role: invited }
+      return { id: data.id, link: `${window.location.origin}/invite#${data.token}`, role: invited }
     },
+    // Waits for the list, because the new link is only shown while it is active.
     onSuccess: onCreated,
   })
 
@@ -153,7 +160,7 @@ function CreateInvite({ organizationId, organizationName, role, onCreated }: Pro
           {create.error.message}
         </p>
       )}
-      {create.data && (
+      {create.data && activeIds.includes(create.data.id) && (
         <NewLink key={create.data.link} link={create.data.link} role={create.data.role} organizationName={organizationName} />
       )}
     </>
