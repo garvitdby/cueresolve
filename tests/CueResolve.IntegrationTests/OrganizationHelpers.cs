@@ -28,10 +28,10 @@ public static class OrganizationHelpers
         (await client.Members(organization)).Single(m => m.IsYou).Id;
 
     public static async Task<CreatedInviteResponse> CreateInvite(
-        this HttpClient client, Guid organization, OrganizationRole role, int maxUses = 25)
+        this HttpClient client, Guid organization, OrganizationRole role, int maxUses = 25, Guid? contactId = null)
     {
         var response = await client.PostAsJsonAsync(
-            $"/api/orgs/{organization}/invites", new { role = role.ToString(), expiresInDays = 7, maxUses });
+            $"/api/orgs/{organization}/invites", new { role = role.ToString(), expiresInDays = 7, maxUses, contactId });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<CreatedInviteResponse>(Json))!;
     }

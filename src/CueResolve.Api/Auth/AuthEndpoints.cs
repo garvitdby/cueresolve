@@ -68,6 +68,8 @@ public static class AuthEndpoints
     {
         var email = login.Principal.FindFirstValue(ClaimTypes.Email);
         var name = login.Principal.FindFirstValue(ClaimTypes.Name) ?? email ?? "";
+        var emailVerified = string.Equals(
+            login.Principal.FindFirstValue(AuthSetup.EmailVerifiedClaim), "true", StringComparison.OrdinalIgnoreCase);
         if (name.Length > 200) name = name[..200];
 
         // The user name repeats the Google ID so that a sign-in cut off between the two inserts can be finished later.
@@ -78,15 +80,16 @@ public static class AuthEndpoints
             user = await users.FindByNameAsync(userName);
             if (user is null)
             {
-                user = new AppUser { UserName = userName, Email = email, DisplayName = name };
+                user = new AppUser { UserName = userName, Email = email, EmailConfirmed = emailVerified, DisplayName = name };
                 ThrowIfFailed(await users.CreateAsync(user));
             }
             ThrowIfFailed(await users.AddLoginAsync(user, login));
         }
 
-        if (user.Email != email || user.DisplayName != name)
+        if (user.Email != email || user.EmailConfirmed != emailVerified || user.DisplayName != name)
         {
             user.Email = email;
+            user.EmailConfirmed = emailVerified;
             user.DisplayName = name;
             ThrowIfFailed(await users.UpdateAsync(user));
         }

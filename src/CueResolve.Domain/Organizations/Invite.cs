@@ -11,6 +11,8 @@ public class Invite : ITenantOwned
     public Guid Id { get; init; } = Guid.CreateVersion7();
     public Guid OrganizationId { get; set; }
     public required OrganizationRole Role { get; init; }
+    /// <summary>Set on a personal link, which joins one known person.</summary>
+    public Guid? ContactId { get; init; }
     /// <summary>Only a hash is kept, so a leaked database does not leak working links.</summary>
     public required string TokenHash { get; init; }
     public required int MaxUses { get; init; }
@@ -24,9 +26,9 @@ public class Invite : ITenantOwned
     public static Expression<Func<Invite, bool>> IsUsableAt(DateTimeOffset now) =>
         invite => invite.RevokedAt == null && invite.ExpiresAt > now && invite.UseCount < invite.MaxUses;
 
-    /// <summary>An Admin link hands over full control, so it always admits one person only.</summary>
-    public static int AllowedUses(OrganizationRole role, int requested) =>
-        role == OrganizationRole.Admin ? 1 : Math.Clamp(requested, 1, MaxUsesLimit);
+    /// <summary>An Admin link hands over full control, and a personal link is for one person, so both work once.</summary>
+    public static int AllowedUses(OrganizationRole role, bool isPersonal, int requested) =>
+        role == OrganizationRole.Admin || isPersonal ? 1 : Math.Clamp(requested, 1, MaxUsesLimit);
 
     public static string NewToken() =>
         Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).Replace('+', '-').Replace('/', '_').TrimEnd('=');

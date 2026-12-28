@@ -25,11 +25,12 @@ public static class TestSignIn
     }
 
     /// <summary>A new person with their own browser and Google account.</summary>
-    public static async Task<HttpClient> NewUser(this ApiFactory factory, string name = "Someone")
+    public static async Task<HttpClient> NewUser(
+        this ApiFactory factory, string name = "Someone", string? email = null, bool emailVerified = true)
     {
         var client = factory.CreateProxiedClient();
-        var id = Guid.NewGuid().ToString("N");
-        await SignIn(client, id, name, $"{id}@example.com");
+        var id = (emailVerified ? "" : "unverified") + Guid.NewGuid().ToString("N");
+        await SignIn(client, id, name, email ?? $"{id}@example.com");
         return client;
     }
 }

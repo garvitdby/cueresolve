@@ -21,12 +21,15 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseEnvironment("Production");
         builder.UseSetting("ConnectionStrings:Default", _db.GetConnectionString());
+        builder.UseSetting("RENDER_GIT_COMMIT", "abc123");
         builder.UseSetting(ProxySecretMiddleware.ConfigKey, ProxySecret);
         builder.UseSetting(AuthSetup.ClientIdKey, "test-client");
         builder.UseSetting(AuthSetup.ClientSecretKey, "test-client-secret");
         builder.ConfigureTestServices(services => services.PostConfigure<GoogleOptions>(
             GoogleDefaults.AuthenticationScheme, options => options.Backchannel = new HttpClient(Google)));
     }
+
+    public string ConnectionString => _db.GetConnectionString();
 
     public FakeGoogle Google { get; } = new();
 

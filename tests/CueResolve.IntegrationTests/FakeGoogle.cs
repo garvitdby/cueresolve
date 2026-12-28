@@ -24,6 +24,6 @@ public class FakeGoogle : HttpMessageHandler
     private static object ProfileFrom(string code)
     {
         var parts = code.Split('|');
-        return new { sub = parts[0], name = parts[1], email = parts[2] };
+        return new { sub = parts[0], name = parts[1], email = parts[2], email_verified = !parts[0].StartsWith("unverified") };
     }
 }

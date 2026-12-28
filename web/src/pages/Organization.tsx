@@ -1,11 +1,18 @@
-import { Link, useParams } from 'react-router'
-import { canManageInvites, roleNames, useOrganizations } from '../api/organizations'
+import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router'
+import { canManageInvites, roleNames, useOrganizations, type Role } from '../api/organizations'
 import { useSession } from '../api/useSession'
 import { Invites } from '../components/Invites'
 import { LoadError } from '../components/LoadError'
 import { Members } from '../components/Members'
 import { SignIn } from '../components/SignIn'
 
+export interface CurrentOrganization {
+  id: string
+  name: string
+  role: Role
+}
+
+/** Tabs and access for every page inside one organization. */
 export function Organization() {
   const { orgId = '' } = useParams()
   const session = useSession()
@@ -43,12 +50,34 @@ export function Organization() {
     <div key={orgId}>
       <h1 className="text-3xl font-bold break-words sm:text-4xl">{organization.name}</h1>
       <p className="mt-2 text-ink-soft">Your role: {roleNames[organization.role]}</p>
-      <div className="mt-10 grid gap-12">
-        <Members organizationId={orgId} role={organization.role} />
-        {canManageInvites(organization.role) && (
-          <Invites organizationId={orgId} organizationName={organization.name} role={organization.role} />
-        )}
+      <nav aria-label="Organization" className="mt-6 flex gap-6 border-b border-line">
+        {[
+          { to: `/orgs/${orgId}`, label: 'People', end: true },
+          { to: `/orgs/${orgId}/contacts`, label: 'Contacts', end: false },
+        ].map(({ to, label, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className="flex min-h-11 items-center border-b-4 border-transparent font-semibold text-ink-soft aria-[current=page]:border-cue aria-[current=page]:text-ink"
+          >
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="mt-8">
+        <Outlet context={organization satisfies CurrentOrganization} />
       </div>
+    </div>
+  )
+}
+
+export function People() {
+  const { id, name, role } = useOutletContext<CurrentOrganization>()
+  return (
+    <div className="grid gap-12">
+      <Members organizationId={id} role={role} />
+      {canManageInvites(role) && <Invites organizationId={id} organizationName={name} role={role} />}
     </div>
   )
 }

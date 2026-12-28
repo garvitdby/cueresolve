@@ -4,10 +4,12 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { Layout } from './components/Layout'
 import './index.css'
+import { Contacts } from './pages/Contacts'
 import { Home } from './pages/Home'
+import { ImportContacts } from './pages/ImportContacts'
 import { Invite } from './pages/Invite'
 import { NotFound } from './pages/NotFound'
-import { Organization } from './pages/Organization'
+import { Organization, People } from './pages/Organization'
 
 const queryClient = new QueryClient()
 
@@ -18,7 +20,11 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Home />} />
-            <Route path="orgs/:orgId" element={<Organization />} />
+            <Route path="orgs/:orgId" element={<Organization />}>
+              <Route index element={<People />} />
+              <Route path="contacts" element={<Contacts />} />
+              <Route path="contacts/import" element={<ImportContacts />} />
+            </Route>
             <Route path="invite" element={<Invite />} />
             <Route path="*" element={<NotFound />} />
           </Route>
