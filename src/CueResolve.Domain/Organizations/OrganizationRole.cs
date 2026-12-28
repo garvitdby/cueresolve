@@ -1,0 +1,24 @@
+namespace CueResolve.Domain.Organizations;
+
+// Stored by name in the database, so renaming a value needs a data migration.
+public enum OrganizationRole
+{
+    Admin,
+    ProductionManager,
+    StageManager,
+    BoxOffice,
+    Cast,
+    Crew,
+}
+
+public static class OrganizationRoleRules
+{
+    public static bool CanManageMembers(this OrganizationRole role) => role == OrganizationRole.Admin;
+
+    public static bool CanManageInvites(this OrganizationRole role) =>
+        role is OrganizationRole.Admin or OrganizationRole.ProductionManager;
+
+    /// <summary>Nobody can hand out more access than they have.</summary>
+    public static bool CanInvite(this OrganizationRole role, OrganizationRole invited) =>
+        role.CanManageInvites() && (invited != OrganizationRole.Admin || role == OrganizationRole.Admin);
+}

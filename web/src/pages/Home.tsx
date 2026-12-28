@@ -1,8 +1,13 @@
+import { useSession } from '../api/useSession'
+import { OrganizationList } from '../components/OrganizationList'
 import { ServerStatus } from '../components/ServerStatus'
 import { SignIn } from '../components/SignIn'
 import { SpikeMark } from '../components/SpikeMark'
 
 export function Home() {
+  const user = useSession().data?.user
+  if (user) return <OrganizationList />
+
   return (
     <>
       <section className="relative max-w-3xl p-8 sm:p-12">

@@ -1,0 +1,21 @@
+using Microsoft.EntityFrameworkCore;
+using CueResolve.Infrastructure.Persistence;
+
+namespace CueResolve.Api.Organizations;
+
+public static class DbTransactions
+{
+    /// <summary>
+    /// Runs the work in one transaction, and again from the start if the connection drops.
+    /// Commits when the work returns true.
+    /// </summary>
+    public static Task<bool> InTransaction(this AppDbContext db, Func<Task<bool>> work, CancellationToken ct) =>
+        db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            if (!await work()) return false;
+            await transaction.CommitAsync(ct);
+            return true;
+        });
+}
