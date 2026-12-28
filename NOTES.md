@@ -13,16 +13,16 @@ Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
 - Live checks, 2026-12-28: an unknown invite gets 404, an empty one 400, signed-out calls 401, cross-site and direct API calls 403.
 - Tests, 2026-12-28: unit 23/23, API integration 63/63, Worker proxy 3/3, lint, format and web build passed.
 - Slice 2 tried in a local browser with a stand-in for Google, at desktop width and 375 px: create, invite, join, role change, last-admin refusal, removal, dead link.
-- Phase 1 slice 3, contacts, CSV import and linking on join, is built and committed on local branch `phase-1-contacts`, 2026-12-28. Not pushed, merged or deployed.
+- Phase 1 slice 3, contacts, CSV import and linking on join, is merged into `main` (73dca13, PR #4) and live on Render and Cloudflare, 2026-12-28. `/api/status` reports that commit; signed-out, cross-site and direct calls are refused. Not yet tried live while signed in.
 - Tests for slice 3, 2026-12-28: unit 61/61, API integration 91/91, web 7/7, lint, format and web build passed.
 - Slice 3 tried in a local browser with a stand-in for Google, partly at 375 px: import with Hindi names, repeat import, personal and shared links, merge, delete, Cast and stage manager views.
 
 ## Next
-1. Ship slice 3: with the user's OK, push, open a PR, merge after CI passes (this migrates the production database), check that the new API really answers, then deploy the website. No new Render settings. Then the user tries an import and a personal invite live.
-2. Then slice 4: basic dashboard and activity log.
+1. The user tries slice 3 live: a CSV import and a personal invite.
+2. Plan, then build slice 4 on local branch `phase-1-dashboard` (only this notes update so far): basic dashboard and activity log.
 
 ## Open decisions
-- Not yet approved: pushing, merging and deploying slice 3.
+None
 
 ## Decisions made in chat
 - Name: CueResolve. Site: `https://cueresolve.garvitdubey.me`. API: `https://cueresolve-api.onrender.com`. Repo: `garvitdby/cueresolve`, public.
