@@ -387,7 +387,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -407,7 +409,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -442,6 +446,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                organizationId: string;
                 memberId: string;
             };
             cookie?: never;
@@ -478,6 +483,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                organizationId: string;
                 memberId: string;
             };
             cookie?: never;
@@ -517,7 +523,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -537,7 +545,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -562,6 +572,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                organizationId: string;
                 inviteId: string;
             };
             cookie?: never;

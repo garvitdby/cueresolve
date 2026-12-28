@@ -12,10 +12,17 @@
   --color-ink-soft: #52607c;
   --color-line: #c6cfdb;
   --color-cue: #2450c8;
+  --color-danger: #b0214f;
 
   --color-tape-yellow: #f2c230;
   --color-tape-pink: #e0457b;
   --color-tape-green: #23875a;
+}
+
+@layer components {
+  .field {
+    @apply min-h-11 rounded border border-ink-soft bg-sheet px-3 text-base text-ink;
+  }
 }
 
 @layer base {

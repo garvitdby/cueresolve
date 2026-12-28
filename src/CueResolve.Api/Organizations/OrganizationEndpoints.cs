@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using CueResolve.Domain.Organizations;
 using CueResolve.Infrastructure.Persistence;
 using CueResolve.Infrastructure.Tenancy;
@@ -23,7 +24,19 @@ public static class OrganizationEndpoints
         organizations.MapPost("", Create).WithName("CreateOrganization").ProducesProblem(StatusCodes.Status409Conflict);
 
         var organization = organizations.MapGroup($"/{{{OrganizationPolicies.RouteKey}:guid}}")
-            .RequireAuthorization(OrganizationPolicies.Member);
+            .RequireAuthorization(OrganizationPolicies.Member)
+            .AddOpenApiOperationTransformer((operation, _, _) =>
+            {
+                // The access policy reads this value, not the handlers, so OpenAPI would not list it.
+                (operation.Parameters ??= []).Insert(0, new OpenApiParameter
+                {
+                    Name = OrganizationPolicies.RouteKey,
+                    In = ParameterLocation.Path,
+                    Required = true,
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid" },
+                });
+                return Task.CompletedTask;
+            });
         organization.MapMemberEndpoints();
         organization.MapInviteEndpoints();
     }
