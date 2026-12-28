@@ -19,13 +19,13 @@ Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
 - Phase 1 slice 4, overview page and activity log, is merged into `main` (1473f1a, PR #5) and live on Render and Cloudflare, 2026-12-28. `/api/status` reports that commit; signed-out, cross-site and direct calls are refused; the live script is identical to the local build. Signed-in use on the live site is not confirmed yet.
 - Tests for slice 4, 2026-12-28: unit 61/61, API integration 103/103, web 22/22, lint, format and web build passed.
 - Slice 4 tried in a local browser with a stand-in for Google, partly at 375 px: next steps, import, invite, join, role change, removal, Show older, and the admin, stage manager and Cast overviews.
-- Phase 2 slice 1, productions and teams, is built on local branch `phase-2-productions`, 2026-12-28. Not pushed or deployed.
+- Phase 2 slice 1, productions and teams, is merged into `main` (8b70e4d, PR #6) and live on Render and Cloudflare, 2026-12-28. `/api/status` reports that commit; signed-out, cross-site and direct calls are refused; the live script is identical to the local build. Signed-in use on the live site is not confirmed yet.
 - Tests for Phase 2 slice 1, 2026-12-28: unit 73/73, API integration 123/123, web 33/33, lint, format and web build passed.
 - Phase 2 slice 1 tried in a local browser with a stand-in for Google, partly at 375 px: long Hindi title, dates, one person in two departments, merge, removal, finishing, deleting, activity, and the admin, stage manager and Cast views.
 
 ## Next
 1. The user tries the Overview live, on a computer and as Cast on a phone. That closes Phase 1.
-2. With the user's approval: push `phase-2-productions`, open a pull request, merge once CI passes, deploy the website when `/api/status` reports the merge commit. The user then tries it live.
+2. The user tries productions and teams live, on a computer and as Cast on a phone.
 3. The rest of Phase 2, one slice at a time, each planned first: slice 2 venues and calendar with double-booking blocked by the database; slice 3 unavailable dates, conflict warnings with an override reason, repeating rehearsals; slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
 
 ## Open decisions
@@ -72,6 +72,7 @@ None
 - **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (added in slice 3, from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
 - **Connection string:** Neon's direct (not pooled) connection in .NET format, plus `;GSS Encryption Mode=Disable` to silence a harmless Kerberos warning.
+- **Slow or stalled requests from this PC, 2026-12-28:** Cloudflare served `garvitdubey.me` and its subdomains from Paris or Marseille, while www.cloudflare.com came from Delhi. Requests took 1-7 seconds and a few timed out; Render called directly took about 0.4. The bare domain behaved the same, so it is routing and not the app. Check with `/cdn-cgi/trace` (`colo=`). Not known whether other networks, such as mobile data, get the same route. Retry a failed live check before suspecting the code.
 - **Google:** Cloud project `cueresolve`. External, in Testing mode: only listed test users can sign in. Redirect URIs are in `README.md`.
 - **Cloudflare:** Worker name, domain and `API_ORIGIN` are in `web/cloudflare.config.ts`. `PROXY_SECRET` must equal Render's `Proxy__Secret`. Deploy from `web/`: `npx cf deploy --secrets-file ../.env.proxy` (`cf` is a project dependency, not a global command).
 
