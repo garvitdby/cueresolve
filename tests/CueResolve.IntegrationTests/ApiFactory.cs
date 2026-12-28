@@ -28,6 +28,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             GoogleDefaults.AuthenticationScheme, options => options.Backchannel = new HttpClient(Google)));
     }
 
+    public string ConnectionString => _db.GetConnectionString();
+
     public FakeGoogle Google { get; } = new();
 
     /// <summary>A browser on the real site: requests arrive through the proxy, from our own pages, and redirects are visible.</summary>

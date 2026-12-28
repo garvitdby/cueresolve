@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Organizations;
 using CueResolve.Infrastructure.Identity;
 using CueResolve.Infrastructure.Tenancy;
@@ -18,6 +19,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<OrganizationMember> OrganizationMembers => Set<OrganizationMember>();
     public DbSet<Invite> Invites => Set<Invite>();
+    public DbSet<Contact> Contacts => Set<Contact>();
 
     /// <summary>Read by the query filters each time a query runs.</summary>
     public Guid? CurrentOrganizationId => tenant.OrganizationId;
@@ -47,6 +49,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
             invite.Property(i => i.TokenHash).HasMaxLength(64);
             invite.HasIndex(i => i.TokenHash).IsUnique();
             invite.HasOne<AppUser>().WithMany().HasForeignKey(i => i.CreatedByUserId);
+            invite.HasOne<Contact>().WithMany().HasForeignKey(i => i.ContactId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Contact>(contact =>
+        {
+            contact.Property(c => c.Name).HasMaxLength(Contact.NameMaxLength);
+            contact.Property(c => c.Phone).HasMaxLength(Contact.PhoneMaxLength);
+            contact.Property(c => c.Email).HasMaxLength(Contact.EmailMaxLength);
+            contact.Property(c => c.Note).HasMaxLength(Contact.NoteMaxLength);
+            contact.HasIndex(c => new { c.OrganizationId, c.UserId }).IsUnique();
+            contact.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.SetNull);
         });
 
         // Every tenant-owned type gets its filter and foreign key here, so a new one cannot be forgotten.

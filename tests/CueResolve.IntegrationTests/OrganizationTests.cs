@@ -61,7 +61,7 @@ public class OrganizationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var visitor = factory.CreateProxiedClient();
 
         var endpoints = OrganizationEndpointList();
-        Assert.True(endpoints.Count >= 7, $"Only found {endpoints.Count} endpoints.");
+        Assert.True(endpoints.Count >= 15, $"Only found {endpoints.Count} endpoints.");
         foreach (var (method, pattern) in endpoints)
         {
             var url = Fill(pattern, organization);
@@ -117,6 +117,22 @@ public class OrganizationTests(ApiFactory factory) : IClassFixture<ApiFactory>
             Assert.Equal((path, allowed ? success : HttpStatusCode.Forbidden),
                 (path, await Send(client, method, $"/api/orgs/{id}{path}", body)));
 
+        async Task CheckContacts()
+        {
+            var isStageManager = role == OrganizationRole.StageManager;
+            var person = await admin.CreateContact(id, "Ravi");
+            var other = await admin.CreateContact(id, "Ravi again");
+            var details = new { name = "Ravi K", phone = (string?)null, email = (string?)null, tags = Array.Empty<string>(), note = (string?)null };
+            await Check(true, HttpStatusCode.OK, HttpMethod.Get, "/contacts/me");
+            await Check(managesInvites || isStageManager, HttpStatusCode.OK, HttpMethod.Get, "/contacts");
+            await Check(managesInvites, HttpStatusCode.Created, HttpMethod.Post, "/contacts", details);
+            await Check(managesInvites, HttpStatusCode.NoContent, HttpMethod.Put, $"/contacts/{person}", details);
+            await Check(managesInvites, HttpStatusCode.NoContent, HttpMethod.Post, $"/contacts/{person}/merge", new { duplicateId = other });
+            await Check(managesInvites, HttpStatusCode.OK, HttpMethod.Post, "/contacts/import/preview", new { csv = "Name\nMeera" });
+            await Check(managesInvites, HttpStatusCode.OK, HttpMethod.Post, "/contacts/import", new { csv = "Name\nMeera" });
+            await Check(managesInvites, HttpStatusCode.NoContent, HttpMethod.Delete, $"/contacts/{person}");
+        }
+
         object Invite(OrganizationRole invited) => new { role = invited.ToString(), expiresInDays = 7, maxUses = 5 };
         await Check(managesInvites, HttpStatusCode.OK, HttpMethod.Get, "/invites");
         await Check(managesInvites, HttpStatusCode.Created, HttpMethod.Post, "/invites", Invite(OrganizationRole.Cast));
@@ -124,6 +140,7 @@ public class OrganizationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await Check(managesInvites, HttpStatusCode.NoContent, HttpMethod.Delete, $"/invites/{invite.Id}");
         await Check(managesMembers, HttpStatusCode.NoContent, HttpMethod.Patch, $"/members/{targetId}", new { role = "Cast" });
         await Check(managesMembers, HttpStatusCode.NoContent, HttpMethod.Delete, $"/members/{targetId}");
+        await CheckContacts();
         await Check(true, HttpStatusCode.NoContent, HttpMethod.Delete, "/members/me");
         Assert.Equal(HttpStatusCode.Forbidden, await Send(client, HttpMethod.Get, $"/api/orgs/{id}/members"));
     }

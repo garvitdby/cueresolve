@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using CueResolve.Infrastructure.Identity;
@@ -9,6 +10,7 @@ public static class AuthSetup
 {
     public const string ClientIdKey = "Google:ClientId";
     public const string ClientSecretKey = "Google:ClientSecret";
+    public const string EmailVerifiedClaim = "email_verified";
     public const string FailedUrl = "/?signIn=failed";
 
     public static void AddAuth(this IServiceCollection services, IConfiguration config)
@@ -36,6 +38,7 @@ public static class AuthSetup
             {
                 config.GetSection("Google").Bind(options);
                 options.SignInScheme = IdentityConstants.ExternalScheme;
+                options.ClaimActions.MapJsonKey(EmailVerifiedClaim, "email_verified");
                 options.CallbackPath = "/api/auth/google/callback";
                 options.CorrelationCookie.SameSite = SameSiteMode.Lax;
                 options.Events.OnRemoteFailure = context =>

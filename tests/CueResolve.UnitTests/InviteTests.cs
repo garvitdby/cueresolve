@@ -30,12 +30,13 @@ public class InviteTests
     }
 
     [Theory]
-    [InlineData(OrganizationRole.Admin, 50, 1)]
-    [InlineData(OrganizationRole.Cast, 50, 50)]
-    [InlineData(OrganizationRole.Cast, 0, 1)]
-    [InlineData(OrganizationRole.Cast, 1000, 100)]
-    public void Uses_are_limited(OrganizationRole role, int requested, int allowed) =>
-        Assert.Equal(allowed, Invite.AllowedUses(role, requested));
+    [InlineData(OrganizationRole.Admin, false, 50, 1)]
+    [InlineData(OrganizationRole.Cast, true, 50, 1)]
+    [InlineData(OrganizationRole.Cast, false, 50, 50)]
+    [InlineData(OrganizationRole.Cast, false, 0, 1)]
+    [InlineData(OrganizationRole.Cast, false, 1000, 100)]
+    public void Uses_are_limited(OrganizationRole role, bool isPersonal, int requested, int allowed) =>
+        Assert.Equal(allowed, Invite.AllowedUses(role, isPersonal, requested));
 
     [Fact]
     public void Tokens_are_unique_and_safe_in_a_link()

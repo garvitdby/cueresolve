@@ -3,6 +3,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using CueResolve.Api.Contacts;
+using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Organizations;
 using CueResolve.Infrastructure.Persistence;
 using CueResolve.Infrastructure.Tenancy;
@@ -39,6 +41,7 @@ public static class OrganizationEndpoints
             });
         organization.MapMemberEndpoints();
         organization.MapInviteEndpoints();
+        organization.MapContactEndpoints();
     }
 
     private static async Task<List<OrganizationResponse>> List(ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
@@ -68,6 +71,8 @@ public static class OrganizationEndpoints
         tenant.Enter(organization.Id, OrganizationRole.Admin);
         db.Add(organization);
         db.Add(new OrganizationMember { UserId = userId, Role = OrganizationRole.Admin, JoinedAt = now });
+        var creator = await db.Users.AsNoTracking().SingleAsync(u => u.Id == userId, ct);
+        db.Add(Contact.ForUser(userId, creator.DisplayName, creator.Email, now));
         await db.SaveChangesAsync(ct);
         return TypedResults.Created(
             (string?)null, new OrganizationResponse(organization.Id, organization.Name, OrganizationRole.Admin));

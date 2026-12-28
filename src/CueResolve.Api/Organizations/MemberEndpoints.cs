@@ -54,6 +54,7 @@ public static class MemberEndpoints
         Change(db, m => m.Id == memberId, async member =>
         {
             db.Remove(member);
+            await UnlinkContact(db, member.UserId, ct);
             // Otherwise they could come straight back through a shared link.
             await RevokeInvites(db.Invites, ct);
         }, keepsAdmin: false, ct);
@@ -65,6 +66,7 @@ public static class MemberEndpoints
         return Change(db, m => m.UserId == userId, async member =>
         {
             db.Remove(member);
+            await UnlinkContact(db, userId, ct);
             await RevokeInvites(db.Invites.Where(i => i.CreatedByUserId == userId), ct);
         }, keepsAdmin: false, ct);
     }
@@ -77,8 +79,7 @@ public static class MemberEndpoints
         var found = false;
         var changed = await db.InTransaction(async () =>
         {
-            await db.Database.ExecuteSqlAsync(
-                $"""SELECT 1 FROM "Organizations" WHERE "Id" = {db.CurrentOrganizationId} FOR UPDATE""", ct);
+            await db.LockOrganization(ct);
 
             var member = await db.OrganizationMembers.SingleOrDefaultAsync(which, ct);
             found = member is not null;
@@ -98,6 +99,11 @@ public static class MemberEndpoints
             ? TypedResults.Problem("An organization needs at least one admin. Make someone else an admin first.", statusCode: 409)
             : TypedResults.NotFound();
     }
+
+    /// <summary>The group keeps its record of the person; only the login goes.</summary>
+    private static Task<int> UnlinkContact(AppDbContext db, Guid userId, CancellationToken ct) =>
+        db.Contacts.Where(c => c.UserId == userId)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.UserId, (Guid?)null), ct);
 
     private static Task<int> RevokeInvites(IQueryable<Invite> invites, CancellationToken ct)
     {

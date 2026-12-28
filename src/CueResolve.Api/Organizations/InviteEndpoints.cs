@@ -3,17 +3,23 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using CueResolve.Api.Contacts;
 using CueResolve.Api.Security;
+using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Organizations;
 using CueResolve.Infrastructure.Persistence;
 using CueResolve.Infrastructure.Tenancy;
 
 namespace CueResolve.Api.Organizations;
 
-public record InviteResponse(Guid Id, OrganizationRole Role, int UseCount, int MaxUses, DateTimeOffset ExpiresAt, string CreatedBy);
+/// <param name="ContactName">Who a personal link is for; null on a shared link.</param>
+public record InviteResponse(
+    Guid Id, OrganizationRole Role, int UseCount, int MaxUses, DateTimeOffset ExpiresAt, string CreatedBy, string? ContactName);
 
+/// <param name="ContactId">Makes a personal link for this contact, which works once.</param>
 public record CreateInviteRequest(
-    OrganizationRole Role, [AllowedValues(1, 7, 30)] int ExpiresInDays, [Range(1, Invite.MaxUsesLimit)] int MaxUses);
+    OrganizationRole Role, [AllowedValues(1, 7, 30)] int ExpiresInDays, [Range(1, Invite.MaxUsesLimit)] int MaxUses,
+    Guid? ContactId = null);
 
 /// <param name="Token">Shown this once; only its hash is stored.</param>
 public record CreatedInviteResponse(Guid Id, string Token);
@@ -31,7 +37,7 @@ public static class InviteEndpoints
     {
         var invites = organization.MapGroup("/invites").RequireAuthorization(OrganizationPolicies.ManageInvites);
         invites.MapGet("", List).WithName("ListInvites");
-        invites.MapPost("", Create).WithName("CreateInvite");
+        invites.MapPost("", Create).WithName("CreateInvite").ProducesProblem(StatusCodes.Status409Conflict);
         invites.MapDelete("/{inviteId:guid}", Revoke).WithName("RevokeInvite");
     }
 
@@ -48,21 +54,30 @@ public static class InviteEndpoints
             .Where(Invite.IsUsableAt(DateTimeOffset.UtcNow))
             .OrderByDescending(i => i.CreatedAt)
             .Join(db.Users, i => i.CreatedByUserId, u => u.Id,
-                (i, u) => new InviteResponse(i.Id, i.Role, i.UseCount, i.MaxUses, i.ExpiresAt, u.DisplayName))
+                (i, u) => new InviteResponse(i.Id, i.Role, i.UseCount, i.MaxUses, i.ExpiresAt, u.DisplayName,
+                    db.Contacts.Where(c => c.Id == i.ContactId).Select(c => c.Name).FirstOrDefault()))
             .ToListAsync(ct);
 
-    private static async Task<Results<Created<CreatedInviteResponse>, ForbidHttpResult>> Create(
+    private static async Task<Results<Created<CreatedInviteResponse>, ForbidHttpResult, NotFound, ProblemHttpResult>> Create(
         CreateInviteRequest request, ClaimsPrincipal user, AppDbContext db, TenantContext tenant, CancellationToken ct)
     {
         if (tenant.Role?.CanInvite(request.Role) != true) return TypedResults.Forbid();
+        if (request.ContactId is not null)
+        {
+            var contact = await db.Contacts.AsNoTracking().SingleOrDefaultAsync(c => c.Id == request.ContactId, ct);
+            if (contact is null) return TypedResults.NotFound();
+            if (contact.UserId is not null)
+                return TypedResults.Problem("This person has already joined.", statusCode: 409);
+        }
 
         var token = Invite.NewToken();
         var now = DateTimeOffset.UtcNow;
         var invite = new Invite
         {
             Role = request.Role,
+            ContactId = request.ContactId,
             TokenHash = Invite.Hash(token),
-            MaxUses = Invite.AllowedUses(request.Role, request.MaxUses),
+            MaxUses = Invite.AllowedUses(request.Role, request.ContactId is not null, request.MaxUses),
             CreatedByUserId = user.UserId(),
             CreatedAt = now,
             ExpiresAt = now.AddDays(request.ExpiresInDays),
@@ -107,6 +122,7 @@ public static class InviteEndpoints
             {
                 accepted = await db.InTransaction(async () =>
                 {
+                    await db.LockOrganization(ct);
                     // One conditional update, so parallel requests cannot go past the limit.
                     var now = DateTimeOffset.UtcNow;
                     var claimed = await db.Invites.Where(i => i.Id == invite.Id).Where(Invite.IsUsableAt(now))
@@ -114,6 +130,7 @@ public static class InviteEndpoints
                     if (claimed == 0) return false;
 
                     db.Add(new OrganizationMember { UserId = userId, Role = invite.Role, JoinedAt = now });
+                    if (!await ContactLinking.Link(db, userId, invite.ContactId, now, ct)) return false;
                     await db.SaveChangesAsync(ct);
                     return true;
                 }, ct);
@@ -121,7 +138,8 @@ public static class InviteEndpoints
             catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
                 // A double click: the other request added them, and rolling back returned this use.
-                accepted = true;
+                accepted = await db.OrganizationMembers.AnyAsync(m => m.UserId == userId, ct);
+                if (!accepted) throw;
             }
         }
         return accepted ? TypedResults.Ok(new AcceptedInviteResponse(invite.OrganizationId)) : TypedResults.NotFound();
