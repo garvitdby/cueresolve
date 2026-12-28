@@ -25,6 +25,13 @@ public static class OrganizationRoleRules
     public static bool CanViewContacts(this OrganizationRole role) =>
         role.CanManageContacts() || role == OrganizationRole.StageManager;
 
+    public static bool CanManageProductions(this OrganizationRole role) =>
+        role is OrganizationRole.Admin or OrganizationRole.ProductionManager;
+
+    /// <summary>Choosing people needs the contact list, so this must never allow more than CanViewContacts.</summary>
+    public static bool CanManageTeams(this OrganizationRole role) =>
+        role.CanManageProductions() || role == OrganizationRole.StageManager;
+
     /// <summary>Entries name contacts, which most roles may not see.</summary>
     public static bool CanViewActivity(this OrganizationRole role) =>
         role is OrganizationRole.Admin or OrganizationRole.ProductionManager;

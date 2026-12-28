@@ -179,7 +179,7 @@ public class ActivityTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var invites = role == Admin ? 1 : 2;
         Assert.Equal(
-            new OverviewResponse("Asia/Kolkata", 2, seesContacts ? 3 : null, seesContacts ? 1 : null, seesInvites ? invites : null, false),
+            new OverviewResponse("Asia/Kolkata", 2, seesContacts ? 3 : null, seesContacts ? 1 : null, seesInvites ? invites : null, 0, false),
             await client.Read<OverviewResponse>($"/api/orgs/{id}/overview"));
     }
 

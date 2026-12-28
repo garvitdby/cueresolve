@@ -877,6 +877,428 @@
         }
       }
     },
+    "/api/orgs/{organizationId}/productions": {
+      "get": {
+        "tags": [
+          "ProductionEndpoints"
+        ],
+        "operationId": "ListProductions",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductionResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ProductionEndpoints"
+        ],
+        "operationId": "CreateProduction",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/productions/{productionId}": {
+      "get": {
+        "tags": [
+          "ProductionEndpoints"
+        ],
+        "operationId": "GetProduction",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ProductionEndpoints"
+        ],
+        "operationId": "UpdateProduction",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ProductionEndpoints"
+        ],
+        "operationId": "DeleteProduction",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/productions/{productionId}/team": {
+      "post": {
+        "tags": [
+          "TeamEndpoints"
+        ],
+        "operationId": "AddTeamEntry",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddTeamEntryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/productions/{productionId}/team/{entryId}": {
+      "put": {
+        "tags": [
+          "TeamEndpoints"
+        ],
+        "operationId": "UpdateTeamEntry",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeTeamEntryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "TeamEndpoints"
+        ],
+        "operationId": "RemoveTeamEntry",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/invites/preview": {
       "post": {
         "tags": [
@@ -971,7 +1393,13 @@
           "ContactChanged",
           "ContactDeleted",
           "ContactsMerged",
-          "ContactsImported"
+          "ContactsImported",
+          "ProductionCreated",
+          "ProductionChanged",
+          "ProductionDeleted",
+          "TeamMemberAdded",
+          "TeamMemberChanged",
+          "TeamMemberRemoved"
         ]
       },
       "ActivityPageResponse": {
@@ -999,6 +1427,7 @@
           "actor",
           "action",
           "subject",
+          "productionTitle",
           "previousRole",
           "role",
           "count"
@@ -1020,6 +1449,12 @@
             "$ref": "#/components/schemas/ActivityAction"
           },
           "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "productionTitle": {
             "type": [
               "null",
               "string"
@@ -1054,6 +1489,29 @@
           }
         }
       },
+      "AddTeamEntryRequest": {
+        "required": [
+          "contactId",
+          "department",
+          "jobTitle"
+        ],
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "department": {
+            "$ref": "#/components/schemas/Department"
+          },
+          "jobTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ChangeRoleRequest": {
         "required": [
           "role"
@@ -1062,6 +1520,24 @@
         "properties": {
           "role": {
             "$ref": "#/components/schemas/OrganizationRole"
+          }
+        }
+      },
+      "ChangeTeamEntryRequest": {
+        "required": [
+          "department",
+          "jobTitle"
+        ],
+        "type": "object",
+        "properties": {
+          "department": {
+            "$ref": "#/components/schemas/Department"
+          },
+          "jobTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1206,6 +1682,20 @@
             "type": "string"
           }
         }
+      },
+      "Department": {
+        "enum": [
+          "Direction",
+          "Production",
+          "StageManagement",
+          "Cast",
+          "Lights",
+          "Sound",
+          "Set",
+          "Props",
+          "CostumeAndMakeUp",
+          "FrontOfHouse"
+        ]
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -1499,6 +1989,7 @@
           "contacts",
           "contactsNotJoined",
           "activeInvites",
+          "productions",
           "hasOwnPhone"
         ],
         "type": "object",
@@ -1529,6 +2020,10 @@
               "null",
               "integer"
             ],
+            "format": "int32"
+          },
+          "productions": {
+            "type": "integer",
             "format": "int32"
           },
           "hasOwnPhone": {
@@ -1604,6 +2099,123 @@
           }
         }
       },
+      "ProductionDetailResponse": {
+        "required": [
+          "production",
+          "team"
+        ],
+        "type": "object",
+        "properties": {
+          "production": {
+            "$ref": "#/components/schemas/ProductionResponse"
+          },
+          "team": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamEntryResponse"
+            }
+          }
+        }
+      },
+      "ProductionRequest": {
+        "required": [
+          "title",
+          "description",
+          "status",
+          "opensOn",
+          "closesOn"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProductionStatus"
+          },
+          "opensOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "closesOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "ProductionResponse": {
+        "required": [
+          "id",
+          "title",
+          "description",
+          "status",
+          "opensOn",
+          "closesOn",
+          "teamSize",
+          "isYours"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProductionStatus"
+          },
+          "opensOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "closesOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "teamSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isYours": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProductionStatus": {
+        "enum": [
+          "Planning",
+          "InRehearsal",
+          "Running",
+          "Finished",
+          "Cancelled"
+        ]
+      },
       "SessionResponse": {
         "required": [
           "user"
@@ -1664,6 +2276,37 @@
             ]
           }
         }
+      },
+      "TeamEntryResponse": {
+        "required": [
+          "id",
+          "name",
+          "department",
+          "jobTitle",
+          "isYou"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "department": {
+            "$ref": "#/components/schemas/Department"
+          },
+          "jobTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isYou": {
+            "type": "boolean"
+          }
+        }
       }
     }
   },
@@ -1694,6 +2337,12 @@
     },
     {
       "name": "ContactImportEndpoints"
+    },
+    {
+      "name": "ProductionEndpoints"
+    },
+    {
+      "name": "TeamEndpoints"
     }
   ]
 }

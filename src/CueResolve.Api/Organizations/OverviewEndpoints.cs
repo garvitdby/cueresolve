@@ -8,7 +8,7 @@ namespace CueResolve.Api.Organizations;
 
 /// <param name="Contacts">Null, like the other counts, when the caller's role may not see it.</param>
 public record OverviewResponse(
-    string TimeZone, int Members, int? Contacts, int? ContactsNotJoined, int? ActiveInvites, bool HasOwnPhone);
+    string TimeZone, int Members, int? Contacts, int? ContactsNotJoined, int? ActiveInvites, int Productions, bool HasOwnPhone);
 
 public static class OverviewEndpoints
 {
@@ -27,6 +27,7 @@ public static class OverviewEndpoints
             seesContacts ? await db.Contacts.CountAsync(ct) : null,
             seesContacts ? await db.Contacts.CountAsync(c => c.UserId == null, ct) : null,
             seesInvites ? await db.Invites.CountAsync(Invite.IsUsableAt(DateTimeOffset.UtcNow), ct) : null,
+            await db.Productions.CountAsync(ct),
             await db.Contacts.AnyAsync(c => c.UserId == userId && c.Phone != null, ct));
     }
 }
