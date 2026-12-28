@@ -50,9 +50,10 @@ export function Organization() {
     <div key={orgId}>
       <h1 className="text-3xl font-bold break-words sm:text-4xl">{organization.name}</h1>
       <p className="mt-2 text-ink-soft">Your role: {roleNames[organization.role]}</p>
-      <nav aria-label="Organization" className="mt-6 flex gap-6 border-b border-line">
+      <nav aria-label="Organization" className="mt-6 flex gap-4 overflow-x-auto border-b border-line sm:gap-6">
         {[
           { to: `/orgs/${orgId}`, label: 'Overview', end: true },
+          { to: `/orgs/${orgId}/productions`, label: 'Productions', end: false },
           { to: `/orgs/${orgId}/people`, label: 'People', end: false },
           { to: `/orgs/${orgId}/contacts`, label: 'Contacts', end: false },
         ].map(({ to, label, end }) => (

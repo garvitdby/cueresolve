@@ -3,9 +3,11 @@ import type { ReactNode } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { api } from '../api/client'
 import { canManageContacts, canManageInvites, canViewActivity } from '../api/organizations'
+import { canManageProductions, splitProductions, useProductions } from '../api/productions'
 import type { components } from '../api/schema'
 import { ActivityList } from '../components/ActivityList'
 import { LoadError } from '../components/LoadError'
+import { ProductionList } from '../components/ProductionList'
 import type { CurrentOrganization } from './Organization'
 
 type OverviewData = components['schemas']['OverviewResponse']
@@ -27,14 +29,31 @@ export function Overview() {
     <div className="grid gap-10">
       <Counts data={data} />
       <NextSteps data={data} role={role} />
+      {data.productions > 0 && <CurrentProductions organizationId={id} />}
       {canViewActivity(role) && <ActivityList organizationId={id} timeZone={data.timeZone} />}
     </div>
+  )
+}
+
+function CurrentProductions({ organizationId }: { organizationId: string }) {
+  const { data, isError, refetch } = useProductions(organizationId)
+  if (isError) return <LoadError message="The productions did not load." onRetry={refetch} />
+  const current = data && splitProductions(data).current
+  if (!current?.length) return null
+  return (
+    <section aria-labelledby="current-productions">
+      <h2 id="current-productions" className="text-xl font-bold">
+        Current productions
+      </h2>
+      <ProductionList organizationId={organizationId} productions={current} />
+    </section>
   )
 }
 
 function Counts({ data }: { data: OverviewData }) {
   const counts = [
     { label: 'Members', value: data.members },
+    { label: 'Productions', value: data.productions },
     { label: 'Contacts', value: data.contacts },
     { label: 'Contacts not joined yet', value: data.contactsNotJoined },
     { label: 'Active invite links', value: data.activeInvites },
@@ -72,6 +91,16 @@ function NextSteps({ data, role }: { data: OverviewData; role: CurrentOrganizati
       text: (
         <>
           <StepLink to="people">Create an invite link</StepLink> and share it with your group.
+        </>
+      ),
+    })
+  }
+  if (canManageProductions(role) && data.productions === 0) {
+    steps.push({
+      title: 'Create your first production',
+      text: (
+        <>
+          <StepLink to="productions">Add a production</StepLink>, then build its team from your contacts.
         </>
       ),
     })
