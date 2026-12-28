@@ -3,8 +3,10 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using CueResolve.Api.Activity;
 using CueResolve.Api.Contacts;
 using CueResolve.Api.Security;
+using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Organizations;
 using CueResolve.Infrastructure.Persistence;
@@ -62,9 +64,10 @@ public static class InviteEndpoints
         CreateInviteRequest request, ClaimsPrincipal user, AppDbContext db, TenantContext tenant, CancellationToken ct)
     {
         if (tenant.Role?.CanInvite(request.Role) != true) return TypedResults.Forbid();
+        Contact? contact = null;
         if (request.ContactId is not null)
         {
-            var contact = await db.Contacts.AsNoTracking().SingleOrDefaultAsync(c => c.Id == request.ContactId, ct);
+            contact = await db.Contacts.AsNoTracking().SingleOrDefaultAsync(c => c.Id == request.ContactId, ct);
             if (contact is null) return TypedResults.NotFound();
             if (contact.UserId is not null)
                 return TypedResults.Problem("This person has already joined.", statusCode: 409);
@@ -83,17 +86,28 @@ public static class InviteEndpoints
             ExpiresAt = now.AddDays(request.ExpiresInDays),
         };
         db.Add(invite);
+        db.Record(user.UserId(), ActivityAction.InviteCreated, contact?.Name, request.Role);
         await db.SaveChangesAsync(ct);
         return TypedResults.Created((string?)null, new CreatedInviteResponse(invite.Id, token));
     }
 
-    private static async Task<Results<NoContent, NotFound>> Revoke(Guid inviteId, AppDbContext db, CancellationToken ct)
+    private static async Task<Results<NoContent, NotFound>> Revoke(
+        Guid inviteId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
-        var invite = await db.Invites.SingleOrDefaultAsync(i => i.Id == inviteId, ct);
-        if (invite is null) return TypedResults.NotFound();
-        invite.RevokedAt ??= DateTimeOffset.UtcNow;
-        await db.SaveChangesAsync(ct);
-        return TypedResults.NoContent();
+        var revoked = await db.InTransaction(async () =>
+        {
+            await db.LockOrganization(ct);
+            var now = DateTimeOffset.UtcNow;
+            var invite = await db.Invites.Where(Invite.IsUsableAt(now)).SingleOrDefaultAsync(i => i.Id == inviteId, ct);
+            if (invite is null) return false;
+            invite.RevokedAt = now;
+            var contact = await db.Contacts.Where(c => c.Id == invite.ContactId).Select(c => c.Name).SingleOrDefaultAsync(ct);
+            db.Record(user.UserId(), ActivityAction.InviteRevoked, contact, invite.Role);
+            await db.SaveChangesAsync(ct);
+            return true;
+        }, ct);
+        // A link that had already stopped working is left as it is.
+        return revoked || await db.Invites.AnyAsync(i => i.Id == inviteId, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
     private static async Task<Results<Ok<InvitePreviewResponse>, NotFound>> Preview(
@@ -131,6 +145,7 @@ public static class InviteEndpoints
 
                     db.Add(new OrganizationMember { UserId = userId, Role = invite.Role, JoinedAt = now });
                     if (!await ContactLinking.Link(db, userId, invite.ContactId, now, ct)) return false;
+                    db.Record(userId, ActivityAction.MemberJoined, role: invite.Role);
                     await db.SaveChangesAsync(ct);
                     return true;
                 }, ct);

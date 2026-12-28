@@ -3,7 +3,9 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using CueResolve.Api.Activity;
 using CueResolve.Api.Contacts;
+using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Organizations;
 using CueResolve.Infrastructure.Persistence;
@@ -39,6 +41,8 @@ public static class OrganizationEndpoints
                 });
                 return Task.CompletedTask;
             });
+        organization.MapOverviewEndpoints();
+        organization.MapActivityEndpoints();
         organization.MapMemberEndpoints();
         organization.MapInviteEndpoints();
         organization.MapContactEndpoints();
@@ -73,6 +77,7 @@ public static class OrganizationEndpoints
         db.Add(new OrganizationMember { UserId = userId, Role = OrganizationRole.Admin, JoinedAt = now });
         var creator = await db.Users.AsNoTracking().SingleAsync(u => u.Id == userId, ct);
         db.Add(Contact.ForUser(userId, creator.DisplayName, creator.Email, now));
+        db.Record(userId, ActivityAction.OrganizationCreated);
         await db.SaveChangesAsync(ct);
         return TypedResults.Created(
             (string?)null, new OrganizationResponse(organization.Id, organization.Name, OrganizationRole.Admin));

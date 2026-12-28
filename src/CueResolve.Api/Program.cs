@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using CueResolve.Api.Activity;
 using CueResolve.Api.Auth;
 using CueResolve.Api.Organizations;
 using CueResolve.Api.Proxy;
@@ -62,7 +63,9 @@ app.MapInviteLinkEndpoints();
 if (!isGeneratingOpenApi)
 {
     await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+    await ActivityLog.DeleteExpired(db);
 }
 
 app.Run();

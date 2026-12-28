@@ -20,6 +20,7 @@ public static class OrganizationPolicies
     public const string ManageMembers = "organization-manage-members";
     public const string ViewContacts = "organization-view-contacts";
     public const string ManageContacts = "organization-manage-contacts";
+    public const string ViewActivity = "organization-view-activity";
 
     public static void AddOrganizationAccess(this IServiceCollection services)
     {
@@ -29,7 +30,8 @@ public static class OrganizationPolicies
             .AddPolicy(ManageInvites, policy => Require(policy, role => role.CanManageInvites()))
             .AddPolicy(ManageMembers, policy => Require(policy, role => role.CanManageMembers()))
             .AddPolicy(ViewContacts, policy => Require(policy, role => role.CanViewContacts()))
-            .AddPolicy(ManageContacts, policy => Require(policy, role => role.CanManageContacts()));
+            .AddPolicy(ManageContacts, policy => Require(policy, role => role.CanManageContacts()))
+            .AddPolicy(ViewActivity, policy => Require(policy, role => role.CanViewActivity()));
     }
 
     private static void Require(AuthorizationPolicyBuilder policy, Func<OrganizationRole, bool> allows) =>

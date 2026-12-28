@@ -119,6 +119,76 @@
         }
       }
     },
+    "/api/orgs/{organizationId}/overview": {
+      "get": {
+        "tags": [
+          "OverviewEndpoints"
+        ],
+        "operationId": "GetOverview",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/activity": {
+      "get": {
+        "tags": [
+          "ActivityEndpoints"
+        ],
+        "operationId": "ListActivity",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/orgs/{organizationId}/members": {
       "get": {
         "tags": [
@@ -888,6 +958,102 @@
           }
         }
       },
+      "ActivityAction": {
+        "enum": [
+          "OrganizationCreated",
+          "MemberJoined",
+          "MemberLeft",
+          "MemberRemoved",
+          "RoleChanged",
+          "InviteCreated",
+          "InviteRevoked",
+          "ContactAdded",
+          "ContactChanged",
+          "ContactDeleted",
+          "ContactsMerged",
+          "ContactsImported"
+        ]
+      },
+      "ActivityPageResponse": {
+        "required": [
+          "entries",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityResponse"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ActivityResponse": {
+        "required": [
+          "id",
+          "at",
+          "actor",
+          "action",
+          "subject",
+          "previousRole",
+          "role",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "action": {
+            "$ref": "#/components/schemas/ActivityAction"
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "previousRole": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OrganizationRole"
+              }
+            ]
+          },
+          "role": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OrganizationRole"
+              }
+            ]
+          },
+          "count": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "ChangeRoleRequest": {
         "required": [
           "role"
@@ -1326,6 +1492,50 @@
           "Crew"
         ]
       },
+      "OverviewResponse": {
+        "required": [
+          "timeZone",
+          "members",
+          "contacts",
+          "contactsNotJoined",
+          "activeInvites",
+          "hasOwnPhone"
+        ],
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string"
+          },
+          "members": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contacts": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "contactsNotJoined": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "activeInvites": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "hasOwnPhone": {
+            "type": "boolean"
+          }
+        }
+      },
       "OwnContactResponse": {
         "required": [
           "name",
@@ -1466,6 +1676,12 @@
     },
     {
       "name": "OrganizationEndpoints"
+    },
+    {
+      "name": "OverviewEndpoints"
+    },
+    {
+      "name": "ActivityEndpoints"
     },
     {
       "name": "MemberEndpoints"

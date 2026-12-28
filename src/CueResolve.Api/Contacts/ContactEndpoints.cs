@@ -2,7 +2,9 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using CueResolve.Api.Activity;
 using CueResolve.Api.Organizations;
+using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
 using CueResolve.Infrastructure.Persistence;
 
@@ -55,7 +57,7 @@ public static class ContactEndpoints
     }
 
     private static async Task<Results<Created<ContactResponse>, ValidationProblem, ProblemHttpResult>> Create(
-        ContactRequest request, AppDbContext db, CancellationToken ct)
+        ContactRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
         var contact = new Contact { Name = "", CreatedAt = DateTimeOffset.UtcNow };
         var errors = Apply(request, contact);
@@ -64,24 +66,26 @@ public static class ContactEndpoints
             return TypedResults.Problem($"An organization can have up to {MaxContacts} contacts.", statusCode: 409);
 
         db.Add(contact);
+        db.Record(user.UserId(), ActivityAction.ContactAdded, contact.Name);
         await db.SaveChangesAsync(ct);
         return TypedResults.Created((string?)null, new ContactResponse(
             contact.Id, contact.Name, contact.Phone, contact.Email, contact.Tags, contact.Note, false));
     }
 
     private static async Task<Results<NoContent, NotFound, ValidationProblem>> Update(
-        Guid contactId, ContactRequest request, AppDbContext db, CancellationToken ct)
+        Guid contactId, ContactRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
         var contact = await db.Contacts.SingleOrDefaultAsync(c => c.Id == contactId, ct);
         if (contact is null) return TypedResults.NotFound();
         var errors = Apply(request, contact);
         if (errors.Count > 0) return TypedResults.ValidationProblem(errors);
+        if (db.ChangeTracker.HasChanges()) db.Record(user.UserId(), ActivityAction.ContactChanged, contact.Name);
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> Delete(
-        Guid contactId, AppDbContext db, CancellationToken ct)
+        Guid contactId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
         Contact? contact = null;
         var deleted = await db.InTransaction(async () =>
@@ -90,6 +94,7 @@ public static class ContactEndpoints
             contact = await db.Contacts.SingleOrDefaultAsync(c => c.Id == contactId, ct);
             if (contact is null || contact.UserId is not null) return false;
             db.Remove(contact); // Its personal invites go with it.
+            db.Record(user.UserId(), ActivityAction.ContactDeleted, contact.Name);
             await db.SaveChangesAsync(ct);
             return true;
         }, ct);
@@ -101,7 +106,7 @@ public static class ContactEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> Merge(
-        Guid contactId, MergeContactRequest request, AppDbContext db, CancellationToken ct)
+        Guid contactId, MergeContactRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
         if (contactId == request.DuplicateId)
             return TypedResults.Problem("Choose two different contacts.", statusCode: 409);
@@ -118,6 +123,7 @@ public static class ContactEndpoints
             db.Remove(duplicate);
             await db.SaveChangesAsync(ct);
             kept.Absorb(duplicate);
+            db.Record(user.UserId(), ActivityAction.ContactsMerged, kept.Name);
             if (kept.UserId is not null) await ContactLinking.RevokePersonalInvites(db, kept.Id, DateTimeOffset.UtcNow, ct);
             await db.SaveChangesAsync(ct);
             return true;

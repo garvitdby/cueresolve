@@ -61,7 +61,7 @@ public class OrganizationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var visitor = factory.CreateProxiedClient();
 
         var endpoints = OrganizationEndpointList();
-        Assert.True(endpoints.Count >= 15, $"Only found {endpoints.Count} endpoints.");
+        Assert.True(endpoints.Count >= 17, $"Only found {endpoints.Count} endpoints.");
         foreach (var (method, pattern) in endpoints)
         {
             var url = Fill(pattern, organization);
@@ -134,6 +134,8 @@ public class OrganizationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         }
 
         object Invite(OrganizationRole invited) => new { role = invited.ToString(), expiresInDays = 7, maxUses = 5 };
+        await Check(true, HttpStatusCode.OK, HttpMethod.Get, "/overview");
+        await Check(managesInvites, HttpStatusCode.OK, HttpMethod.Get, "/activity");
         await Check(managesInvites, HttpStatusCode.OK, HttpMethod.Get, "/invites");
         await Check(managesInvites, HttpStatusCode.Created, HttpMethod.Post, "/invites", Invite(OrganizationRole.Cast));
         await Check(invitesAdmins, HttpStatusCode.Created, HttpMethod.Post, "/invites", Invite(OrganizationRole.Admin));
