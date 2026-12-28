@@ -17,6 +17,7 @@ public class SkeletonTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var status = await factory.CreateProxiedClient().GetFromJsonAsync<StatusResponse>("/api/status");
 
         Assert.NotNull(status);
+        Assert.Equal("abc123", status.Commit);
         Assert.InRange(status.DatabaseTime, DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddMinutes(5));
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

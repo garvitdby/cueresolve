@@ -1435,7 +1435,8 @@
       "StatusResponse": {
         "required": [
           "databaseTime",
-          "schemaVersion"
+          "schemaVersion",
+          "commit"
         ],
         "type": "object",
         "properties": {
@@ -1445,6 +1446,12 @@
           },
           "schemaVersion": {
             "type": "string"
+          },
+          "commit": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       }

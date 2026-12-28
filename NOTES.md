@@ -9,18 +9,20 @@ Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
 - Live checks, 2026-12-26: `/api/status` reports migration `20261225193743_AddUsers`; a cross-site POST and a direct call to the API both get 403.
 - Sign-in survives an API restart: checked locally only, with a stand-in for Google.
 - Layout checked in a local browser at about 1036 px and 375 px, including a very long user name.
-- Phase 1 slice 2, organizations, roles, invites and tenant isolation, is merged into `main` (8b258d6, PR #3) and live on Render and Cloudflare, 2026-12-28. The user confirmed that the live organizations page loads.
+- Phase 1 slice 2, organizations, roles, invites and tenant isolation, is merged into `main` (8b258d6, PR #3) and live on Render and Cloudflare, 2026-12-28. The user tried the whole flow live with a second Google account on their phone and confirmed that all of it worked.
 - Live checks, 2026-12-28: an unknown invite gets 404, an empty one 400, signed-out calls 401, cross-site and direct API calls 403.
 - Tests, 2026-12-28: unit 23/23, API integration 63/63, Worker proxy 3/3, lint, format and web build passed.
 - Slice 2 tried in a local browser with a stand-in for Google, at desktop width and 375 px: create, invite, join, role change, last-admin refusal, removal, dead link.
+- Phase 1 slice 3, contacts, CSV import and linking on join, is built and committed on local branch `phase-1-contacts`, 2026-12-28. Not pushed, merged or deployed.
+- Tests for slice 3, 2026-12-28: unit 61/61, API integration 91/91, web 7/7, lint, format and web build passed.
+- Slice 3 tried in a local browser with a stand-in for Google, partly at 375 px: import with Hindi names, repeat import, personal and shared links, merge, delete, Cast and stage manager views.
 
 ## Next
-1. The user tries slice 2 live: create an organization, make a Cast link, join with a second Google account, which must be a listed test user.
-2. Plan, then build slice 3 on local branch `phase-1-contacts` (only this notes update so far): contacts with CSV import, linked to a login when an invite is accepted.
-3. Then slice 4: basic dashboard and activity log.
+1. Ship slice 3: with the user's OK, push, open a PR, merge after CI passes (this migrates the production database), check that the new API really answers, then deploy the website. No new Render settings. Then the user tries an import and a personal invite live.
+2. Then slice 4: basic dashboard and activity log.
 
 ## Open decisions
-- Asked, not reported back: on the live site, does the user stay signed in after Render's Manual Deploy > Restart service, and does sign-in work on their phone?
+- Not yet approved: pushing, merging and deploying slice 3.
 
 ## Decisions made in chat
 - Name: CueResolve. Site: `https://cueresolve.garvitdubey.me`. API: `https://cueresolve-api.onrender.com`. Repo: `garvitdby/cueresolve`, public.
@@ -31,6 +33,7 @@ Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
 - The full plan (phases 0-8, "done when" tests, entities) was approved; its path is under Sources. It uses the old name `TheaterManager`.
 - Recommended to the user, no objection: no licence file, so the code can be read but not freely reused.
 - One role per person per organization. Invite links are reusable up to a limit; Admin links admit one person. Production managers may handle invites except Admin ones; only admins change roles or remove members.
+- Contacts: admins and production managers edit, stage managers view, everyone else sees only their own details without the private note. No emergency contacts. Import skips people already known and never changes them.
 
 ## Technical decisions
 - Keep EF Core and Npgsql on 10.x; the newest Npgsql provider targets .NET 11.
@@ -45,10 +48,14 @@ Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
 - `ExecuteUpdate` and `ExecuteDelete` skip the save check, so use them only on filtered queries.
 - Wrap multi-step changes in `db.InTransaction`; plain transactions fail because retries are on.
 - Removing a member revokes all active invites; changing a role or leaving revokes the ones that person created.
+- `Contact` is the record of a person; later features should point at contacts, not members or logins. `Contact.UserId` is set only while they are a member.
+- A shared invite links a contact only when exactly one unlinked contact has the person's Google-verified email. A personal invite (`Invite.ContactId`) links that contact. Neither affects who can sign in.
+- Changes that depend on each other call `db.LockOrganization` first inside `db.InTransaction`.
+- CsvHelper stays on 33.x: 34 is a rewrite with a different API.
 
 ## Hosting settings
 - **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
-- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. `/api/status` cannot tell, because it reads the migration from the database: test an endpoint whose answer changed.
+- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (added in slice 3, from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
 - **Connection string:** Neon's direct (not pooled) connection in .NET format, plus `;GSS Encryption Mode=Disable` to silence a harmless Kerberos warning.
 - **Google:** Cloud project `cueresolve`. External, in Testing mode: only listed test users can sign in. Redirect URIs are in `README.md`.

@@ -422,6 +422,7 @@ export interface components {
             /** Format: date-time */
             databaseTime: string;
             schemaVersion: string;
+            commit: null | string;
         };
     };
     responses: never;
