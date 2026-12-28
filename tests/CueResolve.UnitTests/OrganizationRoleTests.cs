@@ -19,6 +19,19 @@ public class OrganizationRoleTests
     }
 
     [Theory]
+    [InlineData(Admin, true, true)]
+    [InlineData(ProductionManager, true, true)]
+    [InlineData(StageManager, true, false)]
+    [InlineData(BoxOffice, false, false)]
+    [InlineData(Cast, false, false)]
+    [InlineData(Crew, false, false)]
+    public void Contacts_are_seen_and_managed_by_few(OrganizationRole role, bool view, bool manage)
+    {
+        Assert.Equal(view, role.CanViewContacts());
+        Assert.Equal(manage, role.CanManageContacts());
+    }
+
+    [Theory]
     [InlineData(Admin, Admin, true)]
     [InlineData(Admin, Cast, true)]
     [InlineData(ProductionManager, Admin, false)]

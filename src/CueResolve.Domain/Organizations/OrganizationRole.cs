@@ -18,6 +18,13 @@ public static class OrganizationRoleRules
     public static bool CanManageInvites(this OrganizationRole role) =>
         role is OrganizationRole.Admin or OrganizationRole.ProductionManager;
 
+    public static bool CanManageContacts(this OrganizationRole role) =>
+        role is OrganizationRole.Admin or OrganizationRole.ProductionManager;
+
+    /// <summary>Stage managers phone people about calls, so they see details they cannot change.</summary>
+    public static bool CanViewContacts(this OrganizationRole role) =>
+        role.CanManageContacts() || role == OrganizationRole.StageManager;
+
     /// <summary>Nobody can hand out more access than they have.</summary>
     public static bool CanInvite(this OrganizationRole role, OrganizationRole invited) =>
         role.CanManageInvites() && (invited != OrganizationRole.Admin || role == OrganizationRole.Admin);
