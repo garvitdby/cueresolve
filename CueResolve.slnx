@@ -6,6 +6,7 @@
     <Project Path="src/CueResolve.Infrastructure/CueResolve.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/CueResolve.UnitTests/CueResolve.UnitTests.csproj" />
     <Project Path="tests/CueResolve.IntegrationTests/CueResolve.IntegrationTests.csproj" />
   </Folder>
 </Solution>
