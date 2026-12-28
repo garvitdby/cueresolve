@@ -1,12 +1,11 @@
 using System.Net;
-using System.Net.Http.Json;
-using System.Web;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using CueResolve.Api.Auth;
 using CueResolve.Api.Security;
 using CueResolve.Infrastructure.Identity;
 using CueResolve.Infrastructure.Persistence;
+using static CueResolve.IntegrationTests.TestSignIn;
 
 namespace CueResolve.IntegrationTests;
 
@@ -147,22 +146,5 @@ public class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Contains(HttpStatusCode.TooManyRequests, statuses);
         Assert.Equal(HttpStatusCode.Redirect, (await factory.CreateProxiedClient().GetAsync("/api/auth/google")).StatusCode);
-    }
-
-    private static async Task<SessionResponse> Session(HttpClient client) =>
-        (await client.GetFromJsonAsync<SessionResponse>("/api/auth/session"))!;
-
-    private static async Task<HttpResponseMessage> SignIn(
-        HttpClient client, string googleId, string name, string email, string returnUrl = "/")
-    {
-        var start = await client.GetAsync($"/api/auth/google?returnUrl={Uri.EscapeDataString(returnUrl)}");
-        var google = start.Headers.Location!;
-        Assert.Equal("accounts.google.com", google.Host);
-        var query = HttpUtility.ParseQueryString(google.Query);
-        Assert.Equal($"https://{ApiFactory.SiteHost}/api/auth/google/callback", query["redirect_uri"]);
-
-        var code = Uri.EscapeDataString(FakeGoogle.CodeFor(googleId, name, email));
-        var callback = await client.GetAsync($"/api/auth/google/callback?code={code}&state={Uri.EscapeDataString(query["state"]!)}");
-        return await client.GetAsync(callback.Headers.Location);
     }
 }

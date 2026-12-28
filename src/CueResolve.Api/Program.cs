@@ -1,6 +1,8 @@
 using System.Reflection;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using CueResolve.Api.Auth;
+using CueResolve.Api.Organizations;
 using CueResolve.Api.Proxy;
 using CueResolve.Api.Security;
 using CueResolve.Api.Status;
@@ -25,8 +27,17 @@ if (builder.Environment.IsProduction() && !isGeneratingOpenApi)
 
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
+builder.Services.AddValidation();
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+    // Without this, a request that leaves out the role would silently mean Admin.
+    options.SerializerOptions.RespectRequiredConstructorParameters = true;
+});
 builder.Services.AddInfrastructure();
 builder.Services.AddAuth(builder.Configuration);
+builder.Services.AddOrganizationAccess();
 builder.Services.AddRateLimits();
 if (!isGeneratingOpenApi) builder.Services.AddPersistedDataProtection();
 
@@ -45,6 +56,8 @@ app.UseAuthorization();
 app.MapGet(ProxySecretMiddleware.HealthPath, () => Results.Ok()).AllowAnonymous().ExcludeFromDescription();
 app.MapStatusEndpoints();
 app.MapAuthEndpoints();
+app.MapOrganizationEndpoints();
+app.MapInviteLinkEndpoints();
 
 if (!isGeneratingOpenApi)
 {
