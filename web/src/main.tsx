@@ -10,6 +10,7 @@ import { ImportContacts } from './pages/ImportContacts'
 import { Invite } from './pages/Invite'
 import { NotFound } from './pages/NotFound'
 import { Organization, People } from './pages/Organization'
+import { Overview } from './pages/Overview'
 
 const queryClient = new QueryClient()
 
@@ -21,7 +22,8 @@ createRoot(document.getElementById('root')!).render(
           <Route element={<Layout />}>
             <Route index element={<Home />} />
             <Route path="orgs/:orgId" element={<Organization />}>
-              <Route index element={<People />} />
+              <Route index element={<Overview />} />
+              <Route path="people" element={<People />} />
               <Route path="contacts" element={<Contacts />} />
               <Route path="contacts/import" element={<ImportContacts />} />
             </Route>

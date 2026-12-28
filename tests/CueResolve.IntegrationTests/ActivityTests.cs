@@ -142,7 +142,11 @@ public class ActivityTests(ApiFactory factory) : IClassFixture<ApiFactory>
                     var at = DateTimeOffset.UtcNow.AddDays(-days);
                     db.Add(new ActivityEntry
                     {
-                        Id = Guid.CreateVersion7(at), At = at, ActorUserId = actor, Action = ContactAdded, Subject = name,
+                        Id = Guid.CreateVersion7(at),
+                        At = at,
+                        ActorUserId = actor,
+                        Action = ContactAdded,
+                        Subject = name,
                     });
                 }
                 await db.SaveChangesAsync();

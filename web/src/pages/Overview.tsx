@@ -1,0 +1,116 @@
+import { useQuery } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { Link, useOutletContext } from 'react-router'
+import { api } from '../api/client'
+import { canManageContacts, canManageInvites, canViewActivity } from '../api/organizations'
+import type { components } from '../api/schema'
+import { ActivityList } from '../components/ActivityList'
+import { LoadError } from '../components/LoadError'
+import type { CurrentOrganization } from './Organization'
+
+type OverviewData = components['schemas']['OverviewResponse']
+
+export function Overview() {
+  const { id, role } = useOutletContext<CurrentOrganization>()
+  const { data, isError, refetch } = useQuery({
+    queryKey: ['organizations', id, 'overview'],
+    queryFn: async () => {
+      const { data } = await api.GET('/api/orgs/{organizationId}/overview', { params: { path: { organizationId: id } } })
+      if (!data) throw new Error('Could not load the overview')
+      return data
+    },
+  })
+
+  if (isError) return <LoadError message="The overview did not load." onRetry={refetch} />
+  if (!data) return <p role="status">Loading overview…</p>
+  return (
+    <div className="grid gap-10">
+      <Counts data={data} />
+      <NextSteps data={data} role={role} />
+      {canViewActivity(role) && <ActivityList organizationId={id} timeZone={data.timeZone} />}
+    </div>
+  )
+}
+
+function Counts({ data }: { data: OverviewData }) {
+  const counts = [
+    { label: 'Members', value: data.members },
+    { label: 'Contacts', value: data.contacts },
+    { label: 'Contacts not joined yet', value: data.contactsNotJoined },
+    { label: 'Active invite links', value: data.activeInvites },
+  ].filter(({ value }) => value !== null)
+  return (
+    <section aria-label="In numbers">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:flex sm:gap-x-12">
+        {counts.map(({ label, value }) => (
+          <div key={label} className="flex flex-col-reverse justify-end">
+            <dt className="text-ink-soft">{label}</dt>
+            <dd className="text-3xl font-bold tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+function NextSteps({ data, role }: { data: OverviewData; role: CurrentOrganization['role'] }) {
+  const steps: { title: string; text: ReactNode }[] = []
+  if (canManageContacts(role) && data.contacts === 1 && data.contactsNotJoined === 0) {
+    steps.push({
+      title: 'Add your group',
+      text: (
+        <>
+          <StepLink to="contacts/import">Import a spreadsheet</StepLink> or{' '}
+          <StepLink to="contacts">add people one by one</StepLink>.
+        </>
+      ),
+    })
+  }
+  if (canManageInvites(role) && data.members === 1 && data.activeInvites === 0) {
+    steps.push({
+      title: 'Invite people',
+      text: (
+        <>
+          <StepLink to="people">Create an invite link</StepLink> and share it with your group.
+        </>
+      ),
+    })
+  }
+  if (!data.hasOwnPhone) {
+    steps.push({
+      title: 'Add your phone number',
+      text: canManageContacts(role) ? (
+        <>
+          <StepLink to="contacts">Edit your own contact</StepLink>, so your group can reach you.
+        </>
+      ) : (
+        'Ask an admin or production manager to record it, so your group can reach you.'
+      ),
+    })
+  }
+
+  if (steps.length === 0) return null
+  return (
+    <section aria-labelledby="next-steps">
+      <h2 id="next-steps" className="text-xl font-bold">
+        Next steps
+      </h2>
+      <ul className="mt-3 divide-y divide-line border-y border-line">
+        {steps.map(({ title, text }) => (
+          <li key={title} className="py-3">
+            <p className="font-semibold">{title}</p>
+            <p>{text}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function StepLink({ to, children }: { to: string; children: string }) {
+  return (
+    <Link to={to} className="text-cue underline underline-offset-4">
+      {children}
+    </Link>
+  )
+}

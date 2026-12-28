@@ -20,6 +20,7 @@ export const roles = Object.keys(roleNames) as Role[]
 export const canManageMembers = (role: Role) => role === 'Admin'
 export const canViewContacts = (role: Role) => canManageContacts(role) || role === 'StageManager'
 export const canManageContacts = (role: Role) => role === 'Admin' || role === 'ProductionManager'
+export const canViewActivity = (role: Role) => role === 'Admin' || role === 'ProductionManager'
 export const canManageInvites = (role: Role) => role === 'Admin' || role === 'ProductionManager'
 
 /** Turns a failed request into a message for people, using the server's own reason when it gives one. */

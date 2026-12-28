@@ -52,7 +52,8 @@ export function Organization() {
       <p className="mt-2 text-ink-soft">Your role: {roleNames[organization.role]}</p>
       <nav aria-label="Organization" className="mt-6 flex gap-6 border-b border-line">
         {[
-          { to: `/orgs/${orgId}`, label: 'People', end: true },
+          { to: `/orgs/${orgId}`, label: 'Overview', end: true },
+          { to: `/orgs/${orgId}/people`, label: 'People', end: false },
           { to: `/orgs/${orgId}/contacts`, label: 'Contacts', end: false },
         ].map(({ to, label, end }) => (
           <NavLink
