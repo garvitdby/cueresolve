@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api/client'
-import { contactsKey, phoneKey, type Contact } from '../api/contacts'
+import { phoneKey, type Contact } from '../api/contacts'
 import { failure } from '../api/organizations'
 import { Button } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -36,7 +36,7 @@ export function ContactForm({ organizationId, contact, contacts, onClose }: Prop
       if (!response.ok) throw failure(error, 'The contact was not saved. Please try again.')
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: contactsKey(organizationId) })
+      await queryClient.invalidateQueries({ queryKey: ['organizations', organizationId] })
       onClose()
     },
   })
@@ -192,7 +192,8 @@ function DeleteContact({ organizationId, contact, onClose }: { organizationId: s
       onConfirm={() => remove.mutate()}
       onClose={onClose}
     >
-      <p>Their details and note are deleted for good. Any invite link made for them stops working.</p>
+      <p>Their details and note are deleted for good. They are also taken out of every production team, and any
+        invite link made for them stops working.</p>
     </ConfirmDialog>
   )
 }

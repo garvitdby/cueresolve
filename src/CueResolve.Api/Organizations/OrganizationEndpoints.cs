@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using CueResolve.Api.Activity;
 using CueResolve.Api.Contacts;
+using CueResolve.Api.Productions;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Organizations;
@@ -46,6 +47,7 @@ public static class OrganizationEndpoints
         organization.MapMemberEndpoints();
         organization.MapInviteEndpoints();
         organization.MapContactEndpoints();
+        organization.MapProductionEndpoints();
     }
 
     private static async Task<List<OrganizationResponse>> List(ClaimsPrincipal user, AppDbContext db, CancellationToken ct)

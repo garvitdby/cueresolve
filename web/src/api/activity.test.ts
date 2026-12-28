@@ -7,6 +7,7 @@ const entry = (action: Activity['action'], details: Partial<Activity> = {}): Act
   actor: 'Asha',
   action,
   subject: null,
+  productionTitle: null,
   previousRole: null,
   role: null,
   count: null,
@@ -31,6 +32,12 @@ test.each([
   [entry('ContactsMerged', { subject: 'Ravi' }), 'merged two contacts into Ravi'],
   [entry('ContactsImported', { count: 1 }), 'imported 1 contact'],
   [entry('ContactsImported', { count: 42 }), 'imported 42 contacts'],
+  [entry('ProductionCreated', { productionTitle: 'Hamlet' }), 'created the production Hamlet'],
+  [entry('ProductionChanged', { productionTitle: 'Hamlet' }), 'edited the production Hamlet'],
+  [entry('ProductionDeleted', { productionTitle: 'Hamlet' }), 'deleted the production Hamlet'],
+  [entry('TeamMemberAdded', { subject: 'Ravi', productionTitle: 'Hamlet' }), 'added Ravi to Hamlet'],
+  [entry('TeamMemberChanged', { subject: 'Ravi', productionTitle: 'Hamlet' }), 'changed Ravi’s place in Hamlet'],
+  [entry('TeamMemberRemoved', { subject: 'Ravi', productionTitle: 'Hamlet' }), 'removed Ravi from Hamlet'],
 ])('$0.action reads as "$1"', (activity, sentence) => {
   expect(describe(activity)).toBe(sentence)
 })

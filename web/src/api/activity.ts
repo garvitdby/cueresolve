@@ -21,6 +21,12 @@ const sentences: Record<Activity['action'], (entry: Activity) => string> = {
   ContactDeleted: (entry) => `deleted the contact ${entry.subject}`,
   ContactsMerged: (entry) => `merged two contacts into ${entry.subject}`,
   ContactsImported: (entry) => `imported ${entry.count} ${entry.count === 1 ? 'contact' : 'contacts'}`,
+  ProductionCreated: (entry) => `created the production ${entry.productionTitle}`,
+  ProductionChanged: (entry) => `edited the production ${entry.productionTitle}`,
+  ProductionDeleted: (entry) => `deleted the production ${entry.productionTitle}`,
+  TeamMemberAdded: (entry) => `added ${entry.subject} to ${entry.productionTitle}`,
+  TeamMemberChanged: (entry) => `changed ${entry.subject}’s place in ${entry.productionTitle}`,
+  TeamMemberRemoved: (entry) => `removed ${entry.subject} from ${entry.productionTitle}`,
 }
 
 /** What happened, to follow the name of the person who did it. */

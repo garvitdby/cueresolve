@@ -16,14 +16,17 @@ Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
 - Phase 1 slice 3, contacts, CSV import and linking on join, is merged into `main` (73dca13, PR #4) and live on Render and Cloudflare, 2026-12-28. `/api/status` reports that commit; signed-out, cross-site and direct calls are refused. The user tried the CSV import and a personal invite live and confirmed that all of it worked.
 - Tests for slice 3, 2026-12-28: unit 61/61, API integration 91/91, web 7/7, lint, format and web build passed.
 - Slice 3 tried in a local browser with a stand-in for Google, partly at 375 px: import with Hindi names, repeat import, personal and shared links, merge, delete, Cast and stage manager views.
-- Phase 1 slice 4, overview page and activity log, is built on local branch `phase-1-dashboard`, 2026-12-28. Not pushed or deployed.
+- Phase 1 slice 4, overview page and activity log, is merged into `main` (1473f1a, PR #5) and live on Render and Cloudflare, 2026-12-28. `/api/status` reports that commit; signed-out, cross-site and direct calls are refused; the live script is identical to the local build. Signed-in use on the live site is not confirmed yet.
 - Tests for slice 4, 2026-12-28: unit 61/61, API integration 103/103, web 22/22, lint, format and web build passed.
 - Slice 4 tried in a local browser with a stand-in for Google, partly at 375 px: next steps, import, invite, join, role change, removal, Show older, and the admin, stage manager and Cast overviews.
+- Phase 2 slice 1, productions and teams, is built on local branch `phase-2-productions`, 2026-12-28. Not pushed or deployed.
+- Tests for Phase 2 slice 1, 2026-12-28: unit 73/73, API integration 123/123, web 33/33, lint, format and web build passed.
+- Phase 2 slice 1 tried in a local browser with a stand-in for Google, partly at 375 px: long Hindi title, dates, one person in two departments, merge, removal, finishing, deleting, activity, and the admin, stage manager and Cast views.
 
 ## Next
-1. With the user's approval: push `phase-1-dashboard`, open a pull request, merge once CI passes, deploy the website when `/api/status` reports the merge commit.
-2. The user tries the Overview live, on a computer and as Cast on a phone. That closes Phase 1.
-3. Plan Phase 2: productions, scheduling and tasks.
+1. The user tries the Overview live, on a computer and as Cast on a phone. That closes Phase 1.
+2. With the user's approval: push `phase-2-productions`, open a pull request, merge once CI passes, deploy the website when `/api/status` reports the merge commit. The user then tries it live.
+3. The rest of Phase 2, one slice at a time, each planned first: slice 2 venues and calendar with double-booking blocked by the database; slice 3 unavailable dates, conflict warnings with an override reason, repeating rehearsals; slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
 
 ## Open decisions
 None
@@ -38,6 +41,7 @@ None
 - Recommended to the user, no objection: no licence file, so the code can be read but not freely reused.
 - One role per person per organization. Invite links are reusable up to a limit; Admin links admit one person. Production managers may handle invites except Admin ones; only admins change roles or remove members.
 - Contacts: admins and production managers edit, stage managers view, everyone else sees only their own details without the private note. No emergency contacts. Import skips people already known and never changes them.
+- Productions: every member sees every production and its team's names. Admins and production managers edit productions; stage managers also edit teams. Fixed department list plus an optional job title. Calendar comes before tasks.
 - Activity log: only admins and production managers see it, and entries are kept for one year.
 
 ## Technical decisions
@@ -57,6 +61,9 @@ None
 - A shared invite links a contact only when exactly one unlinked contact has the person's Google-verified email. A personal invite (`Invite.ContactId`) links that contact. Neither affects who can sign in.
 - Changes that depend on each other call `db.LockOrganization` first inside `db.InTransaction`.
 - Every endpoint that changes organization data calls `db.Record` before its own save, so the change and its log entry succeed or fail together; add an `ActivityAction` for new ones. Never put phones, emails, notes or tokens in an entry. Actions that change nothing are not recorded.
+- Being in a production's team (`ProductionMember`) gives no access; access comes only from the organization role. Its endpoints are open to every member, so never return more about a person than the name.
+- Anything that points at a contact must be moved in `ContactEndpoints.Merge` before the duplicate is deleted, or the cascade drops it silently.
+- Production dates are plain calendar dates (`DateOnly`); format them in UTC in the web app so they never shift.
 - Expired activity is deleted when the API starts, not by a schedule, which would keep Neon awake.
 - CsvHelper stays on 33.x: 34 is a rewrite with a different API.
 

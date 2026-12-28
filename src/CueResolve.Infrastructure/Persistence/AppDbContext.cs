@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Organizations;
+using CueResolve.Domain.Productions;
 using CueResolve.Infrastructure.Identity;
 using CueResolve.Infrastructure.Tenancy;
 
@@ -21,6 +22,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
     public DbSet<OrganizationMember> OrganizationMembers => Set<OrganizationMember>();
     public DbSet<Invite> Invites => Set<Invite>();
     public DbSet<Contact> Contacts => Set<Contact>();
+    public DbSet<Production> Productions => Set<Production>();
+    public DbSet<ProductionMember> ProductionMembers => Set<ProductionMember>();
     public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
 
     /// <summary>Read by the query filters each time a query runs.</summary>
@@ -64,12 +67,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
             contact.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.SetNull);
         });
 
+        builder.Entity<Production>(production =>
+        {
+            production.Property(p => p.Title).HasMaxLength(Production.TitleMaxLength);
+            production.Property(p => p.Description).HasMaxLength(Production.DescriptionMaxLength);
+            production.Property(p => p.Status).HasConversion<string>().HasMaxLength(32);
+        });
+
+        builder.Entity<ProductionMember>(member =>
+        {
+            member.Property(m => m.Department).HasConversion<string>().HasMaxLength(32);
+            member.Property(m => m.JobTitle).HasMaxLength(ProductionMember.JobTitleMaxLength);
+            member.HasIndex(m => new { m.ProductionId, m.ContactId, m.Department }).IsUnique();
+            member.HasOne<Production>().WithMany().HasForeignKey(m => m.ProductionId).OnDelete(DeleteBehavior.Cascade);
+            member.HasOne<Contact>().WithMany().HasForeignKey(m => m.ContactId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         builder.Entity<ActivityEntry>(entry =>
         {
             entry.Property(e => e.Action).HasConversion<string>().HasMaxLength(32);
             entry.Property(e => e.Role).HasConversion<string>().HasMaxLength(32);
             entry.Property(e => e.PreviousRole).HasConversion<string>().HasMaxLength(32);
             entry.Property(e => e.Subject).HasMaxLength(Contact.NameMaxLength);
+            entry.Property(e => e.ProductionTitle).HasMaxLength(Production.TitleMaxLength);
             entry.HasIndex(e => new { e.OrganizationId, e.Id });
             entry.HasOne<AppUser>().WithMany().HasForeignKey(e => e.ActorUserId);
         });

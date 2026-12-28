@@ -17,6 +17,12 @@ public enum ActivityAction
     ContactDeleted,
     ContactsMerged,
     ContactsImported,
+    ProductionCreated,
+    ProductionChanged,
+    ProductionDeleted,
+    TeamMemberAdded,
+    TeamMemberChanged,
+    TeamMemberRemoved,
 }
 
 /// <summary>One thing a member did. It must never hold a phone number, email, private note or invite token.</summary>
@@ -32,6 +38,8 @@ public class ActivityEntry : ITenantOwned
     public required ActivityAction Action { get; init; }
     /// <summary>The name of the person it was done to, copied because a deleted contact cannot be looked up.</summary>
     public string? Subject { get; init; }
+    /// <summary>The production it was about, copied for the same reason.</summary>
+    public string? ProductionTitle { get; init; }
     public OrganizationRole? PreviousRole { get; init; }
     public OrganizationRole? Role { get; init; }
     public int? Count { get; init; }

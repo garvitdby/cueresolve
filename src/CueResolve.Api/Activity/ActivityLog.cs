@@ -10,13 +10,15 @@ public static class ActivityLog
     /// <summary>Adds an entry to the caller's own save, so the change and its record succeed or fail together.</summary>
     public static void Record(
         this AppDbContext db, Guid actor, ActivityAction action, string? subject = null,
-        OrganizationRole? role = null, OrganizationRole? previousRole = null, int? count = null) =>
+        OrganizationRole? role = null, OrganizationRole? previousRole = null, int? count = null,
+        string? productionTitle = null) =>
         db.Add(new ActivityEntry
         {
             At = DateTimeOffset.UtcNow,
             ActorUserId = actor,
             Action = action,
             Subject = subject,
+            ProductionTitle = productionTitle,
             Role = role,
             PreviousRole = previousRole,
             Count = count,
