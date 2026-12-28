@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using CueResolve.Api.Activity;
+using CueResolve.Domain.Activity;
 using CueResolve.Domain.Organizations;
 using CueResolve.Infrastructure.Persistence;
 using CueResolve.Infrastructure.Tenancy;
@@ -40,20 +42,24 @@ public static class MemberEndpoints
     }
 
     private static Task<Results<NoContent, NotFound, ProblemHttpResult>> ChangeRole(
-        Guid memberId, ChangeRoleRequest request, AppDbContext db, CancellationToken ct) =>
+        Guid memberId, ChangeRoleRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         Change(db, m => m.Id == memberId, async member =>
         {
             if (member.Role == request.Role) return;
+            db.Record(user.UserId(), ActivityAction.RoleChanged, await Name(db, member, ct), request.Role, member.Role);
             member.Role = request.Role;
             // They may still hold links that give more access than their new role allows.
             await RevokeInvites(db.Invites.Where(i => i.CreatedByUserId == member.UserId), ct);
         }, keepsAdmin: request.Role == OrganizationRole.Admin, ct);
 
     private static Task<Results<NoContent, NotFound, ProblemHttpResult>> Remove(
-        Guid memberId, AppDbContext db, CancellationToken ct) =>
+        Guid memberId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         Change(db, m => m.Id == memberId, async member =>
         {
             db.Remove(member);
+            // Removing yourself by ID is the same as leaving.
+            if (member.UserId == user.UserId()) db.Record(member.UserId, ActivityAction.MemberLeft);
+            else db.Record(user.UserId(), ActivityAction.MemberRemoved, await Name(db, member, ct));
             await UnlinkContact(db, member.UserId, ct);
             // Otherwise they could come straight back through a shared link.
             await RevokeInvites(db.Invites, ct);
@@ -66,6 +72,7 @@ public static class MemberEndpoints
         return Change(db, m => m.UserId == userId, async member =>
         {
             db.Remove(member);
+            db.Record(userId, ActivityAction.MemberLeft);
             await UnlinkContact(db, userId, ct);
             await RevokeInvites(db.Invites.Where(i => i.CreatedByUserId == userId), ct);
         }, keepsAdmin: false, ct);
@@ -99,6 +106,9 @@ public static class MemberEndpoints
             ? TypedResults.Problem("An organization needs at least one admin. Make someone else an admin first.", statusCode: 409)
             : TypedResults.NotFound();
     }
+
+    private static Task<string> Name(AppDbContext db, OrganizationMember member, CancellationToken ct) =>
+        db.Users.Where(u => u.Id == member.UserId).Select(u => u.DisplayName).SingleAsync(ct);
 
     /// <summary>The group keeps its record of the person; only the login goes.</summary>
     private static Task<int> UnlinkContact(AppDbContext db, Guid userId, CancellationToken ct) =>

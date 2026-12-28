@@ -1,0 +1,45 @@
+import { expect, test } from 'vitest'
+import { describe, groupByDay, type Activity } from './activity'
+
+const entry = (action: Activity['action'], details: Partial<Activity> = {}): Activity => ({
+  id: '1',
+  at: '2026-12-28T10:00:00Z',
+  actor: 'Asha',
+  action,
+  subject: null,
+  previousRole: null,
+  role: null,
+  count: null,
+  ...details,
+})
+
+test.each([
+  [entry('OrganizationCreated'), 'created the organization'],
+  [entry('MemberJoined', { role: 'Cast' }), 'joined as Cast'],
+  [entry('MemberLeft'), 'left'],
+  [entry('MemberRemoved', { subject: 'Ravi' }), 'removed Ravi'],
+  [
+    entry('RoleChanged', { subject: 'Ravi', previousRole: 'Cast', role: 'StageManager' }),
+    'changed Ravi from Cast to Stage manager',
+  ],
+  [entry('InviteCreated', { role: 'Crew' }), 'created an invite link (Crew)'],
+  [entry('InviteCreated', { role: 'Cast', subject: 'Ravi' }), 'created an invite link for Ravi (Cast)'],
+  [entry('InviteRevoked', { role: 'Admin' }), 'revoked an invite link (Admin)'],
+  [entry('ContactAdded', { subject: 'Ravi' }), 'added Ravi to contacts'],
+  [entry('ContactChanged', { subject: 'Ravi' }), 'edited the contact Ravi'],
+  [entry('ContactDeleted', { subject: 'Ravi' }), 'deleted the contact Ravi'],
+  [entry('ContactsMerged', { subject: 'Ravi' }), 'merged two contacts into Ravi'],
+  [entry('ContactsImported', { count: 1 }), 'imported 1 contact'],
+  [entry('ContactsImported', { count: 42 }), 'imported 42 contacts'],
+])('$0.action reads as "$1"', (activity, sentence) => {
+  expect(describe(activity)).toBe(sentence)
+})
+
+test('days change at midnight in the organization, not in UTC', () => {
+  // 18:30 UTC is midnight in India.
+  const entries = ['2026-12-28T18:30:00Z', '2026-12-28T18:29:59Z', '2026-12-27T18:30:00Z'].map((at) =>
+    entry('MemberLeft', { at }),
+  )
+  expect(groupByDay(entries, 'Asia/Kolkata').map(({ entries }) => entries.length)).toEqual([1, 2])
+  expect(groupByDay(entries, 'UTC').map(({ entries }) => entries.length)).toEqual([2, 1])
+})

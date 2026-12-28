@@ -1,8 +1,11 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using CueResolve.Api.Activity;
 using CueResolve.Api.Organizations;
+using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
 using CueResolve.Infrastructure.Persistence;
 
@@ -46,7 +49,7 @@ public static class ContactImportEndpoints
 
     /// <summary>Reads the file again rather than trusting the preview, which may be out of date by now.</summary>
     private static async Task<Results<Ok<ImportResponse>, ProblemHttpResult>> Import(
-        ImportContactsRequest request, AppDbContext db, CancellationToken ct)
+        ImportContactsRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
         var file = ContactCsv.Read(request.Csv);
         if (file.Error is not null) return TypedResults.Problem(file.Error, statusCode: 400);
@@ -69,6 +72,7 @@ public static class ContactImportEndpoints
             if (existing.Count + added.Count > ContactEndpoints.MaxContacts) return false;
 
             db.AddRange(added);
+            if (added.Count > 0) db.Record(user.UserId(), ActivityAction.ContactsImported, count: added.Count);
             await db.SaveChangesAsync(ct);
             imported = added.Count;
             return true;

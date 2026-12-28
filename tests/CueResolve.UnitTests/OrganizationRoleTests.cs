@@ -25,10 +25,11 @@ public class OrganizationRoleTests
     [InlineData(BoxOffice, false, false)]
     [InlineData(Cast, false, false)]
     [InlineData(Crew, false, false)]
-    public void Contacts_are_seen_and_managed_by_few(OrganizationRole role, bool view, bool manage)
+    public void Contacts_and_activity_are_for_few(OrganizationRole role, bool view, bool manage)
     {
         Assert.Equal(view, role.CanViewContacts());
         Assert.Equal(manage, role.CanManageContacts());
+        Assert.Equal(manage, role.CanViewActivity());
     }
 
     [Theory]

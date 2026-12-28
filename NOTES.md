@@ -13,16 +13,20 @@ Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
 - Live checks, 2026-12-28: an unknown invite gets 404, an empty one 400, signed-out calls 401, cross-site and direct API calls 403.
 - Tests, 2026-12-28: unit 23/23, API integration 63/63, Worker proxy 3/3, lint, format and web build passed.
 - Slice 2 tried in a local browser with a stand-in for Google, at desktop width and 375 px: create, invite, join, role change, last-admin refusal, removal, dead link.
-- Phase 1 slice 3, contacts, CSV import and linking on join, is built and committed on local branch `phase-1-contacts`, 2026-12-28. Not pushed, merged or deployed.
+- Phase 1 slice 3, contacts, CSV import and linking on join, is merged into `main` (73dca13, PR #4) and live on Render and Cloudflare, 2026-12-28. `/api/status` reports that commit; signed-out, cross-site and direct calls are refused. The user tried the CSV import and a personal invite live and confirmed that all of it worked.
 - Tests for slice 3, 2026-12-28: unit 61/61, API integration 91/91, web 7/7, lint, format and web build passed.
 - Slice 3 tried in a local browser with a stand-in for Google, partly at 375 px: import with Hindi names, repeat import, personal and shared links, merge, delete, Cast and stage manager views.
+- Phase 1 slice 4, overview page and activity log, is built on local branch `phase-1-dashboard`, 2026-12-28. Not pushed or deployed.
+- Tests for slice 4, 2026-12-28: unit 61/61, API integration 103/103, web 22/22, lint, format and web build passed.
+- Slice 4 tried in a local browser with a stand-in for Google, partly at 375 px: next steps, import, invite, join, role change, removal, Show older, and the admin, stage manager and Cast overviews.
 
 ## Next
-1. Ship slice 3: with the user's OK, push, open a PR, merge after CI passes (this migrates the production database), check that the new API really answers, then deploy the website. No new Render settings. Then the user tries an import and a personal invite live.
-2. Then slice 4: basic dashboard and activity log.
+1. With the user's approval: push `phase-1-dashboard`, open a pull request, merge once CI passes, deploy the website when `/api/status` reports the merge commit.
+2. The user tries the Overview live, on a computer and as Cast on a phone. That closes Phase 1.
+3. Plan Phase 2: productions, scheduling and tasks.
 
 ## Open decisions
-- Not yet approved: pushing, merging and deploying slice 3.
+None
 
 ## Decisions made in chat
 - Name: CueResolve. Site: `https://cueresolve.garvitdubey.me`. API: `https://cueresolve-api.onrender.com`. Repo: `garvitdby/cueresolve`, public.
@@ -34,6 +38,7 @@ Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
 - Recommended to the user, no objection: no licence file, so the code can be read but not freely reused.
 - One role per person per organization. Invite links are reusable up to a limit; Admin links admit one person. Production managers may handle invites except Admin ones; only admins change roles or remove members.
 - Contacts: admins and production managers edit, stage managers view, everyone else sees only their own details without the private note. No emergency contacts. Import skips people already known and never changes them.
+- Activity log: only admins and production managers see it, and entries are kept for one year.
 
 ## Technical decisions
 - Keep EF Core and Npgsql on 10.x; the newest Npgsql provider targets .NET 11.
@@ -51,6 +56,8 @@ Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
 - `Contact` is the record of a person; later features should point at contacts, not members or logins. `Contact.UserId` is set only while they are a member.
 - A shared invite links a contact only when exactly one unlinked contact has the person's Google-verified email. A personal invite (`Invite.ContactId`) links that contact. Neither affects who can sign in.
 - Changes that depend on each other call `db.LockOrganization` first inside `db.InTransaction`.
+- Every endpoint that changes organization data calls `db.Record` before its own save, so the change and its log entry succeed or fail together; add an `ActivityAction` for new ones. Never put phones, emails, notes or tokens in an entry. Actions that change nothing are not recorded.
+- Expired activity is deleted when the API starts, not by a schedule, which would keep Neon awake.
 - CsvHelper stays on 33.x: 34 is a rewrite with a different API.
 
 ## Hosting settings

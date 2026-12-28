@@ -68,6 +68,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{organizationId}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{organizationId}/members": {
         parameters: {
             query?: never;
@@ -284,6 +316,25 @@ export interface components {
             /** Format: uuid */
             organizationId: string;
         };
+        /** @enum {unknown} */
+        ActivityAction: "OrganizationCreated" | "MemberJoined" | "MemberLeft" | "MemberRemoved" | "RoleChanged" | "InviteCreated" | "InviteRevoked" | "ContactAdded" | "ContactChanged" | "ContactDeleted" | "ContactsMerged" | "ContactsImported";
+        ActivityPageResponse: {
+            entries: components["schemas"]["ActivityResponse"][];
+            hasMore: boolean;
+        };
+        ActivityResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            actor: string;
+            action: components["schemas"]["ActivityAction"];
+            subject: null | string;
+            previousRole: null | components["schemas"]["OrganizationRole"];
+            role: null | components["schemas"]["OrganizationRole"];
+            /** Format: int32 */
+            count: null | number;
+        };
         ChangeRoleRequest: {
             role: components["schemas"]["OrganizationRole"];
         };
@@ -395,6 +446,18 @@ export interface components {
         };
         /** @enum {unknown} */
         OrganizationRole: "Admin" | "ProductionManager" | "StageManager" | "BoxOffice" | "Cast" | "Crew";
+        OverviewResponse: {
+            timeZone: string;
+            /** Format: int32 */
+            members: number;
+            /** Format: int32 */
+            contacts: null | number;
+            /** Format: int32 */
+            contactsNotJoined: null | number;
+            /** Format: int32 */
+            activeInvites: null | number;
+            hasOwnPhone: boolean;
+        };
         OwnContactResponse: {
             name: string;
             phone: null | string;
@@ -540,6 +603,52 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewResponse"];
+                };
+            };
+        };
+    };
+    ListActivity: {
+        parameters: {
+            query?: {
+                before?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPageResponse"];
                 };
             };
         };
