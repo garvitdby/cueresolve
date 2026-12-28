@@ -16,14 +16,13 @@ Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
 - Phase 1 slice 3, contacts, CSV import and linking on join, is merged into `main` (73dca13, PR #4) and live on Render and Cloudflare, 2026-12-28. `/api/status` reports that commit; signed-out, cross-site and direct calls are refused. The user tried the CSV import and a personal invite live and confirmed that all of it worked.
 - Tests for slice 3, 2026-12-28: unit 61/61, API integration 91/91, web 7/7, lint, format and web build passed.
 - Slice 3 tried in a local browser with a stand-in for Google, partly at 375 px: import with Hindi names, repeat import, personal and shared links, merge, delete, Cast and stage manager views.
-- Phase 1 slice 4, overview page and activity log, is built on local branch `phase-1-dashboard`, 2026-12-28. Not pushed or deployed.
+- Phase 1 slice 4, overview page and activity log, is merged into `main` (1473f1a, PR #5) and live on Render and Cloudflare, 2026-12-28. `/api/status` reports that commit; signed-out, cross-site and direct calls are refused; the live script is identical to the local build. Signed-in use on the live site is not confirmed yet.
 - Tests for slice 4, 2026-12-28: unit 61/61, API integration 103/103, web 22/22, lint, format and web build passed.
 - Slice 4 tried in a local browser with a stand-in for Google, partly at 375 px: next steps, import, invite, join, role change, removal, Show older, and the admin, stage manager and Cast overviews.
 
 ## Next
-1. With the user's approval: push `phase-1-dashboard`, open a pull request, merge once CI passes, deploy the website when `/api/status` reports the merge commit.
-2. The user tries the Overview live, on a computer and as Cast on a phone. That closes Phase 1.
-3. Plan Phase 2: productions, scheduling and tasks.
+1. The user tries the Overview live, on a computer and as Cast on a phone. That closes Phase 1.
+2. Plan Phase 2: productions, scheduling and tasks.
 
 ## Open decisions
 None
