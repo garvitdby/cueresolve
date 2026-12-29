@@ -420,6 +420,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{organizationId}/unavailability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOwnUnavailability"];
+        put?: never;
+        post: operations["AddOwnUnavailability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/unavailability/{unavailabilityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["RemoveOwnUnavailability"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/contacts/{contactId}/unavailability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListUnavailability"];
+        put?: never;
+        post: operations["AddUnavailability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/contacts/{contactId}/unavailability/{unavailabilityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["RemoveUnavailability"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invites/preview": {
         parameters: {
             query?: never;
@@ -461,7 +525,7 @@ export interface components {
             organizationId: string;
         };
         /** @enum {unknown} */
-        ActivityAction: "OrganizationCreated" | "MemberJoined" | "MemberLeft" | "MemberRemoved" | "RoleChanged" | "InviteCreated" | "InviteRevoked" | "ContactAdded" | "ContactChanged" | "ContactDeleted" | "ContactsMerged" | "ContactsImported" | "ProductionCreated" | "ProductionChanged" | "ProductionDeleted" | "TeamMemberAdded" | "TeamMemberChanged" | "TeamMemberRemoved" | "VenueAdded" | "VenueChanged" | "VenueDeleted" | "EventScheduled" | "EventChanged" | "EventCancelled" | "EventRestored" | "EventDeleted";
+        ActivityAction: "OrganizationCreated" | "MemberJoined" | "MemberLeft" | "MemberRemoved" | "RoleChanged" | "InviteCreated" | "InviteRevoked" | "ContactAdded" | "ContactChanged" | "ContactDeleted" | "ContactsMerged" | "ContactsImported" | "ProductionCreated" | "ProductionChanged" | "ProductionDeleted" | "TeamMemberAdded" | "TeamMemberChanged" | "TeamMemberRemoved" | "VenueAdded" | "VenueChanged" | "VenueDeleted" | "EventScheduled" | "EventChanged" | "EventCancelled" | "EventRestored" | "EventDeleted" | "UnavailabilityAdded" | "UnavailabilityRemoved";
         ActivityPageResponse: {
             entries: components["schemas"]["ActivityResponse"][];
             hasMore: boolean;
@@ -489,12 +553,48 @@ export interface components {
             department: components["schemas"]["Department"];
             jobTitle: null | string;
         };
+        AffectedEventResponse: {
+            /** Format: uuid */
+            id: string;
+            productionTitle: string;
+            type: components["schemas"]["EventType"];
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
+        CalledPersonResponse: {
+            name: string;
+            isYou: boolean;
+            /** Format: uuid */
+            contactId: null | string;
+        };
         ChangeRoleRequest: {
             role: components["schemas"]["OrganizationRole"];
         };
         ChangeTeamEntryRequest: {
             department: components["schemas"]["Department"];
             jobTitle: null | string;
+        };
+        /** @enum {unknown} */
+        ConflictKind: "Unavailable" | "OtherEvent";
+        ConflictProblem: {
+            detail: null | string;
+            conflicts: null | components["schemas"]["ConflictResponse"][];
+        };
+        ConflictResponse: {
+            /** Format: uuid */
+            contactId: string;
+            name: string;
+            kind: components["schemas"]["ConflictKind"];
+            /** Format: date-time */
+            startsAt: null | string;
+            /** Format: date-time */
+            endsAt: null | string;
+            productionTitle: null | string;
+            eventType: null | components["schemas"]["EventType"];
+            /** @default false */
+            isOverridden: boolean;
         };
         ContactRequest: {
             name: string;
@@ -531,9 +631,12 @@ export interface components {
             name: string;
         };
         /** @enum {unknown} */
+        DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
+        /** @enum {unknown} */
         Department: "Direction" | "Production" | "StageManagement" | "Cast" | "Lights" | "Sound" | "Set" | "Props" | "CostumeAndMakeUp" | "FrontOfHouse";
         EventCancellationRequest: {
             isCancelled: boolean;
+            overrideReason?: null | string;
         };
         EventRequest: {
             /** Format: uuid */
@@ -547,6 +650,8 @@ export interface components {
             /** Format: uuid */
             venueId: null | string;
             note: null | string;
+            contactIds?: null | string[];
+            overrideReason?: null | string;
         };
         EventResponse: {
             /** Format: uuid */
@@ -565,6 +670,9 @@ export interface components {
             venueName: null | string;
             note: null | string;
             isCancelled: boolean;
+            called: components["schemas"]["CalledPersonResponse"][];
+            conflicts: null | components["schemas"]["ConflictResponse"][];
+            overrideReason: null | string;
         };
         /** @enum {unknown} */
         EventType: "Rehearsal" | "Performance" | "WorkCall" | null;
@@ -722,6 +830,39 @@ export interface components {
             department: components["schemas"]["Department"];
             jobTitle: null | string;
             isYou: boolean;
+            /** Format: uuid */
+            contactId: null | string;
+        };
+        UnavailabilityAddedResponse: {
+            /** Format: uuid */
+            id: string;
+            affectedEvents: components["schemas"]["AffectedEventResponse"][];
+        };
+        UnavailabilityRequest: {
+            /** Format: date */
+            firstDay: string;
+            /** Format: date */
+            lastDay: null | string;
+            /** Format: time */
+            startTime: null | string;
+            /** Format: time */
+            endTime: null | string;
+            weekdays: components["schemas"]["DayOfWeek"][];
+            reason: null | string;
+        };
+        UnavailabilityResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            firstDay: string;
+            /** Format: date */
+            lastDay: null | string;
+            /** Format: time */
+            startTime: null | string;
+            /** Format: time */
+            endTime: null | string;
+            weekdays: components["schemas"]["DayOfWeek"][];
+            reason: null | string;
         };
         VenueRequest: {
             name: string;
@@ -1960,7 +2101,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
                 };
             };
         };
@@ -2012,7 +2153,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
                 };
             };
         };
@@ -2083,8 +2224,217 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+        };
+    };
+    ListOwnUnavailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnavailabilityResponse"][];
+                };
+            };
+        };
+    };
+    AddOwnUnavailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnavailabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnavailabilityAddedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveOwnUnavailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                unavailabilityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListUnavailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                contactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnavailabilityResponse"][];
+                };
+            };
+        };
+    };
+    AddUnavailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                contactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnavailabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnavailabilityAddedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveUnavailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                contactId: string;
+                unavailabilityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

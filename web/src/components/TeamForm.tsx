@@ -174,6 +174,10 @@ export function EditTeamEntry({ organizationId, productionId, entry, onClose }: 
           They are taken out of {departmentNames[entry.department]} in this production. They stay in your contacts and in any
           other department.
         </p>
+        <p className="mt-3">
+          If this is their only place in the production, they are also taken off its upcoming events. Adding them back does not
+          call them again. To move them, change the department instead.
+        </p>
       </ConfirmDialog>
     )
   }

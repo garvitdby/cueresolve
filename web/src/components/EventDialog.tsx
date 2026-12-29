@@ -3,8 +3,18 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import { failure } from '../api/organizations'
-import { eventTypeNames, formatDay, formatTimes, useVenues, type ScheduledEvent } from '../api/schedule'
+import {
+  ConflictError,
+  describeConflict,
+  eventFailure,
+  eventTypeNames,
+  formatDay,
+  formatTimes,
+  useVenues,
+  type ScheduledEvent,
+} from '../api/schedule'
 import { Button } from './Button'
+import { ConflictOverride } from './ConflictOverride'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Dialog } from './Dialog'
 import { EventForm } from './EventForm'
@@ -19,6 +29,7 @@ interface Props {
 /** Everything about one event, and what editors can do with it. */
 export function EventDialog({ organizationId, event, canEdit, onClose }: Props) {
   const [step, setStep] = useState<'details' | 'edit' | 'delete'>('details')
+  const [reason, setReason] = useState(event.overrideReason ?? '')
   const venue = useVenues(organizationId).data?.find(({ id }) => id === event.venueId)
   const queryClient = useQueryClient()
   const path = { organizationId, eventId: event.id }
@@ -31,9 +42,12 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
     mutationFn: async () => {
       const { response, error } = await api.PUT('/api/orgs/{organizationId}/events/{eventId}/cancellation', {
         params: { path },
-        body: { isCancelled: !event.isCancelled },
+        body: {
+          isCancelled: !event.isCancelled,
+          overrideReason: toggle.error instanceof ConflictError ? reason : null,
+        },
       })
-      if (!response.ok) throw failure(error, 'The event was not changed. Please try again.')
+      if (!response.ok) throw eventFailure(error, 'The event was not changed. Please try again.')
     },
     onSuccess,
   })
@@ -45,6 +59,27 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
     onSuccess,
   })
 
+  if (toggle.error instanceof ConflictError) {
+    return (
+      <Dialog title="Restore this event?" onClose={onClose}>
+        <form
+          className="mt-4 grid gap-4"
+          onSubmit={(submitted) => {
+            submitted.preventDefault()
+            toggle.mutate()
+          }}
+        >
+          <ConflictOverride conflicts={toggle.error.conflicts} reason={reason} onReason={setReason} />
+          <div className="flex flex-wrap justify-end gap-3">
+            <Button look="secondary" onClick={onClose}>
+              Keep it cancelled
+            </Button>
+            <Button type="submit">Restore anyway</Button>
+          </div>
+        </form>
+      </Dialog>
+    )
+  }
   if (step === 'edit') return <EventForm organizationId={organizationId} event={event} onClose={onClose} />
   if (step === 'delete') {
     return (
@@ -94,6 +129,32 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
           {venue?.address && <dd className="whitespace-pre-line">{venue.address}</dd>}
           {venue?.note && <dd className="whitespace-pre-line text-ink-soft">{venue.note}</dd>}
         </div>
+        <div>
+          <dt>Called</dt>
+          <dd>
+            {event.called.length === 0
+              ? 'Nobody called yet'
+              : event.called.map(({ name, isYou }) => (isYou ? `${name} (you)` : name)).join(', ')}
+          </dd>
+        </div>
+        {event.conflicts && event.conflicts.length > 0 && (
+          <div>
+            <dt>Conflicts</dt>
+            {event.conflicts
+              .filter(({ isOverridden }) => !isOverridden)
+              .map((conflict, index) => (
+                <dd key={index} className="font-semibold text-danger">
+                  {describeConflict(conflict)}
+                </dd>
+              ))}
+            {event.conflicts
+              .filter(({ isOverridden }) => isOverridden)
+              .map((conflict, index) => (
+                <dd key={index}>{describeConflict(conflict)}</dd>
+              ))}
+            {event.overrideReason && <dd className="text-ink-soft">Saved anyway: {event.overrideReason}</dd>}
+          </div>
+        )}
         {event.note && (
           <div>
             <dt>Note</dt>

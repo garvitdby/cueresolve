@@ -51,6 +51,7 @@ public static class OrganizationEndpoints
         organization.MapProductionEndpoints();
         organization.MapVenueEndpoints();
         organization.MapEventEndpoints();
+        organization.MapUnavailabilityEndpoints();
     }
 
     private static async Task<List<OrganizationResponse>> List(ClaimsPrincipal user, AppDbContext db, CancellationToken ct)

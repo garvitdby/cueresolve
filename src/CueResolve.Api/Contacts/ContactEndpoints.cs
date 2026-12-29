@@ -93,7 +93,7 @@ public static class ContactEndpoints
             await db.LockOrganization(ct);
             contact = await db.Contacts.SingleOrDefaultAsync(c => c.Id == contactId, ct);
             if (contact is null || contact.UserId is not null) return false;
-            db.Remove(contact); // Its personal invites and team entries go with it.
+            db.Remove(contact); // Its personal invites, team entries, calls and unavailable dates go with it.
             db.Record(user.UserId(), ActivityAction.ContactDeleted, contact.Name);
             await db.SaveChangesAsync(ct);
             return true;
@@ -125,6 +125,13 @@ public static class ContactEndpoints
                 .Where(m => m.ContactId == duplicate.Id
                     && !keptEntries.Any(k => k.ProductionId == m.ProductionId && k.Department == m.Department))
                 .ExecuteUpdateAsync(set => set.SetProperty(m => m.ContactId, kept.Id), ct);
+
+            var keptCalls = db.EventCalls.Where(c => c.ContactId == kept.Id);
+            await db.EventCalls
+                .Where(c => c.ContactId == duplicate.Id && !keptCalls.Any(k => k.EventId == c.EventId))
+                .ExecuteUpdateAsync(set => set.SetProperty(c => c.ContactId, kept.Id), ct);
+            await db.Unavailabilities.Where(u => u.ContactId == duplicate.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(u => u.ContactId, kept.Id), ct);
 
             // Deleted first, because a login can only be on one contact at a time.
             db.Remove(duplicate);

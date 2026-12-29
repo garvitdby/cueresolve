@@ -27,6 +27,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
     public DbSet<ProductionMember> ProductionMembers => Set<ProductionMember>();
     public DbSet<Venue> Venues => Set<Venue>();
     public DbSet<ScheduledEvent> ScheduledEvents => Set<ScheduledEvent>();
+    public DbSet<EventCall> EventCalls => Set<EventCall>();
+    public DbSet<Unavailability> Unavailabilities => Set<Unavailability>();
     public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
 
     /// <summary>Read by the query filters each time a query runs.</summary>
@@ -100,10 +102,30 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
             scheduled.Property(e => e.Type).HasConversion<string>().HasMaxLength(32);
             scheduled.Property(e => e.Title).HasMaxLength(ScheduledEvent.TitleMaxLength);
             scheduled.Property(e => e.Note).HasMaxLength(ScheduledEvent.NoteMaxLength);
+            scheduled.Property(e => e.OverrideReason).HasMaxLength(ScheduledEvent.OverrideReasonMaxLength);
             scheduled.HasIndex(e => new { e.OrganizationId, e.StartsAt });
             scheduled.HasOne<Production>().WithMany().HasForeignKey(e => e.ProductionId).OnDelete(DeleteBehavior.Cascade);
             scheduled.HasOne<Venue>().WithMany().HasForeignKey(e => e.VenueId).OnDelete(DeleteBehavior.Restrict);
             scheduled.ToTable(t => t.HasCheckConstraint("CK_ScheduledEvents_Order", "\"EndsAt\" > \"StartsAt\""));
+        });
+
+        builder.Entity<EventCall>(call =>
+        {
+            call.HasIndex(c => new { c.EventId, c.ContactId }).IsUnique();
+            call.HasOne<ScheduledEvent>().WithMany().HasForeignKey(c => c.EventId).OnDelete(DeleteBehavior.Cascade);
+            call.HasOne<Contact>().WithMany().HasForeignKey(c => c.ContactId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Unavailability>(unavailability =>
+        {
+            unavailability.Property(u => u.Reason).HasMaxLength(Unavailability.ReasonMaxLength);
+            unavailability.HasOne<Contact>().WithMany().HasForeignKey(u => u.ContactId).OnDelete(DeleteBehavior.Cascade);
+            unavailability.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Unavailabilities_Days", "\"LastDay\" >= \"FirstDay\"");
+                t.HasCheckConstraint("CK_Unavailabilities_Times",
+                    "(\"StartTime\" IS NULL) = (\"EndTime\" IS NULL) AND (\"StartTime\" IS NULL OR \"EndTime\" > \"StartTime\")");
+            });
         });
 
         builder.Entity<ActivityEntry>(entry =>

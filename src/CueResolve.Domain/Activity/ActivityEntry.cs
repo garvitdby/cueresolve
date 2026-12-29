@@ -32,9 +32,12 @@ public enum ActivityAction
     EventCancelled,
     EventRestored,
     EventDeleted,
+    UnavailabilityAdded,
+    UnavailabilityRemoved,
 }
 
-/// <summary>One thing a member did. It must never hold a phone number, email, private note or invite token.</summary>
+/// <summary>One thing a member did. It must never hold a phone number, email, private note or invite token,
+/// nor when or why someone is unavailable.</summary>
 public class ActivityEntry : ITenantOwned
 {
     public const int YearsKept = 1;

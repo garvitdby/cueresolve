@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { Layout } from './components/Layout'
 import './index.css'
+import { Availability } from './pages/Availability'
 import { Contacts } from './pages/Contacts'
 import { Home } from './pages/Home'
 import { ImportContacts } from './pages/ImportContacts'
@@ -31,6 +32,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="productions/:productionId" element={<Production />} />
               <Route path="calendar" element={<LazyCalendar />} />
               <Route path="calendar/venues" element={<Venues />} />
+              <Route path="calendar/availability" element={<Availability />} />
               <Route path="people" element={<People />} />
               <Route path="contacts" element={<Contacts />} />
               <Route path="contacts/import" element={<ImportContacts />} />

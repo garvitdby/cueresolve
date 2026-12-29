@@ -15,6 +15,7 @@ public class ScheduledEvent : ITenantOwned
 {
     public const int TitleMaxLength = 200;
     public const int NoteMaxLength = 2000;
+    public const int OverrideReasonMaxLength = 500;
 
     public Guid Id { get; init; } = Guid.CreateVersion7();
     public Guid OrganizationId { get; set; }
@@ -29,4 +30,8 @@ public class ScheduledEvent : ITenantOwned
     public string? Note { get; set; }
     /// <summary>A cancelled event stays on the calendar but no longer holds its venue.</summary>
     public bool IsCancelled { get; set; }
+    /// <summary>Why it was saved although someone called cannot come. Only for people who manage the schedule.</summary>
+    public string? OverrideReason { get; set; }
+    /// <summary>The conflicts that reason was given for, so it never seems to cover one that came later.</summary>
+    public List<string>? OverriddenConflicts { get; set; }
 }

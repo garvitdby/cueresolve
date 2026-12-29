@@ -49,6 +49,8 @@ test.each([
   [entry('EventCancelled', rehearsal), 'cancelled the rehearsal for Hamlet on 12 Jan 2027'],
   [entry('EventRestored', rehearsal), 'restored the rehearsal for Hamlet on 12 Jan 2027'],
   [entry('EventDeleted', rehearsal), 'deleted the rehearsal for Hamlet on 12 Jan 2027'],
+  [entry('UnavailabilityAdded', { subject: 'Ravi' }), 'added unavailable dates for Ravi'],
+  [entry('UnavailabilityRemoved', { subject: 'Ravi' }), 'removed unavailable dates for Ravi'],
 ])('$0.action reads as "$1"', (activity, sentence) => {
   expect(describe(activity)).toBe(sentence)
 })

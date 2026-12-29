@@ -41,6 +41,8 @@ const sentences: Record<Activity['action'], (entry: Activity) => string> = {
   EventCancelled: (entry) => `cancelled the ${event(entry)}`,
   EventRestored: (entry) => `restored the ${event(entry)}`,
   EventDeleted: (entry) => `deleted the ${event(entry)}`,
+  UnavailabilityAdded: (entry) => `added unavailable dates for ${entry.subject}`,
+  UnavailabilityRemoved: (entry) => `removed unavailable dates for ${entry.subject}`,
 }
 
 /**

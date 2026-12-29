@@ -100,7 +100,9 @@ public class ProductionTests(ApiFactory factory) : IClassFixture<ApiFactory>
         foreach (var url in new[] { $"/api/orgs/{id}/productions", Url(id, production) })
         {
             var raw = await client.GetStringAsync(url);
-            Assert.All(["98765", "@", "secret", ravi.ToString()], secret => Assert.DoesNotContain(secret, raw));
+            Assert.All(["98765", "@", "secret"], secret => Assert.DoesNotContain(secret, raw));
+            // Schedulers need the ID of the people they call to an event. They can also list contacts.
+            Assert.Equal(managesTeams && url == Url(id, production), raw.Contains(ravi.ToString()));
         }
         await Check(managesTeams, HttpStatusCode.NoContent, HttpMethod.Post, $"{Url(id, production)}/team",
             new { contactId = ravi, department = "Lights", jobTitle = (string?)null });
