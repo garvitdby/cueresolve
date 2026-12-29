@@ -6,6 +6,7 @@ using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Organizations;
 using CueResolve.Domain.Productions;
+using CueResolve.Domain.Scheduling;
 using CueResolve.Infrastructure.Identity;
 using CueResolve.Infrastructure.Tenancy;
 
@@ -24,6 +25,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
     public DbSet<Contact> Contacts => Set<Contact>();
     public DbSet<Production> Productions => Set<Production>();
     public DbSet<ProductionMember> ProductionMembers => Set<ProductionMember>();
+    public DbSet<Venue> Venues => Set<Venue>();
+    public DbSet<ScheduledEvent> ScheduledEvents => Set<ScheduledEvent>();
     public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
 
     /// <summary>Read by the query filters each time a query runs.</summary>
@@ -83,9 +86,30 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
             member.HasOne<Contact>().WithMany().HasForeignKey(m => m.ContactId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        builder.Entity<Venue>(venue =>
+        {
+            venue.Property(v => v.Name).HasMaxLength(Venue.NameMaxLength);
+            venue.Property(v => v.Address).HasMaxLength(Venue.AddressMaxLength);
+            venue.Property(v => v.Note).HasMaxLength(Venue.NoteMaxLength);
+        });
+
+        // The AddSchedule migration also adds a constraint EF cannot describe: no two events at once in one venue.
+        builder.HasPostgresExtension("btree_gist");
+        builder.Entity<ScheduledEvent>(scheduled =>
+        {
+            scheduled.Property(e => e.Type).HasConversion<string>().HasMaxLength(32);
+            scheduled.Property(e => e.Title).HasMaxLength(ScheduledEvent.TitleMaxLength);
+            scheduled.Property(e => e.Note).HasMaxLength(ScheduledEvent.NoteMaxLength);
+            scheduled.HasIndex(e => new { e.OrganizationId, e.StartsAt });
+            scheduled.HasOne<Production>().WithMany().HasForeignKey(e => e.ProductionId).OnDelete(DeleteBehavior.Cascade);
+            scheduled.HasOne<Venue>().WithMany().HasForeignKey(e => e.VenueId).OnDelete(DeleteBehavior.Restrict);
+            scheduled.ToTable(t => t.HasCheckConstraint("CK_ScheduledEvents_Order", "\"EndsAt\" > \"StartsAt\""));
+        });
+
         builder.Entity<ActivityEntry>(entry =>
         {
             entry.Property(e => e.Action).HasConversion<string>().HasMaxLength(32);
+            entry.Property(e => e.EventType).HasConversion<string>().HasMaxLength(32);
             entry.Property(e => e.Role).HasConversion<string>().HasMaxLength(32);
             entry.Property(e => e.PreviousRole).HasConversion<string>().HasMaxLength(32);
             entry.Property(e => e.Subject).HasMaxLength(Contact.NameMaxLength);

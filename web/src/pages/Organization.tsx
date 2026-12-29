@@ -10,6 +10,7 @@ export interface CurrentOrganization {
   id: string
   name: string
   role: Role
+  timeZone: string
 }
 
 /** Tabs and access for every page inside one organization. */
@@ -54,6 +55,7 @@ export function Organization() {
         {[
           { to: `/orgs/${orgId}`, label: 'Overview', end: true },
           { to: `/orgs/${orgId}/productions`, label: 'Productions', end: false },
+          { to: `/orgs/${orgId}/calendar`, label: 'Calendar', end: false },
           { to: `/orgs/${orgId}/people`, label: 'People', end: false },
           { to: `/orgs/${orgId}/contacts`, label: 'Contacts', end: false },
         ].map(({ to, label, end }) => (

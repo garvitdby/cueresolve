@@ -1,35 +1,28 @@
 # Notes
 
-Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
+Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 
 ## Done
-- Phase 0 is closed: tried by the user on a computer and phone, confirmed 2026-12-26. Merged in PR #1.
-- Phase 1 slice 1, Google sign-in, is merged into `main` (e865cb4, PR #2) and live on Render and Cloudflare, 2026-12-26. The user confirmed that signing in on the live site worked.
-- Tests, 2026-12-26: API integration 22/22, Worker proxy 3/3, lint and web build passed; CI on `main` passed.
-- Live checks, 2026-12-26: `/api/status` reports migration `20261225193743_AddUsers`; a cross-site POST and a direct call to the API both get 403.
-- Sign-in survives an API restart: checked locally only, with a stand-in for Google.
-- Layout checked in a local browser at about 1036 px and 375 px, including a very long user name.
-- Phase 1 slice 2, organizations, roles, invites and tenant isolation, is merged into `main` (8b258d6, PR #3) and live on Render and Cloudflare, 2026-12-28. The user tried the whole flow live with a second Google account on their phone and confirmed that all of it worked.
-- Live checks, 2026-12-28: an unknown invite gets 404, an empty one 400, signed-out calls 401, cross-site and direct API calls 403.
-- Tests, 2026-12-28: unit 23/23, API integration 63/63, Worker proxy 3/3, lint, format and web build passed.
-- Slice 2 tried in a local browser with a stand-in for Google, at desktop width and 375 px: create, invite, join, role change, last-admin refusal, removal, dead link.
-- Phase 1 slice 3, contacts, CSV import and linking on join, is merged into `main` (73dca13, PR #4) and live on Render and Cloudflare, 2026-12-28. `/api/status` reports that commit; signed-out, cross-site and direct calls are refused. The user tried the CSV import and a personal invite live and confirmed that all of it worked.
-- Tests for slice 3, 2026-12-28: unit 61/61, API integration 91/91, web 7/7, lint, format and web build passed.
-- Slice 3 tried in a local browser with a stand-in for Google, partly at 375 px: import with Hindi names, repeat import, personal and shared links, merge, delete, Cast and stage manager views.
-- Phase 1 slice 4, overview page and activity log, is merged into `main` (1473f1a, PR #5) and live on Render and Cloudflare, 2026-12-28. `/api/status` reports that commit; signed-out, cross-site and direct calls are refused; the live script is identical to the local build. Signed-in use on the live site is not confirmed yet.
-- Tests for slice 4, 2026-12-28: unit 61/61, API integration 103/103, web 22/22, lint, format and web build passed.
-- Slice 4 tried in a local browser with a stand-in for Google, partly at 375 px: next steps, import, invite, join, role change, removal, Show older, and the admin, stage manager and Cast overviews.
-- Phase 2 slice 1, productions and teams, is built on local branch `phase-2-productions`, 2026-12-28. Not pushed or deployed.
-- Tests for Phase 2 slice 1, 2026-12-28: unit 73/73, API integration 123/123, web 33/33, lint, format and web build passed.
-- Phase 2 slice 1 tried in a local browser with a stand-in for Google, partly at 375 px: long Hindi title, dates, one person in two departments, merge, removal, finishing, deleting, activity, and the admin, stage manager and Cast views.
+- Phase 0, skeleton (PR #1): the user tried it on a computer and phone, confirmed 2026-12-26.
+- Phase 1 slice 1, Google sign-in (PR #2): live; the user confirmed sign-in works, 2026-12-26.
+- Phase 1 slice 2, organizations, roles and invites (PR #3): live; the user confirmed the whole flow with a second Google account on a phone, 2026-12-28.
+- Phase 1 slice 3, contacts, CSV import and linking on join (PR #4): live; the user confirmed it, 2026-12-28.
+- Phase 1 slice 4, Overview and activity log (PR #5, 1473f1a): live; the user confirmed it, 2026-12-29. Phase 1 is closed.
+- Phase 2 slice 1, productions and teams (PR #6, 8b70e4d): live; the user confirmed it, 2026-12-29.
+- Phase 2 slice 2, venues and calendar: built on local branch `phase-2-calendar`, **not pushed, merged or deployed**.
+- Last tests, 2026-12-29, on slice 2: unit 81/81, API integration 158/158, web 48/48; lint, format and web build passed. CI has not run on it.
+- Slice 2 was tried in a local headless Edge with a stand-in for Google, at 1200 px (device clock in Los Angeles) and 375 px: add a venue, schedule, clash, overnight, cancel, reuse the slot, refused restore, filters, and the view as Cast.
+- Last live checks, 2026-12-28: `/api/status` reports 8b70e4d; signed-out calls get 401, cross-site and direct API calls 403; the live script matched the local build.
+- Phase 1 slices 2-4 and Phase 2 slice 1 were also tried in a local browser with a stand-in for Google, partly at 375 px. Signed-in use on the live site can only be checked by the user.
+- Staying signed in after an API restart: checked locally only, with the stand-in; not confirmed on the live site.
 
 ## Next
-1. The user tries the Overview live, on a computer and as Cast on a phone. That closes Phase 1.
-2. With the user's approval: push `phase-2-productions`, open a pull request, merge once CI passes, deploy the website when `/api/status` reports the merge commit. The user then tries it live.
-3. The rest of Phase 2, one slice at a time, each planned first: slice 2 venues and calendar with double-booking blocked by the database; slice 3 unavailable dates, conflict warnings with an override reason, repeating rehearsals; slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
+1. **Before merging slice 2:** the user runs `select * from pg_available_extensions where name = 'btree_gist';` in Neon's SQL editor and sees one row. The migration needs that extension and runs when the API starts, so without it the live API would not start. Neon's docs list it, but not clearly for Postgres 18.
+2. With the user's OK: push, open the PR, merge once CI passes, check `commit` in `/api/status`, then deploy the website. Then the user tries it on a computer and on a phone as Cast.
+3. Then one slice at a time, each planned first: slice 3 unavailable dates, conflict warnings with an override reason, repeating rehearsals; slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
 
 ## Open decisions
-None
+- Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
 
 ## Decisions made in chat
 - Name: CueResolve. Site: `https://cueresolve.garvitdubey.me`. API: `https://cueresolve-api.onrender.com`. Repo: `garvitdby/cueresolve`, public.
@@ -42,6 +35,7 @@ None
 - One role per person per organization. Invite links are reusable up to a limit; Admin links admit one person. Production managers may handle invites except Admin ones; only admins change roles or remove members.
 - Contacts: admins and production managers edit, stage managers view, everyone else sees only their own details without the private note. No emergency contacts. Import skips people already known and never changes them.
 - Productions: every member sees every production and its team's names. Admins and production managers edit productions; stage managers also edit teams. Fixed department list plus an optional job title. Calendar comes before tasks.
+- Calendar (2026-12-29): admins, production managers and stage managers edit events and venues; every member sees them. A called-off event is cancelled (stays visible, frees its venue) or deleted (for mistakes). Every event belongs to a production.
 - Activity log: only admins and production managers see it, and entries are kept for one year.
 
 ## Technical decisions
@@ -63,15 +57,24 @@ None
 - Every endpoint that changes organization data calls `db.Record` before its own save, so the change and its log entry succeed or fail together; add an `ActivityAction` for new ones. Never put phones, emails, notes or tokens in an entry. Actions that change nothing are not recorded.
 - Being in a production's team (`ProductionMember`) gives no access; access comes only from the organization role. Its endpoints are open to every member, so never return more about a person than the name.
 - Anything that points at a contact must be moved in `ContactEndpoints.Merge` before the duplicate is deleted, or the cascade drops it silently.
+- Event times are stored in UTC, but the API takes and returns the organization's clock time without an offset. Only the server converts (`WallClock`); the web app treats these times as UTC everywhere, so the device's time zone never matters.
+- Double-booking is stopped by the constraint `EX_ScheduledEvents_Venue`, written as raw SQL in the `AddSchedule` migration because EF cannot describe it. The check in `EventEndpoints` only explains the refusal; it relies on `db.LockOrganization`, so every write to events must take that lock.
+- Cancelling and restoring an event has its own endpoint, so it cannot undo someone else's edit, nor an edit a cancellation. Two people editing the same details still means the last save wins.
+- `ErrorBoundary` in `Layout` keeps the site usable when a page breaks, such as when a release replaced the calendar's separate code file.
+- Tabs left open from before slice 2 have neither that nor a sentence for the new activity entries, so an old Overview tab can go blank until reloaded once events are scheduled.
+- FullCalendar 7 (`@fullcalendar/react`) is loaded only on the calendar page. It does not combine a per-view `height` with `height="auto"`: the week view collapsed, so the height is chosen from the current view.
 - Production dates are plain calendar dates (`DateOnly`); format them in UTC in the web app so they never shift.
+- `ActivityAction` is stored by name, so rolling the API back to a version without a newer action would probably break the activity page (not tested).
 - Expired activity is deleted when the API starts, not by a schedule, which would keep Neon awake.
 - CsvHelper stays on 33.x: 34 is a rewrite with a different API.
 
 ## Hosting settings
 - **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
-- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (added in slice 3, from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database.
+- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (added in slice 3, from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4, #5 and #6 switched over normally.
+- Seconds after a website deploy, a request may still get the previous version; check again before suspecting the deploy.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
 - **Connection string:** Neon's direct (not pooled) connection in .NET format, plus `;GSS Encryption Mode=Disable` to silence a harmless Kerberos warning.
+- **Slow or stalled requests from this PC, 2026-12-28:** Cloudflare served `garvitdubey.me` and its subdomains from Paris or Marseille, while www.cloudflare.com came from Delhi. Requests took 1-7 seconds and a few timed out; Render called directly took about 0.4. The bare domain behaved the same, so it is routing and not the app. Check with `/cdn-cgi/trace` (`colo=`). Not known whether other networks, such as mobile data, get the same route. Retry a failed live check before suspecting the code.
 - **Google:** Cloud project `cueresolve`. External, in Testing mode: only listed test users can sign in. Redirect URIs are in `README.md`.
 - **Cloudflare:** Worker name, domain and `API_ORIGIN` are in `web/cloudflare.config.ts`. `PROXY_SECRET` must equal Render's `Proxy__Secret`. Deploy from `web/`: `npx cf deploy --secrets-file ../.env.proxy` (`cf` is a project dependency, not a global command).
 
@@ -83,14 +86,15 @@ None
 - `.env.proxy`: the proxy secret. All three `.env.*` files are git-ignored; never print their values.
 - `.neon`: Neon project link (git-ignored).
 - Accounts: `gh` and `cf` are signed in on this PC. The user operates the Render and Google Cloud dashboards.
-- Local Google sign-in needs user-secrets (commands in `README.md`); not known whether the user has set them. Without them `/api/auth/google` returns 503. To test without real Google, point `Google__AuthorizationEndpoint`, `Google__TokenEndpoint` and `Google__UserInformationEndpoint` at a local stub; the tests use `FakeGoogle.cs`.
+- Local Google sign-in needs user-secrets (commands in `README.md`); not known whether the user has set them. Without them `/api/auth/google` returns 503. To test without real Google, point `Google__AuthorizationEndpoint`, `Google__TokenEndpoint` and `Google__UserInformationEndpoint` at a local stub; the tests use `FakeGoogle.cs`. The stub used for browser checks was a temporary file and may be gone.
+- Local dev database (Docker container `cueresolve-db-1`, left running): holds test data, including the organizations "Rangmanch" and "Productions Test", and several "Calendar check …" ones made by the 2026-12-29 browser check.
 
 ## Later follow-ups
 - Before Phase 6: the user finds 1-3 theatre groups; early contact can shape Phases 2-4.
 - Phase 6 gate: fix the top pilot issues before starting ticketing; if pilots don't want ticketing, build what they ask for.
 - Phase 7: needs a Razorpay test account. Live payments stay off until the user approves and an organizer finishes gateway onboarding. SignalR must work through the proxy.
 - Before the pilot: publish the Google consent screen. Uploading a logo there would trigger Google's verification.
-- Any time: CI warns that its GitHub actions use the deprecated Node 20 runtime; update the action versions.
+- Any time: CI warns that its GitHub actions (all `@v4`) use the deprecated Node 20 runtime; update the action versions.
 - Any time: the local folder is still `theater-manager`; rename it only outside a running session.
 
 ## Rules

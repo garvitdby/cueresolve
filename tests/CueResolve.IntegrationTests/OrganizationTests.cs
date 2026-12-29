@@ -21,7 +21,7 @@ public class OrganizationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var id = await asha.CreateOrganization("  Asmita  ");
         await (await factory.NewUser()).CreateOrganization("Other");
 
-        Assert.Equal([new OrganizationResponse(id, "Asmita", OrganizationRole.Admin)],
+        Assert.Equal([new OrganizationResponse(id, "Asmita", OrganizationRole.Admin, "Asia/Kolkata")],
             await asha.Read<List<OrganizationResponse>>("/api/orgs"));
     }
 

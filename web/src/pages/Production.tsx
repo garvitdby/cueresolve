@@ -10,7 +10,11 @@ import {
   useProduction,
   type TeamEntry,
 } from '../api/productions'
+import { addDays, canManageSchedule, useEvents, wallNow, type ScheduledEvent } from '../api/schedule'
 import { Button } from '../components/Button'
+import { EventDialog } from '../components/EventDialog'
+import { EventForm } from '../components/EventForm'
+import { EventList } from '../components/EventList'
 import { LoadError } from '../components/LoadError'
 import { ProductionForm } from '../components/ProductionForm'
 import { AddToTeam, EditTeamEntry } from '../components/TeamForm'
@@ -63,6 +67,8 @@ export function Production() {
           <p className="mt-4 max-w-prose break-words whitespace-pre-line">{production.description}</p>
         )}
       </section>
+
+      <Upcoming productionId={production.id} />
 
       <section aria-labelledby="team">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -117,5 +123,45 @@ export function Production() {
         <EditTeamEntry organizationId={id} productionId={production.id} entry={open} onClose={close} />
       )}
     </div>
+  )
+}
+
+const daysAhead = 90
+const maxShown = 10
+
+function Upcoming({ productionId }: { productionId: string }) {
+  const { id, role, timeZone } = useOutletContext<CurrentOrganization>()
+  const now = wallNow(timeZone)
+  const today = now.slice(0, 10)
+  const { data, isError, refetch } = useEvents(id, today, addDays(today, daysAhead))
+  const [open, setOpen] = useState<'add' | ScheduledEvent>()
+  const canEdit = canManageSchedule(role)
+  const events = data?.filter((event) => event.productionId === productionId && event.endsAt > now)
+
+  return (
+    <section aria-labelledby="upcoming">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 id="upcoming" className="text-xl font-bold">
+          Upcoming
+        </h3>
+        {canEdit && <Button onClick={() => setOpen('add')}>Schedule event</Button>}
+      </div>
+      {isError && <LoadError message="The events did not load." onRetry={refetch} />}
+      {!events && !isError && <p role="status">Loading events…</p>}
+      {events?.length === 0 && <p className="mt-3">Nothing is scheduled in the next {daysAhead} days.</p>}
+      {events && events.length > 0 && <EventList events={events.slice(0, maxShown)} onOpen={setOpen} />}
+      <Link
+        to={`/orgs/${id}/calendar?production=${productionId}`}
+        className="mt-2 inline-flex min-h-11 items-center text-cue underline underline-offset-4"
+      >
+        {events && events.length > maxShown ? `See all ${events.length} in the calendar` : 'See the calendar'}
+      </Link>
+      {open === 'add' && (
+        <EventForm organizationId={id} productionId={productionId} day={today} onClose={() => setOpen(undefined)} />
+      )}
+      {typeof open === 'object' && (
+        <EventDialog organizationId={id} event={open} canEdit={canEdit} onClose={() => setOpen(undefined)} />
+      )}
+    </section>
   )
 }

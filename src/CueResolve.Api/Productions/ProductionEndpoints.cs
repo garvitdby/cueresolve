@@ -99,7 +99,7 @@ public static class ProductionEndpoints
             await db.LockOrganization(ct);
             var production = await db.Productions.SingleOrDefaultAsync(p => p.Id == productionId, ct);
             if (production is null) return false;
-            db.Remove(production); // Its team goes with it.
+            db.Remove(production); // Its team and events go with it.
             db.Record(user.UserId(), ActivityAction.ProductionDeleted, productionTitle: production.Title);
             await db.SaveChangesAsync(ct);
             return true;

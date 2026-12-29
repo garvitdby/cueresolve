@@ -174,7 +174,7 @@ function DeleteProduction({ organizationId, production, onClose }: Required<Prop
       onConfirm={() => remove.mutate()}
       onClose={onClose}
     >
-      <p>The production and its team list are deleted for good. The people stay in your contacts.</p>
+      <p>The production, its team list and all its events in the calendar are deleted for good. The people stay in your contacts.</p>
       <p className="mt-3">To keep a record of it, cancel and set its status to Finished or Cancelled instead.</p>
     </ConfirmDialog>
   )

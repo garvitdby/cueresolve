@@ -1,4 +1,5 @@
 using CueResolve.Domain.Organizations;
+using CueResolve.Domain.Scheduling;
 
 namespace CueResolve.Domain.Activity;
 
@@ -23,6 +24,14 @@ public enum ActivityAction
     TeamMemberAdded,
     TeamMemberChanged,
     TeamMemberRemoved,
+    VenueAdded,
+    VenueChanged,
+    VenueDeleted,
+    EventScheduled,
+    EventChanged,
+    EventCancelled,
+    EventRestored,
+    EventDeleted,
 }
 
 /// <summary>One thing a member did. It must never hold a phone number, email, private note or invite token.</summary>
@@ -36,10 +45,13 @@ public class ActivityEntry : ITenantOwned
     public DateTimeOffset At { get; init; }
     public required Guid ActorUserId { get; init; }
     public required ActivityAction Action { get; init; }
-    /// <summary>The name of the person it was done to, copied because a deleted contact cannot be looked up.</summary>
+    /// <summary>The name of the person or venue it was done to, copied because a deleted one cannot be looked up.</summary>
     public string? Subject { get; init; }
     /// <summary>The production it was about, copied for the same reason.</summary>
     public string? ProductionTitle { get; init; }
+    public EventType? EventType { get; init; }
+    /// <summary>The day the event starts, in the organization's time zone.</summary>
+    public DateOnly? EventDate { get; init; }
     public OrganizationRole? PreviousRole { get; init; }
     public OrganizationRole? Role { get; init; }
     public int? Count { get; init; }

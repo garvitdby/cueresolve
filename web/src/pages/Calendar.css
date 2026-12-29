@@ -1,0 +1,25 @@
+/* The calendar library in this app's colours. */
+.calendar {
+  --fc-classic-button: var(--color-ink);
+  --fc-classic-button-border: var(--color-ink);
+  --fc-classic-button-strong: var(--color-cue);
+  --fc-classic-button-strong-border: var(--color-cue);
+  --fc-classic-button-padding: 12px 10px;
+  --fc-classic-icon-button-padding: 12px 10px;
+  --fc-classic-primary: var(--color-cue);
+  --fc-classic-today: #f2c23033;
+  --fc-classic-now: var(--color-danger);
+  --fc-classic-background: var(--color-sheet);
+  --fc-classic-foreground: var(--color-ink);
+  --fc-classic-muted-foreground: var(--color-ink-soft);
+  --fc-classic-faint-foreground: var(--color-ink-soft);
+  --fc-classic-border: var(--color-line);
+}
+.calendar .event {
+  cursor: pointer;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.calendar .event-cancelled .event-title {
+  text-decoration: line-through;
+}
