@@ -1,11 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from './client'
-import type { Role } from './organizations'
+import { failure, type Role } from './organizations'
 import { formatDate } from './productions'
 import type { components } from './schema'
 
 export type ScheduledEvent = components['schemas']['EventResponse']
 export type EventType = components['schemas']['EventType']
+export type Conflict = components['schemas']['ConflictResponse']
 export type Venue = components['schemas']['VenueResponse']
 
 export const eventTypeNames: Record<EventType, string> = {
@@ -44,6 +45,30 @@ export function useVenues(organizationId: string) {
     },
   })
 }
+
+/** Refused because people cannot come. Unlike other refusals, a reason gets past it. */
+export class ConflictError extends Error {
+  readonly conflicts: Conflict[]
+  constructor(message: string, conflicts: Conflict[]) {
+    super(message)
+    this.conflicts = conflicts
+  }
+}
+
+export function eventFailure(error: unknown, fallback: string): Error {
+  const failed = failure(error, fallback)
+  const conflicts = (error as { conflicts?: Conflict[] | null } | undefined)?.conflicts
+  return conflicts?.length ? new ConflictError(failed.message, conflicts) : failed
+}
+
+/** Such as "Ravi is called to a rehearsal for Hamlet, 6:00 pm to 9:00 pm". */
+export function describeConflict({ name, kind, startsAt, endsAt, productionTitle, eventType }: Conflict) {
+  const times = startsAt && endsAt ? formatTimes({ startsAt, endsAt }) : ''
+  if (kind === 'Unavailable') return `${name} is unavailable${times && `, ${times}`}`
+  return `${name} is called to a ${eventType ? eventTypeNames[eventType].toLowerCase() : 'event'} for ${productionTitle}, ${times}`
+}
+
+export const isCalled = (event: ScheduledEvent) => event.called.some(({ isYou }) => isYou)
 
 // Event times are what a clock shows in the organization's time zone, written without an offset.
 // Treating them as UTC everywhere keeps the device's own time zone out of it.

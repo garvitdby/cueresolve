@@ -308,6 +308,33 @@ namespace CueResolve.Infrastructure.Persistence.Migrations
                     b.ToTable("ProductionMembers");
                 });
 
+            modelBuilder.Entity("CueResolve.Domain.Scheduling.EventCall", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContactId");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("EventId", "ContactId")
+                        .IsUnique();
+
+                    b.ToTable("EventCalls");
+                });
+
             modelBuilder.Entity("CueResolve.Domain.Scheduling.ScheduledEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -326,6 +353,13 @@ namespace CueResolve.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<List<string>>("OverriddenConflicts")
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("OverrideReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<Guid>("ProductionId")
                         .HasColumnType("uuid");
@@ -356,6 +390,52 @@ namespace CueResolve.Infrastructure.Persistence.Migrations
                     b.ToTable("ScheduledEvents", t =>
                         {
                             t.HasCheckConstraint("CK_ScheduledEvents_Order", "\"EndsAt\" > \"StartsAt\"");
+                        });
+                });
+
+            modelBuilder.Entity("CueResolve.Domain.Scheduling.Unavailability", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("uuid");
+
+                    b.Property<TimeOnly?>("EndTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<DateOnly>("FirstDay")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("LastDay")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<TimeOnly?>("StartTime")
+                        .HasColumnType("time without time zone");
+
+                    b.PrimitiveCollection<int[]>("Weekdays")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContactId");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("Unavailabilities", t =>
+                        {
+                            t.HasCheckConstraint("CK_Unavailabilities_Days", "\"LastDay\" >= \"FirstDay\"");
+
+                            t.HasCheckConstraint("CK_Unavailabilities_Times", "(\"StartTime\" IS NULL) = (\"EndTime\" IS NULL) AND (\"StartTime\" IS NULL OR \"EndTime\" > \"StartTime\")");
                         });
                 });
 
@@ -635,6 +715,27 @@ namespace CueResolve.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CueResolve.Domain.Scheduling.EventCall", b =>
+                {
+                    b.HasOne("CueResolve.Domain.Contacts.Contact", null)
+                        .WithMany()
+                        .HasForeignKey("ContactId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CueResolve.Domain.Scheduling.ScheduledEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CueResolve.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CueResolve.Domain.Scheduling.ScheduledEvent", b =>
                 {
                     b.HasOne("CueResolve.Domain.Organizations.Organization", null)
@@ -653,6 +754,21 @@ namespace CueResolve.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("VenueId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("CueResolve.Domain.Scheduling.Unavailability", b =>
+                {
+                    b.HasOne("CueResolve.Domain.Contacts.Contact", null)
+                        .WithMany()
+                        .HasForeignKey("ContactId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CueResolve.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CueResolve.Domain.Scheduling.Venue", b =>

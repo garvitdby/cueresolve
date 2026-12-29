@@ -9,18 +9,17 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - Event form links to Productions when none is in progress (PR #8, 54c77d2): live 2026-12-29. The user hit the old dead end and worked around it; the new message itself has not been seen in a browser.
 - Last tests, 2026-12-29: unit 81/81 and API integration 158/158 on the code of PR #7 (PR #8 changed only the web app and notes); web 48/48, lint and build on PR #8; CI on `main` passed at 54c77d2.
 - Slice 2 was also tried in a local headless Edge with a stand-in for Google, at 1200 px (device clock in Los Angeles) and 375 px, including as Cast.
+- Phase 2 slice 3a, calls, unavailable dates and conflicts: built and committed on local branch `phase-2-availability`, not pushed, merged or live. 2026-12-29: unit 98/98, API integration 194/194, web 54/54, lint and build passed; tried in headless Edge as stage manager (1200 px) and Cast (375 px); code review done and its five findings fixed.
 - Last live checks, 2026-12-29: `/api/status` reports 54c77d2 and schema `AddSchedule`; the live page, scripts and styles matched the build of PR #8. Checked after PR #7: signed-out calls get 401, cross-site and direct API calls 403.
 - Signed-in use on the live site can only be checked by the user.
 - Staying signed in after an API restart: checked locally only, with the stand-in; not confirmed on the live site.
 
 ## Next
-1. Get the user's approval of the slice 3 plan (path under Sources), then build part 3a, calls, unavailable dates and conflict warnings, on local branch `phase-2-availability` (holds only notes; not pushed). No code before the approval.
+1. Ask the user before pushing `phase-2-availability`, opening its pull request, merging and deploying. The merge runs migration `AddCalls` on the production database. Deploy the API before the website: the new pages need the new fields, while old pages work with the new API.
 2. After 3a is live and confirmed: part 3b, repeating rehearsals, with its own pull request.
 3. Then slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
 
 ## Open decisions
-- Does the user approve the slice 3 plan? Asked 2026-12-29, not answered.
-- Is "unavailable every Monday" needed? The plan leaves it out, so people would enter such dates one by one; it is easier to include from the start. Asked 2026-12-29, not answered.
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
 
 ## Decisions made in chat
@@ -35,7 +34,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - Contacts: admins and production managers edit, stage managers view, everyone else sees only their own details without the private note. No emergency contacts. Import skips people already known and never changes them.
 - Productions: every member sees every production and its team's names. Admins and production managers edit productions; stage managers also edit teams. Fixed department list plus an optional job title. Calendar comes before tasks.
 - Calendar (2026-12-29): admins, production managers and stage managers edit events and venues; every member sees them. A called-off event is cancelled (stays visible, frees its venue) or deleted (for mistakes). Every event belongs to a production.
-- Slice 3 (2026-12-29): the scheduler calls departments or single people from the team. Admins, production managers and stage managers see unavailable dates but not reasons; other members see neither. People enter their own dates, and those three roles can enter them for anyone. Repeats create separate events, not a linked series. Building it as two releases (3a, 3b) is only proposed, as part of the plan.
+- Slice 3 (2026-12-29): the scheduler calls departments or single people from the team. Admins, production managers and stage managers see unavailable dates but not reasons; other members see neither. People enter their own dates, and those three roles can enter them for anyone. Repeats create separate events, not a linked series. The user approved the plan on 2026-12-29, released as 3a and 3b, and added dates that repeat every week ("unavailable every Monday").
 - Activity log: only admins and production managers see it, and entries are kept for one year.
 
 ## Technical decisions
@@ -59,6 +58,11 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - Anything that points at a contact must be moved in `ContactEndpoints.Merge` before the duplicate is deleted, or the cascade drops it silently.
 - Event times are stored in UTC, but the API takes and returns the organization's clock time without an offset. Only the server converts (`WallClock`); the web app treats these times as UTC everywhere, so the device's time zone never matters.
 - Double-booking is stopped by the constraint `EX_ScheduledEvents_Venue`, written as raw SQL in the `AddSchedule` migration because EF cannot describe it. The check in `EventEndpoints` only explains the refusal; it relies on `db.LockOrganization`, so every write to events must take that lock.
+- Unavailable dates are stored as days and clock times, not UTC, so weekly ones survive clock changes. `Unavailability.Overlapping` does the matching in memory; `Conflicts.Find` is the only conflict query.
+- A reason for being unavailable is only ever sent to the person. `ContactLinking.Unlink` erases reasons when a login leaves a contact, because a later merge or link would show them to someone else. Always unlink through it.
+- `OverrideReason` counts only for the conflicts listed in `OverriddenConflicts`, so it never seems to cover a later one.
+- `contactIds` left out of an event request means "unchanged"; the form leaves it out unless the calls were edited, so it cannot undo someone else's changes.
+- Removing someone's last place in a production deletes their calls to its future events; past calls stay.
 - Cancelling and restoring an event has its own endpoint, so it cannot undo someone else's edit, nor an edit a cancellation. Two people editing the same details still means the last save wins.
 - `ErrorBoundary` in `Layout` keeps the site usable when a page breaks, such as when a release replaced the calendar's separate code file.
 - Tabs left open from before slice 2 have neither that nor a sentence for the new activity entries, so an old Overview tab can go blank until reloaded once events are scheduled.
@@ -88,7 +92,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - `.env.proxy`: the proxy secret. All three `.env.*` files are git-ignored; never print their values.
 - `.neon`: Neon project link (git-ignored).
 - Accounts: `gh` and `cf` are signed in on this PC. The user operates the Render and Google Cloud dashboards.
-- Local Google sign-in needs user-secrets (commands in `README.md`); not known whether the user has set them. Without them `/api/auth/google` returns 503. To test without real Google, point `Google__AuthorizationEndpoint`, `Google__TokenEndpoint` and `Google__UserInformationEndpoint` at a local stub; the tests use `FakeGoogle.cs`. The stub and browser script used on 2026-12-29 (`google.mjs`, `check.mjs`) are in `%TEMP%\claude\s\344167270195\scratchpad` and may be gone; the script needs the installed Edge and `playwright-core`, because the Chrome extension was not connected.
+- Local Google sign-in needs user-secrets (commands in `README.md`); not known whether the user has set them. Without them `/api/auth/google` returns 503. To test without real Google, point `Google__AuthorizationEndpoint`, `Google__TokenEndpoint` and `Google__UserInformationEndpoint` at a local stub; the tests use `FakeGoogle.cs`. The stub and browser script for slice 3a (`google.mjs`, `calls.mjs`) are in `%TEMP%\claude\s\304804608723\scratchpad\browser` and may be gone; they need the installed Edge and `playwright-core`. Run them against a separate database (`Database=callcheck`) and drop it afterwards.
 - Local dev database (Docker container `cueresolve-db-1`, left running): holds test data, including the organizations "Rangmanch", "Productions Test" and "अस्मिता Theatre Group", and six "Calendar check …" ones made by the 2026-12-29 browser checks. Their admin, the stand-in user "Asha", can administer at most 10.
 
 ## Later follow-ups

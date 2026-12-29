@@ -1,4 +1,4 @@
-import { eventTypeNames, formatDay, formatTimes, type ScheduledEvent } from '../api/schedule'
+import { eventTypeNames, formatDay, formatTimes, isCalled, type ScheduledEvent } from '../api/schedule'
 
 export function EventList({ events, onOpen }: { events: ScheduledEvent[]; onOpen: (event: ScheduledEvent) => void }) {
   return (
@@ -17,6 +17,14 @@ export function EventList({ events, onOpen }: { events: ScheduledEvent[]; onOpen
               {formatDay(event.startsAt)}, {formatTimes(event)}
               {event.venueName && `, ${event.venueName}`}
             </span>
+            {isCalled(event) && !event.isCancelled && (
+              <span className="block font-semibold text-tape-green">You’re called</span>
+            )}
+            {!!event.conflicts?.length && (
+              <span className="block font-semibold break-words text-danger">
+                {event.conflicts.length === 1 ? '1 conflict' : `${event.conflicts.length} conflicts`}
+              </span>
+            )}
           </button>
         </li>
       ))}

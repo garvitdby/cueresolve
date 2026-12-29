@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using CueResolve.Api.Activity;
+using CueResolve.Api.Contacts;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Organizations;
 using CueResolve.Infrastructure.Persistence;
@@ -60,7 +61,7 @@ public static class MemberEndpoints
             // Removing yourself by ID is the same as leaving.
             if (member.UserId == user.UserId()) db.Record(member.UserId, ActivityAction.MemberLeft);
             else db.Record(user.UserId(), ActivityAction.MemberRemoved, await Name(db, member, ct));
-            await UnlinkContact(db, member.UserId, ct);
+            await ContactLinking.Unlink(db, member.UserId, ct);
             // Otherwise they could come straight back through a shared link.
             await RevokeInvites(db.Invites, ct);
         }, keepsAdmin: false, ct);
@@ -73,7 +74,7 @@ public static class MemberEndpoints
         {
             db.Remove(member);
             db.Record(userId, ActivityAction.MemberLeft);
-            await UnlinkContact(db, userId, ct);
+            await ContactLinking.Unlink(db, userId, ct);
             await RevokeInvites(db.Invites.Where(i => i.CreatedByUserId == userId), ct);
         }, keepsAdmin: false, ct);
     }
@@ -109,11 +110,6 @@ public static class MemberEndpoints
 
     private static Task<string> Name(AppDbContext db, OrganizationMember member, CancellationToken ct) =>
         db.Users.Where(u => u.Id == member.UserId).Select(u => u.DisplayName).SingleAsync(ct);
-
-    /// <summary>The group keeps its record of the person; only the login goes.</summary>
-    private static Task<int> UnlinkContact(AppDbContext db, Guid userId, CancellationToken ct) =>
-        db.Contacts.Where(c => c.UserId == userId)
-            .ExecuteUpdateAsync(set => set.SetProperty(c => c.UserId, (Guid?)null), ct);
 
     private static Task<int> RevokeInvites(IQueryable<Invite> invites, CancellationToken ct)
     {

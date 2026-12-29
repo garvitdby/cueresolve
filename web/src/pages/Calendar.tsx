@@ -14,6 +14,7 @@ import {
   canManageSchedule,
   eventTypeNames,
   eventTypes,
+  isCalled,
   useEvents,
   useVenues,
   wallNow,
@@ -83,7 +84,11 @@ export function Calendar() {
         color: colors[event.type],
         contrastColor: 'white',
         className: event.isCancelled ? 'event event-cancelled' : 'event',
-        extendedProps: { isCancelled: event.isCancelled, venueName: event.venueName },
+        extendedProps: {
+          isCancelled: event.isCancelled,
+          venueName: event.venueName,
+          marks: [isCalled(event) && !event.isCancelled && 'You’re called', !!event.conflicts?.length && 'Conflict'].filter(Boolean),
+        },
       })),
     [shown],
   )
@@ -114,6 +119,12 @@ export function Calendar() {
           Calendar
         </h2>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link
+            to="availability"
+            className="inline-flex min-h-11 items-center font-semibold text-cue underline underline-offset-4"
+          >
+            Unavailable dates
+          </Link>
           <Link to="venues" className="inline-flex min-h-11 items-center font-semibold text-cue underline underline-offset-4">
             Venues
           </Link>
@@ -180,6 +191,11 @@ export function Calendar() {
               {event.extendedProps.isCancelled && 'Cancelled: '}
               <span className="event-title">{event.title}</span>
               {event.extendedProps.venueName && <span>, {event.extendedProps.venueName}</span>}
+              {event.extendedProps.marks.map((mark: string) => (
+                <span key={mark} className="block font-semibold">
+                  {mark}
+                </span>
+              ))}
             </span>
           )}
           datesSet={({ startStr, endStr, view }) => {

@@ -6,8 +6,10 @@ using CueResolve.Api.Activity;
 using CueResolve.Api.Organizations;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
+using CueResolve.Domain.Organizations;
 using CueResolve.Domain.Productions;
 using CueResolve.Infrastructure.Persistence;
+using CueResolve.Infrastructure.Tenancy;
 
 namespace CueResolve.Api.Productions;
 
@@ -18,7 +20,8 @@ public record ProductionResponse(
     int TeamSize, bool IsYours);
 
 /// <summary>Every member can read this, so it must never hold contact details beyond the name.</summary>
-public record TeamEntryResponse(Guid Id, string Name, Department Department, string? JobTitle, bool IsYou);
+/// <param name="ContactId">For calling people to events. Null for members who do not manage the schedule.</param>
+public record TeamEntryResponse(Guid Id, string Name, Department Department, string? JobTitle, bool IsYou, Guid? ContactId);
 
 public record ProductionDetailResponse(ProductionResponse Production, IReadOnlyList<TeamEntryResponse> Team);
 
@@ -47,8 +50,9 @@ public static class ProductionEndpoints
         await Read(db, db.Productions.OrderBy(p => p.Title).ThenBy(p => p.Id), user.UserId()).ToListAsync(ct);
 
     private static async Task<Results<Ok<ProductionDetailResponse>, NotFound>> Get(
-        Guid productionId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
+        Guid productionId, ClaimsPrincipal user, AppDbContext db, TenantContext tenant, CancellationToken ct)
     {
+        var showIds = tenant.Role?.CanManageSchedule() == true;
         var userId = user.UserId();
         var production = await Read(db, db.Productions.Where(p => p.Id == productionId), userId).SingleOrDefaultAsync(ct);
         if (production is null) return TypedResults.NotFound();
@@ -56,7 +60,8 @@ public static class ProductionEndpoints
             .Join(db.Contacts, m => m.ContactId, c => c.Id, (m, c) => new { Entry = m, Contact = c })
             .OrderBy(x => x.Contact.Name).ThenBy(x => x.Entry.Id)
             .Select(x => new TeamEntryResponse(
-                x.Entry.Id, x.Contact.Name, x.Entry.Department, x.Entry.JobTitle, x.Contact.UserId == userId))
+                x.Entry.Id, x.Contact.Name, x.Entry.Department, x.Entry.JobTitle, x.Contact.UserId == userId,
+                showIds ? x.Contact.Id : null))
             .ToListAsync(ct);
         return TypedResults.Ok(new ProductionDetailResponse(production, team));
     }

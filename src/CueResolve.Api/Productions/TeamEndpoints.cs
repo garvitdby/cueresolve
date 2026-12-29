@@ -112,12 +112,24 @@ public static class TeamEndpoints
             var entry = await db.ProductionMembers.SingleOrDefaultAsync(m => m.Id == entryId && m.ProductionId == productionId, ct);
             if (entry is null) return false;
             db.Remove(entry);
+            await RemoveCalls(db, entry, ct);
             db.Record(user.UserId(), ActivityAction.TeamMemberRemoved, await Name(db, entry, ct),
                 productionTitle: await Title(db, productionId, ct));
             await db.SaveChangesAsync(ct);
             return true;
         }, ct);
         return removed ? TypedResults.NoContent() : TypedResults.NotFound();
+    }
+
+    /// <summary>Someone who has left the whole team is not expected at its future events. Past ones keep their record.</summary>
+    private static async Task RemoveCalls(AppDbContext db, ProductionMember entry, CancellationToken ct)
+    {
+        if (await db.ProductionMembers.AnyAsync(
+            m => m.ProductionId == entry.ProductionId && m.ContactId == entry.ContactId && m.Id != entry.Id, ct)) return;
+        var now = DateTimeOffset.UtcNow;
+        var future = db.ScheduledEvents.Where(e => e.ProductionId == entry.ProductionId && e.StartsAt > now);
+        await db.EventCalls.Where(c => c.ContactId == entry.ContactId && future.Any(e => e.Id == c.EventId))
+            .ExecuteDeleteAsync(ct);
     }
 
     private static Task<string?> Title(AppDbContext db, Guid productionId, CancellationToken ct) =>

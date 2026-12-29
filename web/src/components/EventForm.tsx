@@ -2,10 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
-import { failure, useOrganizations } from '../api/organizations'
+import { useOrganizations } from '../api/organizations'
 import { canManageProductions, splitProductions, useProductions } from '../api/productions'
 import {
+  ConflictError,
   endsNextDay,
+  eventFailure,
   eventTypeNames,
   eventTypes,
   toTimes,
@@ -14,6 +16,8 @@ import {
   type ScheduledEvent,
 } from '../api/schedule'
 import { Button } from './Button'
+import { CallPicker } from './CallPicker'
+import { ConflictOverride } from './ConflictOverride'
 import { Dialog } from './Dialog'
 import { LoadError } from './LoadError'
 
@@ -38,10 +42,16 @@ export function EventForm({ organizationId, event, productionId: firstProduction
   const [end, setEnd] = useState(event?.endsAt.slice(11, 16) ?? '21:00')
   const [venueId, setVenueId] = useState(event?.venueId ?? '')
   const [note, setNote] = useState(event?.note ?? '')
+  const alreadyCalled = event?.called.flatMap(({ contactId }) => contactId ?? []) ?? []
+  const [calls, setCalls] = useState(alreadyCalled)
+  const callsChanged = [...calls].sort().join() !== [...alreadyCalled].sort().join()
+  const [reason, setReason] = useState(event?.overrideReason ?? '')
   const queryClient = useQueryClient()
+  // Conflicts found for other people or another time say nothing about these.
+  const checked = JSON.stringify([productionId, day, start, end, calls])
 
   const save = useMutation({
-    mutationFn: async () => {
+    mutationFn: async ({ overrideReason }: { checked: string; overrideReason: string | null }) => {
       const body = {
         productionId,
         type,
@@ -49,6 +59,9 @@ export function EventForm({ organizationId, event, productionId: firstProduction
         ...toTimes(day, start, end),
         venueId: venueId || null,
         note,
+        // Leaving out an unchanged list keeps someone else's changes to it since this form opened.
+        contactIds: event && productionId === event.productionId && !callsChanged ? null : calls,
+        overrideReason,
       }
       const { response, error } = event
         ? await api.PUT('/api/orgs/{organizationId}/events/{eventId}', {
@@ -56,13 +69,16 @@ export function EventForm({ organizationId, event, productionId: firstProduction
             body,
           })
         : await api.POST('/api/orgs/{organizationId}/events', { params: { path: { organizationId } }, body })
-      if (!response.ok) throw failure(error, 'The event was not saved. Please try again.')
+      if (!response.ok) throw eventFailure(error, 'The event was not saved. Please try again.')
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['organizations', organizationId] })
       onClose()
     },
   })
+
+  const conflicts =
+    save.error instanceof ConflictError && save.variables?.checked === checked ? save.error.conflicts : undefined
 
   const role = useOrganizations().data?.find(({ id }) => id === organizationId)?.role
   const canCreate = role !== undefined && canManageProductions(role)
@@ -79,14 +95,18 @@ export function EventForm({ organizationId, event, productionId: firstProduction
         className="mt-4 grid gap-4"
         onSubmit={(submitted) => {
           submitted.preventDefault()
-          save.mutate()
+          save.mutate({ checked, overrideReason: conflicts ? reason : null })
         }}
       >
         <label className="font-semibold">
           Production
           <select
             value={productionId}
-            onChange={(change) => setProductionId(change.target.value)}
+            onChange={(change) => {
+              setProductionId(change.target.value)
+              // Another production has another team.
+              setCalls(change.target.value === event?.productionId ? alreadyCalled : [])
+            }}
             required
             className="field mt-1 w-full font-normal"
           >
@@ -202,6 +222,16 @@ export function EventForm({ organizationId, event, productionId: firstProduction
             </p>
           )}
         </div>
+        {productionId && (
+          <CallPicker
+            key={productionId}
+            organizationId={organizationId}
+            productionId={productionId}
+            called={productionId === event?.productionId ? event.called : []}
+            selected={calls}
+            onChange={setCalls}
+          />
+        )}
         <div>
           <label className="font-semibold">
             Note (optional)
@@ -215,7 +245,8 @@ export function EventForm({ organizationId, event, productionId: firstProduction
           </label>
           <p className="text-ink-soft">Everyone in your organization can read this.</p>
         </div>
-        {save.isError && (
+        {conflicts && <ConflictOverride conflicts={conflicts} reason={reason} onReason={setReason} />}
+        {save.isError && !(save.error instanceof ConflictError) && (
           <p role="alert" className="font-semibold break-words text-danger">
             {save.error.message}
           </p>
@@ -225,7 +256,7 @@ export function EventForm({ organizationId, event, productionId: firstProduction
             Cancel
           </Button>
           <Button type="submit" disabled={save.isPending}>
-            Save
+            {conflicts ? 'Save anyway' : 'Save'}
           </Button>
         </div>
       </form>

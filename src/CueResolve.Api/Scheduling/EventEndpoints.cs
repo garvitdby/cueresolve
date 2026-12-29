@@ -7,29 +7,42 @@ using CueResolve.Api.Activity;
 using CueResolve.Api.Organizations;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
+using CueResolve.Domain.Organizations;
 using CueResolve.Domain.Scheduling;
 using CueResolve.Infrastructure.Persistence;
+using CueResolve.Infrastructure.Tenancy;
 
 namespace CueResolve.Api.Scheduling;
 
 /// <param name="StartsAt">What a clock shows in the organization's time zone, without an offset. The same goes for the end.</param>
+/// <param name="Conflicts">Null, like the override reason, for members who do not manage the schedule.</param>
+/// <param name="OverrideReason">Only while a conflict it was given for is still there, or the event is cancelled and may be restored.</param>
 public record EventResponse(
     Guid Id, Guid ProductionId, string ProductionTitle, EventType Type, string? Title, DateTime StartsAt, DateTime EndsAt,
-    Guid? VenueId, string? VenueName, string? Note, bool IsCancelled);
+    Guid? VenueId, string? VenueName, string? Note, bool IsCancelled, IReadOnlyList<CalledPersonResponse> Called,
+    IReadOnlyList<ConflictResponse>? Conflicts, string? OverrideReason);
+
+/// <summary>Every member can read this, so it must never hold contact details beyond the name.</summary>
+/// <param name="ContactId">Null for members who do not manage the schedule.</param>
+public record CalledPersonResponse(string Name, bool IsYou, Guid? ContactId);
 
 /// <param name="StartsAt">What a clock shows in the organization's time zone, without an offset. The same goes for the end.</param>
+/// <param name="ContactIds">Who is called. Left out, as pages opened before this existed do, it changes nothing.</param>
+/// <param name="OverrideReason">Needed when someone called cannot come.</param>
 public record EventRequest(
     Guid ProductionId, EventType Type, string? Title, DateTime StartsAt, DateTime EndsAt, Guid? VenueId,
-    [MaxLength(ScheduledEvent.NoteMaxLength)] string? Note);
+    [MaxLength(ScheduledEvent.NoteMaxLength)] string? Note, IReadOnlyList<Guid>? ContactIds = null,
+    [MaxLength(ScheduledEvent.OverrideReasonMaxLength)] string? OverrideReason = null);
 
-public record EventCancellationRequest(bool IsCancelled);
+public record EventCancellationRequest(
+    bool IsCancelled, [MaxLength(ScheduledEvent.OverrideReasonMaxLength)] string? OverrideReason = null);
 
 public static class EventEndpoints
 {
     public const int MaxEvents = 5000;
     public const int MaxDays = 100;
-    private const int FirstYear = 2000;
-    private const int LastYear = 2100;
+    internal const int FirstYear = 2000;
+    internal const int LastYear = 2100;
 
     public static void MapEventEndpoints(this IEndpointRouteBuilder organization)
     {
@@ -38,38 +51,70 @@ public static class EventEndpoints
 
         var managed = events.MapGroup("").RequireAuthorization(OrganizationPolicies.ManageSchedule);
         managed.MapPost("", Create).WithName("CreateEvent")
-            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status404NotFound).Produces<ConflictProblem>(StatusCodes.Status409Conflict, "application/problem+json");
         managed.MapPut("/{eventId:guid}", Update).WithName("UpdateEvent")
-            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status404NotFound).Produces<ConflictProblem>(StatusCodes.Status409Conflict, "application/problem+json");
         // Separate from the other details, so cancelling cannot undo someone else's edit, nor an edit a cancellation.
         managed.MapPut("/{eventId:guid}/cancellation", SetCancelled).WithName("SetEventCancelled")
-            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status404NotFound).Produces<ConflictProblem>(StatusCodes.Status409Conflict, "application/problem+json");
         managed.MapDelete("/{eventId:guid}", Delete).WithName("DeleteEvent");
     }
 
     /// <summary>Everything that touches the days from the first up to, but not including, the last.</summary>
     private static async Task<Results<Ok<List<EventResponse>>, ValidationProblem>> List(
-        DateOnly from, DateOnly to, AppDbContext db, CancellationToken ct)
+        DateOnly from, DateOnly to, ClaimsPrincipal user, AppDbContext db, TenantContext tenant, CancellationToken ct)
     {
         if (from.Year < FirstYear || to.Year > LastYear || to <= from || to.DayNumber - from.DayNumber > MaxDays)
             return Invalid("to", $"Ask for 1 to {MaxDays} days between {FirstYear} and {LastYear}.");
 
         var zone = await Zone(db, ct);
         var (start, end) = (WallClock.StartOfDay(from, zone), WallClock.StartOfDay(to, zone));
+        var events = db.ScheduledEvents.Where(e => e.StartsAt < end && e.EndsAt > start);
+        return TypedResults.Ok(await Read(db, events, zone, user, tenant, ct));
+    }
+
+    private static async Task<List<EventResponse>> Read(
+        AppDbContext db, IQueryable<ScheduledEvent> events, TimeZoneInfo zone, ClaimsPrincipal user, TenantContext tenant,
+        CancellationToken ct)
+    {
         var rows = await (
-            from e in db.ScheduledEvents
-            where e.StartsAt < end && e.EndsAt > start
+            from e in events
             join p in db.Productions on e.ProductionId equals p.Id
             join v in db.Venues on e.VenueId equals v.Id into venues
             from v in venues.DefaultIfEmpty()
             orderby e.StartsAt, e.Id
             select new { Event = e, p.Title, VenueName = v == null ? null : v.Name })
             .AsNoTracking().ToListAsync(ct);
-        return TypedResults.Ok(rows.Select(r => ToResponse(r.Event, r.Title, r.VenueName, zone)).ToList());
+
+        var userId = user.UserId();
+        var ids = rows.Select(r => r.Event.Id).ToList();
+        var called = (await (
+            from call in db.EventCalls
+            where ids.Contains(call.EventId)
+            join c in db.Contacts on call.ContactId equals c.Id
+            orderby c.Name, c.Id
+            select new { call.EventId, c.Id, c.Name, IsYou = c.UserId == userId })
+            .ToListAsync(ct)).ToLookup(c => c.EventId);
+
+        var manages = tenant.Role?.CanManageSchedule() == true;
+        var conflicts = !manages ? null : await Conflicts.Find(db, rows.Where(r => !r.Event.IsCancelled)
+            .Select(r => new Conflicts.Slot(
+                r.Event.Id, r.Event.StartsAt, r.Event.EndsAt, called[r.Event.Id].Select(c => c.Id).ToList()))
+            .ToList(), zone, ct);
+
+        List<ConflictResponse>? ConflictsOf(ScheduledEvent e) => conflicts?[e.Id]
+            .Select(c => c with { IsOverridden = e.OverriddenConflicts?.Contains(c.Key()) == true }).ToList();
+
+        return rows.Select(r => (r.Event, r.Title, r.VenueName, Conflicts: ConflictsOf(r.Event))).Select(r => new EventResponse(
+            r.Event.Id, r.Event.ProductionId, r.Title, r.Event.Type, r.Event.Title,
+            WallClock.FromMoment(r.Event.StartsAt, zone), WallClock.FromMoment(r.Event.EndsAt, zone),
+            r.Event.VenueId, r.VenueName, r.Event.Note, r.Event.IsCancelled,
+            called[r.Event.Id].Select(c => new CalledPersonResponse(c.Name, c.IsYou, manages ? c.Id : null)).ToList(),
+            r.Conflicts, manages && (r.Event.IsCancelled || r.Conflicts!.Any(c => c.IsOverridden)) ? r.Event.OverrideReason : null)).ToList();
     }
 
     private static async Task<Results<Created<EventResponse>, ValidationProblem, ProblemHttpResult>> Create(
-        EventRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
+        EventRequest request, ClaimsPrincipal user, AppDbContext db, TenantContext tenant, CancellationToken ct)
     {
         var zone = await Zone(db, ct);
         if (Validate(request, zone, out var details) is { } invalid) return invalid;
@@ -79,17 +124,19 @@ public static class EventEndpoints
         await db.InTransaction(async () =>
         {
             await db.LockOrganization(ct);
-            (problem, var production, var venue) = await Check(db, null, request, details, false, zone, ct);
+            (problem, var production) = await Check(db, null, request, details, false, zone, ct);
             if (problem is null && await db.ScheduledEvents.CountAsync(ct) >= MaxEvents)
                 problem = TypedResults.Problem($"An organization can have up to {MaxEvents} events.", statusCode: 409);
             if (problem is not null) return false;
 
             var scheduled = new ScheduledEvent { ProductionId = request.ProductionId };
+            problem = await Call(db, scheduled, request, details, zone, ct);
+            if (problem is not null) return false;
             Apply(request, details, scheduled);
             db.Add(scheduled);
             Record(db, user, ActivityAction.EventScheduled, scheduled, production, zone);
             await db.SaveChangesAsync(ct);
-            created = ToResponse(scheduled, production, venue, zone);
+            created = (await Read(db, db.ScheduledEvents.Where(e => e.Id == scheduled.Id), zone, user, tenant, ct)).Single();
             return true;
         }, ct);
         return problem is null ? TypedResults.Created((string?)null, created) : problem;
@@ -111,7 +158,8 @@ public static class EventEndpoints
                 problem = Gone();
                 return false;
             }
-            (problem, var production, _) = await Check(db, eventId, request, details, scheduled.IsCancelled, zone, ct);
+            (problem, var production) = await Check(db, eventId, request, details, scheduled.IsCancelled, zone, ct);
+            if (problem is null) problem = await Call(db, scheduled, request, details, zone, ct);
             if (problem is not null) return false;
 
             Apply(request, details, scheduled);
@@ -142,6 +190,13 @@ public static class EventEndpoints
             {
                 var venue = await db.Venues.Where(v => v.Id == venueId).Select(v => v.Name).SingleAsync(ct);
                 problem = await Clash(db, eventId, venueId, venue, scheduled.StartsAt, scheduled.EndsAt, zone, ct);
+                if (problem is not null) return false;
+            }
+            if (!request.IsCancelled)
+            {
+                var called = await db.EventCalls.Where(c => c.EventId == eventId).Select(c => c.ContactId).ToListAsync(ct);
+                problem = await CheckPeople(
+                    db, scheduled, scheduled.StartsAt, scheduled.EndsAt, called, request.OverrideReason, true, zone, ct);
                 if (problem is not null) return false;
             }
             scheduled.IsCancelled = request.IsCancelled;
@@ -192,20 +247,72 @@ public static class EventEndpoints
         return null;
     }
 
-    private static async Task<(ProblemHttpResult? Problem, string Production, string? Venue)> Check(
+    /// <summary>Changes who is called. Needs the organization lock, and the event as it was before this request.</summary>
+    private static async Task<ProblemHttpResult?> Call(
+        AppDbContext db, ScheduledEvent scheduled, EventRequest request, Details details, TimeZoneInfo zone, CancellationToken ct)
+    {
+        var current = await db.EventCalls.Where(c => c.EventId == scheduled.Id).ToListAsync(ct);
+        var before = current.Select(c => c.ContactId).ToHashSet();
+        var after = request.ContactIds?.ToHashSet() ?? before;
+        var added = after.Except(before).ToList();
+
+        // Someone who left the team stays on past events, but must not come back by moving one into the future.
+        var isMoved = scheduled.StartsAt != details.StartsAt || scheduled.EndsAt != details.EndsAt;
+        var checksAll = scheduled.ProductionId != request.ProductionId || (isMoved && details.StartsAt > DateTimeOffset.UtcNow);
+        var toCheck = checksAll ? after.ToList() : added;
+        var inTeam = await db.ProductionMembers
+            .Where(m => m.ProductionId == request.ProductionId && toCheck.Contains(m.ContactId))
+            .Select(m => m.ContactId).Distinct().CountAsync(ct);
+        if (inTeam < toCheck.Count)
+            return TypedResults.Problem("Someone you called is not in this production’s team.", statusCode: 409);
+
+        if (!scheduled.IsCancelled && (isMoved || !after.SetEquals(before)))
+        {
+            // Taking someone off can only solve conflicts, so it never needs a reason.
+            var problem = await CheckPeople(db, scheduled, details.StartsAt, details.EndsAt, after, request.OverrideReason,
+                isMoved || added.Count > 0, zone, ct);
+            if (problem is not null) return problem;
+        }
+
+        db.RemoveRange(current.Where(c => !after.Contains(c.ContactId)));
+        db.AddRange(added.Select(id => new EventCall { EventId = scheduled.Id, ContactId = id }));
+        return null;
+    }
+
+    /// <summary>Refuses people who cannot come unless there is a reason, which is then kept on the event.</summary>
+    private static async Task<ProblemHttpResult?> CheckPeople(
+        AppDbContext db, ScheduledEvent scheduled, DateTimeOffset startsAt, DateTimeOffset endsAt,
+        IReadOnlyCollection<Guid> contactIds, string? overrideReason, bool needsReason, TimeZoneInfo zone, CancellationToken ct)
+    {
+        var found = await Conflicts.Find(db, [new(scheduled.Id, startsAt, endsAt, contactIds)], zone, ct);
+        var conflicts = found[scheduled.Id].ToList();
+        if (conflicts.Count == 0)
+        {
+            (scheduled.OverrideReason, scheduled.OverriddenConflicts) = (null, null);
+            return null;
+        }
+        if (!needsReason) return null;
+        if (ContactDetails.CleanNote(overrideReason) is not { } reason)
+            return TypedResults.Problem(Conflicts.Summary(conflicts), statusCode: 409,
+                extensions: new Dictionary<string, object?> { ["conflicts"] = conflicts });
+        (scheduled.OverrideReason, scheduled.OverriddenConflicts) = (reason, conflicts.Select(c => c.Key()).ToList());
+        return null;
+    }
+
+    private static async Task<(ProblemHttpResult? Problem, string Production)> Check(
         AppDbContext db, Guid? eventId, EventRequest request, Details details, bool isCancelled, TimeZoneInfo zone,
         CancellationToken ct)
     {
         var production = await db.Productions.Where(p => p.Id == request.ProductionId).Select(p => p.Title).SingleOrDefaultAsync(ct);
         if (production is null)
-            return (TypedResults.Problem("This production no longer exists.", statusCode: 404), "", null);
-        if (request.VenueId is not { } venueId) return (null, production, null);
+            return (TypedResults.Problem("This production no longer exists.", statusCode: 404), "");
+        if (request.VenueId is not { } venueId) return (null, production);
 
         var venue = await db.Venues.Where(v => v.Id == venueId).Select(v => v.Name).SingleOrDefaultAsync(ct);
         if (venue is null)
-            return (TypedResults.Problem("This venue no longer exists.", statusCode: 404), production, null);
+            return (TypedResults.Problem("This venue no longer exists.", statusCode: 404), production);
         var clash = isCancelled ? null : await Clash(db, eventId, venueId, venue, details.StartsAt, details.EndsAt, zone, ct);
-        return (clash, production, venue);
+        return (clash, production);
     }
 
     /// <summary>Needs the organization lock. The database has the last word on overlaps; this explains them.</summary>
@@ -243,14 +350,9 @@ public static class EventEndpoints
         db.Record(user.UserId(), action, productionTitle: production, eventType: scheduled.Type,
             eventDate: DateOnly.FromDateTime(WallClock.FromMoment(scheduled.StartsAt, zone)));
 
-    private static EventResponse ToResponse(ScheduledEvent e, string production, string? venue, TimeZoneInfo zone) => new(
-        e.Id, e.ProductionId, production, e.Type, e.Title,
-        WallClock.FromMoment(e.StartsAt, zone), WallClock.FromMoment(e.EndsAt, zone),
-        e.VenueId, venue, e.Note, e.IsCancelled);
-
-    private static async Task<TimeZoneInfo> Zone(AppDbContext db, CancellationToken ct) =>
+    internal static async Task<TimeZoneInfo> Zone(AppDbContext db, CancellationToken ct) =>
         TimeZoneInfo.FindSystemTimeZoneById(await db.Organizations.Select(o => o.TimeZone).SingleAsync(ct));
 
-    private static ValidationProblem Invalid(string field, string message) =>
+    internal static ValidationProblem Invalid(string field, string message) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
 }

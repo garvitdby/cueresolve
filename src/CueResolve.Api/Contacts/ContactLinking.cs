@@ -20,8 +20,7 @@ public static class ContactLinking
         {
             contact = await db.Contacts.SingleOrDefaultAsync(c => c.Id == contactId && c.UserId == null, ct);
             if (contact is null) return false;
-            await db.Contacts.Where(c => c.UserId == userId)
-                .ExecuteUpdateAsync(set => set.SetProperty(c => c.UserId, (Guid?)null), ct);
+            await Unlink(db, userId, ct);
         }
         else
         {
@@ -43,6 +42,18 @@ public static class ContactLinking
         contact.Email ??= email;
         await RevokePersonalInvites(db, contact.Id, now, ct);
         return true;
+    }
+
+    /// <summary>
+    /// The group keeps its record of the person; only the login goes. Their private reasons go too,
+    /// because the contact may later be merged into someone else's or linked to another login.
+    /// </summary>
+    public static async Task Unlink(AppDbContext db, Guid userId, CancellationToken ct)
+    {
+        var own = db.Contacts.Where(c => c.UserId == userId);
+        await db.Unavailabilities.Where(u => u.Reason != null && own.Any(c => c.Id == u.ContactId))
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.Reason, (string?)null), ct);
+        await own.ExecuteUpdateAsync(set => set.SetProperty(c => c.UserId, (Guid?)null), ct);
     }
 
     public static Task<int> RevokePersonalInvites(AppDbContext db, Guid contactId, DateTimeOffset now, CancellationToken ct) =>

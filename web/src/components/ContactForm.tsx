@@ -192,7 +192,8 @@ function DeleteContact({ organizationId, contact, onClose }: { organizationId: s
       onConfirm={() => remove.mutate()}
       onClose={onClose}
     >
-      <p>Their details and note are deleted for good. They are also taken out of every production team, and any
+      <p>Their details and note are deleted for good. They are also taken out of every production
+        team and event, their unavailable dates are deleted, and any
         invite link made for them stops working.</p>
     </ConfirmDialog>
   )
