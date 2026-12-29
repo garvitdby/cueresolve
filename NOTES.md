@@ -3,24 +3,24 @@
 Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 
 ## Done
-- Phase 0, skeleton (PR #1): the user tried it on a computer and phone, confirmed 2026-12-26.
-- Phase 1 slice 1, Google sign-in (PR #2): live; the user confirmed sign-in works, 2026-12-26.
-- Phase 1 slice 2, organizations, roles and invites (PR #3): live; the user confirmed the whole flow with a second Google account on a phone, 2026-12-28.
-- Phase 1 slice 3, contacts, CSV import and linking on join (PR #4): live; the user confirmed it, 2026-12-28.
-- Phase 1 slice 4, Overview and activity log (PR #5, 1473f1a): live; the user confirmed it, 2026-12-29. Phase 1 is closed.
+- Phase 0 and Phase 1 (skeleton, Google sign-in, organizations and invites, contacts, Overview and activity log; PRs #1 to #5): live, each confirmed by the user, the last on 2026-12-29.
 - Phase 2 slice 1, productions and teams (PR #6, 8b70e4d): live; the user confirmed it, 2026-12-29.
-- Phase 2 slice 2, venues and calendar (PR #7, 133ce1e): live; the user confirmed it, 2026-12-29. A follow-up (PR #8, 54c77d2, live) links the event form to Productions when none is in progress.
-- Last tests, 2026-12-29, on slice 2: unit 81/81, API integration 158/158, web 48/48; lint, format, web build and CI on `main` passed.
-- Slice 2 was tried in a local headless Edge with a stand-in for Google, at 1200 px (device clock in Los Angeles) and 375 px: add a venue, schedule, clash, overnight, cancel, reuse the slot, refused restore, filters, and the view as Cast.
-- Last live checks, 2026-12-29: `/api/status` reports 133ce1e and schema `AddSchedule`; signed-out calls get 401, cross-site and direct API calls 403; the live page, scripts and styles matched the local build.
-- Phase 1 slices 2-4 and Phase 2 slice 1 were also tried in a local browser with a stand-in for Google, partly at 375 px. Signed-in use on the live site can only be checked by the user.
+- Phase 2 slice 2, venues and calendar (PR #7, 133ce1e): live; the user confirmed it, 2026-12-29.
+- Event form links to Productions when none is in progress (PR #8, 54c77d2): live 2026-12-29. The user hit the old dead end and worked around it; the new message itself has not been seen in a browser.
+- Last tests, 2026-12-29: unit 81/81 and API integration 158/158 on the code of PR #7 (PR #8 changed only the web app and notes); web 48/48, lint and build on PR #8; CI on `main` passed at 54c77d2.
+- Slice 2 was also tried in a local headless Edge with a stand-in for Google, at 1200 px (device clock in Los Angeles) and 375 px, including as Cast.
+- Last live checks, 2026-12-29: `/api/status` reports 54c77d2 and schema `AddSchedule`; the live page, scripts and styles matched the build of PR #8. Checked after PR #7: signed-out calls get 401, cross-site and direct API calls 403.
+- Signed-in use on the live site can only be checked by the user.
 - Staying signed in after an API restart: checked locally only, with the stand-in; not confirmed on the live site.
 
 ## Next
-1. Slice 3 on local branch `phase-2-availability`, in two releases: 3a calls, unavailable dates and conflict warnings; 3b repeating rehearsals. The plan is written (path under Sources) and **waits for the user's approval**; no code before that.
-2. Then slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
+1. Get the user's approval of the slice 3 plan (path under Sources), then build part 3a, calls, unavailable dates and conflict warnings, on local branch `phase-2-availability` (holds only notes; not pushed). No code before the approval.
+2. After 3a is live and confirmed: part 3b, repeating rehearsals, with its own pull request.
+3. Then slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
 
 ## Open decisions
+- Does the user approve the slice 3 plan? Asked 2026-12-29, not answered.
+- Is "unavailable every Monday" needed? The plan leaves it out, so people would enter such dates one by one; it is easier to include from the start. Asked 2026-12-29, not answered.
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
 
 ## Decisions made in chat
@@ -35,7 +35,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - Contacts: admins and production managers edit, stage managers view, everyone else sees only their own details without the private note. No emergency contacts. Import skips people already known and never changes them.
 - Productions: every member sees every production and its team's names. Admins and production managers edit productions; stage managers also edit teams. Fixed department list plus an optional job title. Calendar comes before tasks.
 - Calendar (2026-12-29): admins, production managers and stage managers edit events and venues; every member sees them. A called-off event is cancelled (stays visible, frees its venue) or deleted (for mistakes). Every event belongs to a production.
-- Slice 3 (2026-12-29): the scheduler calls departments or single people from the team. Admins, production managers and stage managers see unavailable dates but not reasons; other members see neither. People enter their own dates, and those three roles can enter them for anyone. Repeats create separate events, not a linked series.
+- Slice 3 (2026-12-29): the scheduler calls departments or single people from the team. Admins, production managers and stage managers see unavailable dates but not reasons; other members see neither. People enter their own dates, and those three roles can enter them for anyone. Repeats create separate events, not a linked series. Building it as two releases (3a, 3b) is only proposed, as part of the plan.
 - Activity log: only admins and production managers see it, and entries are kept for one year.
 
 ## Technical decisions
@@ -70,9 +70,10 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 
 ## Hosting settings
 - **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
-- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (added in slice 3, from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #7 switched over normally.
+- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #8 switched over normally.
 - For a minute or two after a website deploy, some requests still get the previous version, and new asset paths return the old index.html. Check again before suspecting the deploy.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
+- **Postgres extension:** the calendar needs `btree_gist`; it is installed in production by the `AddSchedule` migration.
 - **Connection string:** Neon's direct (not pooled) connection in .NET format, plus `;GSS Encryption Mode=Disable` to silence a harmless Kerberos warning.
 - **Slow or stalled requests from this PC, 2026-12-28:** Cloudflare served `garvitdubey.me` and its subdomains from Paris or Marseille, while www.cloudflare.com came from Delhi. Requests took 1-7 seconds and a few timed out; Render called directly took about 0.4. The bare domain behaved the same, so it is routing and not the app. Check with `/cdn-cgi/trace` (`colo=`). Not known whether other networks, such as mobile data, get the same route. Retry a failed live check before suspecting the code.
 - **Google:** Cloud project `cueresolve`. External, in Testing mode: only listed test users can sign in. Redirect URIs are in `README.md`.
@@ -87,8 +88,8 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - `.env.proxy`: the proxy secret. All three `.env.*` files are git-ignored; never print their values.
 - `.neon`: Neon project link (git-ignored).
 - Accounts: `gh` and `cf` are signed in on this PC. The user operates the Render and Google Cloud dashboards.
-- Local Google sign-in needs user-secrets (commands in `README.md`); not known whether the user has set them. Without them `/api/auth/google` returns 503. To test without real Google, point `Google__AuthorizationEndpoint`, `Google__TokenEndpoint` and `Google__UserInformationEndpoint` at a local stub; the tests use `FakeGoogle.cs`. The stub used for browser checks was a temporary file and may be gone.
-- Local dev database (Docker container `cueresolve-db-1`, left running): holds test data, including the organizations "Rangmanch" and "Productions Test", and several "Calendar check …" ones made by the 2026-12-29 browser check.
+- Local Google sign-in needs user-secrets (commands in `README.md`); not known whether the user has set them. Without them `/api/auth/google` returns 503. To test without real Google, point `Google__AuthorizationEndpoint`, `Google__TokenEndpoint` and `Google__UserInformationEndpoint` at a local stub; the tests use `FakeGoogle.cs`. The stub and browser script used on 2026-12-29 (`google.mjs`, `check.mjs`) are in `%TEMP%\claude\s\344167270195\scratchpad` and may be gone; the script needs the installed Edge and `playwright-core`, because the Chrome extension was not connected.
+- Local dev database (Docker container `cueresolve-db-1`, left running): holds test data, including the organizations "Rangmanch", "Productions Test" and "अस्मिता Theatre Group", and six "Calendar check …" ones made by the 2026-12-29 browser checks. Their admin, the stand-in user "Asha", can administer at most 10.
 
 ## Later follow-ups
 - Before Phase 6: the user finds 1-3 theatre groups; early contact can shape Phases 2-4.
@@ -107,6 +108,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - Don't run `neon deploy`: `neon.ts` declares login and file storage the app doesn't use.
 - Migrations run when the API starts, so merging into `main` changes the production database.
 - New required production settings must be saved in Render before the merge, or the API will not start.
+- Run suites that don't depend on each other side by side (unit, integration, web tests, lint, build) after one `dotnet build`; stop a locally running API first, because it locks the build files.
 - CI runs only on pull requests and pushes to `main`, so open a PR to test a branch.
 
 ## Known bugs
