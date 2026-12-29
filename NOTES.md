@@ -7,19 +7,20 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - Phase 2 slice 1, productions and teams (PR #6, 8b70e4d): live; the user confirmed it, 2026-12-29.
 - Phase 2 slice 2, venues and calendar (PR #7, 133ce1e): live; the user confirmed it, 2026-12-29.
 - Event form links to Productions when none is in progress (PR #8, 54c77d2): live 2026-12-29. The user hit the old dead end and worked around it; the new message itself has not been seen in a browser.
-- Last tests, 2026-12-29: unit 81/81 and API integration 158/158 on the code of PR #7 (PR #8 changed only the web app and notes); web 48/48, lint and build on PR #8; CI on `main` passed at 54c77d2.
-- Slice 2 was also tried in a local headless Edge with a stand-in for Google, at 1200 px (device clock in Los Angeles) and 375 px, including as Cast.
-- Phase 2 slice 3a, calls, unavailable dates and conflicts: built and committed on local branch `phase-2-availability`, not pushed, merged or live. 2026-12-29: unit 98/98, API integration 194/194, web 54/54, lint and build passed; tried in headless Edge as stage manager (1200 px) and Cast (375 px); code review done and its five findings fixed.
+- Phase 2 slice 3a, calls, unavailable dates (single days, ranges, part of a day, every week) and conflict warnings: built and committed as 9a39743 on local branch `phase-2-availability`; not pushed, merged or live, and the user has not tried it.
+- Last tests, 2026-12-29, on the code of 9a39743: unit 98/98, API integration 194/194, web 54/54, lint and build passed (unit, lint and the full web build ran just before the last small API fix; the rest after it). CI has not run on it; CI on `main` passed at 54c77d2.
+- Slice 3a was also tried in local headless Edge with a stand-in for Google: stage manager at 1200 px (device clock in Los Angeles) and Cast at 375 px. Code review done; its five findings are fixed.
 - Last live checks, 2026-12-29: `/api/status` reports 54c77d2 and schema `AddSchedule`; the live page, scripts and styles matched the build of PR #8. Checked after PR #7: signed-out calls get 401, cross-site and direct API calls 403.
 - Signed-in use on the live site can only be checked by the user.
 - Staying signed in after an API restart: checked locally only, with the stand-in; not confirmed on the live site.
 
 ## Next
-1. Ask the user before pushing `phase-2-availability`, opening its pull request, merging and deploying. The merge runs migration `AddCalls` on the production database. Deploy the API before the website: the new pages need the new fields, while old pages work with the new API.
-2. After 3a is live and confirmed: part 3b, repeating rehearsals, with its own pull request.
+1. Release slice 3a. Asked 2026-12-29 whether to push `phase-2-availability` and open the pull request; wait for the answer. Then, asking again before the merge and before the website deploy: CI green, merge (runs migration `AddCalls` on the production database), check `commit` in `/api/status`, deploy the website, and let the user try it signed in. Keep this order: the new pages need the new API, while old pages work with it.
+2. After 3a is live and confirmed: part 3b, repeating rehearsals, with its own branch and pull request (design in the slice 3 plan, under Sources).
 3. Then slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
 
 ## Open decisions
+- May `phase-2-availability` be pushed and its pull request opened? Asked 2026-12-29, not answered.
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
 
 ## Decisions made in chat
@@ -73,7 +74,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - CsvHelper stays on 33.x: 34 is a rewrite with a different API.
 
 ## Hosting settings
-- **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
+- **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. On 2026-12-29 the site answered 502 several times before the first good reply, most likely while the API was waking; wait a minute and retry before suspecting the code. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
 - **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #8 switched over normally.
 - For a minute or two after a website deploy, some requests still get the previous version, and new asset paths return the old index.html. Check again before suspecting the deploy.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
@@ -86,7 +87,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 ## Sources and access
 - Brief: `D:\projects\Theater Management System Project Guide.pdf`.
 - Plan: `~/.claude/plans/d-projects-theater-management-federated-bunny-of-41458567-d8e8-4b69-af99-2742fc412d52.md` (outside the repo).
-- Plan for Phase 2 slice 3: `~/.claude/plans/cueresolve-phase-2-slice-3-availability.md` (outside the repo).
+- Plan for Phase 2 slice 3: `~/.claude/plans/cueresolve-phase-2-slice-3-availability.md` (outside the repo). It still says weekly unavailability is left out; the user added it later, and it is built.
 - `.env.local`: Neon CLI credentials for the **production** branch. The .NET app does not read it.
 - `.env.render`: the connection string for Render, tested against Neon from this PC.
 - `.env.proxy`: the proxy secret. All three `.env.*` files are git-ignored; never print their values.
