@@ -13,10 +13,11 @@ public class ProductionTests
     [InlineData(BoxOffice, false, false)]
     [InlineData(Cast, false, false)]
     [InlineData(Crew, false, false)]
-    public void Stage_managers_change_teams_but_not_productions(OrganizationRole role, bool productions, bool teams)
+    public void Stage_managers_change_teams_and_the_schedule_but_not_productions(OrganizationRole role, bool productions, bool teams)
     {
         Assert.Equal(productions, role.CanManageProductions());
         Assert.Equal(teams, role.CanManageTeams());
+        Assert.Equal(teams, role.CanManageSchedule());
         // Choosing someone for a team shows the contact list.
         Assert.True(!role.CanManageTeams() || role.CanViewContacts());
     }

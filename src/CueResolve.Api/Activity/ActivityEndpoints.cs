@@ -2,14 +2,15 @@ using Microsoft.EntityFrameworkCore;
 using CueResolve.Api.Organizations;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Organizations;
+using CueResolve.Domain.Scheduling;
 using CueResolve.Infrastructure.Persistence;
 
 namespace CueResolve.Api.Activity;
 
-/// <param name="Subject">The person it was done to, if any.</param>
+/// <param name="Subject">The person or venue it was done to, if any.</param>
 public record ActivityResponse(
     Guid Id, DateTimeOffset At, string Actor, ActivityAction Action, string? Subject, string? ProductionTitle,
-    OrganizationRole? PreviousRole, OrganizationRole? Role, int? Count);
+    EventType? EventType, DateOnly? EventDate, OrganizationRole? PreviousRole, OrganizationRole? Role, int? Count);
 
 public record ActivityPageResponse(IReadOnlyList<ActivityResponse> Entries, bool HasMore);
 
@@ -33,7 +34,7 @@ public static class ActivityEndpoints
             .OrderByDescending(x => x.Entry.Id)
             .Select(x => new ActivityResponse(
                 x.Entry.Id, x.Entry.At, x.DisplayName, x.Entry.Action, x.Entry.Subject, x.Entry.ProductionTitle,
-                x.Entry.PreviousRole, x.Entry.Role, x.Entry.Count))
+                x.Entry.EventType, x.Entry.EventDate, x.Entry.PreviousRole, x.Entry.Role, x.Entry.Count))
             .ToListAsync(ct);
         return new ActivityPageResponse(entries.Take(PageSize).ToList(), entries.Count > PageSize);
     }

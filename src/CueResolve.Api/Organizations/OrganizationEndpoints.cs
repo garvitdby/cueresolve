@@ -6,6 +6,7 @@ using Microsoft.OpenApi;
 using CueResolve.Api.Activity;
 using CueResolve.Api.Contacts;
 using CueResolve.Api.Productions;
+using CueResolve.Api.Scheduling;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Organizations;
@@ -14,7 +15,7 @@ using CueResolve.Infrastructure.Tenancy;
 
 namespace CueResolve.Api.Organizations;
 
-public record OrganizationResponse(Guid Id, string Name, OrganizationRole Role);
+public record OrganizationResponse(Guid Id, string Name, OrganizationRole Role, string TimeZone);
 
 public record CreateOrganizationRequest([Required, MaxLength(Organization.NameMaxLength)] string Name);
 
@@ -48,6 +49,8 @@ public static class OrganizationEndpoints
         organization.MapInviteEndpoints();
         organization.MapContactEndpoints();
         organization.MapProductionEndpoints();
+        organization.MapVenueEndpoints();
+        organization.MapEventEndpoints();
     }
 
     private static async Task<List<OrganizationResponse>> List(ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
@@ -56,9 +59,9 @@ public static class OrganizationEndpoints
         return await db.OrganizationMembers
             .IgnoreQueryFilters([AppDbContext.TenantFilter])
             .Where(m => m.UserId == userId)
-            .Join(db.Organizations, m => m.OrganizationId, o => o.Id, (m, o) => new { o.Id, o.Name, m.Role })
+            .Join(db.Organizations, m => m.OrganizationId, o => o.Id, (m, o) => new { o.Id, o.Name, m.Role, o.TimeZone })
             .OrderBy(o => o.Name).ThenBy(o => o.Id)
-            .Select(o => new OrganizationResponse(o.Id, o.Name, o.Role))
+            .Select(o => new OrganizationResponse(o.Id, o.Name, o.Role, o.TimeZone))
             .ToListAsync(ct);
     }
 
@@ -82,6 +85,7 @@ public static class OrganizationEndpoints
         db.Record(userId, ActivityAction.OrganizationCreated);
         await db.SaveChangesAsync(ct);
         return TypedResults.Created(
-            (string?)null, new OrganizationResponse(organization.Id, organization.Name, OrganizationRole.Admin));
+            (string?)null,
+            new OrganizationResponse(organization.Id, organization.Name, OrganizationRole.Admin, organization.TimeZone));
     }
 }

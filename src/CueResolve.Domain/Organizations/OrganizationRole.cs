@@ -32,6 +32,10 @@ public static class OrganizationRoleRules
     public static bool CanManageTeams(this OrganizationRole role) =>
         role.CanManageProductions() || role == OrganizationRole.StageManager;
 
+    /// <summary>Events and venues.</summary>
+    public static bool CanManageSchedule(this OrganizationRole role) =>
+        role.CanManageProductions() || role == OrganizationRole.StageManager;
+
     /// <summary>Entries name contacts, which most roles may not see.</summary>
     public static bool CanViewActivity(this OrganizationRole role) =>
         role is OrganizationRole.Admin or OrganizationRole.ProductionManager;
