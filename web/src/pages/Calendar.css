@@ -1,10 +1,11 @@
-/* The calendar library in this app's colours. Events carry a strip of tape for their type, and say it in words too. */
+/* The calendar library in this app's colours. */
 .calendar {
-  --fc-classic-button: var(--color-sheet);
-  --fc-classic-button-foreground: var(--color-ink);
-  --fc-classic-button-border: var(--color-ink-soft);
-  --fc-classic-button-strong: var(--color-ink);
-  --fc-classic-button-strong-border: var(--color-ink);
+  --fc-classic-button: var(--color-ink);
+  --fc-classic-button-border: var(--color-ink);
+  --fc-classic-button-strong: var(--color-cue);
+  --fc-classic-button-strong-border: var(--color-cue);
+  --fc-classic-button-padding: 12px 10px;
+  --fc-classic-icon-button-padding: 12px 10px;
   --fc-classic-primary: var(--color-cue);
   --fc-classic-today: #f2c23033;
   --fc-classic-now: var(--color-danger);
@@ -15,15 +16,9 @@
   --fc-classic-border: var(--color-line);
 }
 .calendar .event {
-  --tape: var(--color-cue);
   cursor: pointer;
-  border-left: 5px solid var(--tape);
-}
-.calendar .event-Performance {
-  --tape: var(--color-tape-pink);
-}
-.calendar .event-WorkCall {
-  --tape: var(--color-tape-green);
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .calendar .event-cancelled .event-title {
   text-decoration: line-through;

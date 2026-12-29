@@ -17,6 +17,7 @@ import {
   useEvents,
   useVenues,
   wallNow,
+  type EventType,
   type ScheduledEvent,
 } from '../api/schedule'
 import { Button } from '../components/Button'
@@ -33,13 +34,19 @@ const buttons = {
   timeGridWeek: { text: 'Week' },
   listMonth: { text: 'List' },
 }
+// Dark enough for white text. The type is also written out, so nobody has to tell the colours apart.
+const colors: Record<EventType, string> = {
+  Rehearsal: 'var(--color-cue)',
+  Performance: 'var(--color-danger)',
+  WorkCall: '#1d7049',
+}
 const isPhone = () => window.matchMedia('(max-width: 639px)').matches
 
 export function Calendar() {
   const { id, role, timeZone } = useOutletContext<CurrentOrganization>()
   const today = wallNow(timeZone).slice(0, 10)
   const [range, setRange] = useState(() => ({ from: `${today.slice(0, 7)}-01`, to: addDays(`${today.slice(0, 7)}-01`, 31) }))
-  const [initialView] = useState(() => (isPhone() ? 'listMonth' : 'dayGridMonth'))
+  const [view, setView] = useState(() => (isPhone() ? 'listMonth' : 'dayGridMonth'))
   const [filters, setFilters] = useSearchParams()
   const [open, setOpen] = useState<'add' | ScheduledEvent>()
   const events = useEvents(id, range.from, range.to)
@@ -66,7 +73,9 @@ export function Calendar() {
         // Clock times of the organization, given to a calendar that runs in UTC, so the device cannot move them.
         start: `${event.startsAt}Z`,
         end: `${event.endsAt}Z`,
-        className: `event event-${event.type}${event.isCancelled ? ' event-cancelled' : ''}`,
+        color: colors[event.type],
+        contrastColor: 'white',
+        className: event.isCancelled ? 'event event-cancelled' : 'event',
         extendedProps: { isCancelled: event.isCancelled, venueName: event.venueName },
       })),
     [shown],
@@ -96,7 +105,7 @@ export function Calendar() {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-2 gap-3 *:first:col-span-2 sm:grid-cols-3 sm:*:first:col-span-1">
         <Filter
           label="Production"
           value={production}
@@ -128,14 +137,19 @@ export function Calendar() {
       <div className="calendar">
         <FullCalendar
           plugins={plugins}
-          initialView={initialView}
+          initialView={view}
           headerToolbar={{ start: 'title', end: 'today prev,next dayGridMonth,timeGridWeek,listMonth' }}
           buttons={buttons}
           timeZone="UTC"
           now={() => `${wallNow(timeZone)}Z`}
           locale="en-IN"
           firstDay={1}
-          height="auto"
+          // A week scrolls inside the page, starting in the morning. The other views are as long as they need to be.
+          height={view === 'timeGridWeek' ? 700 : 'auto'}
+          scrollTime="10:00:00"
+          slotEventOverlap={false}
+          // Something that ends in the small hours belongs to the day it started.
+          nextDayThreshold="06:00:00"
           allDaySlot={false}
           nowIndicator
           dayMaxEvents={4}
@@ -145,14 +159,17 @@ export function Calendar() {
           noEventsText={shown.length < (events.data?.length ?? 0) ? 'Nothing matches these filters.' : 'Nothing scheduled.'}
           events={entries}
           eventContent={({ event, timeText }) => (
-            <span className="event-text">
-              <span className="event-time">{timeText} </span>
+            <span>
+              <span className="font-semibold">{timeText} </span>
               {event.extendedProps.isCancelled && 'Cancelled: '}
               <span className="event-title">{event.title}</span>
-              {event.extendedProps.venueName && <span className="event-venue">, {event.extendedProps.venueName}</span>}
+              {event.extendedProps.venueName && <span>, {event.extendedProps.venueName}</span>}
             </span>
           )}
-          datesSet={({ startStr, endStr }) => setRange({ from: startStr.slice(0, 10), to: endStr.slice(0, 10) })}
+          datesSet={({ startStr, endStr, view }) => {
+            setRange({ from: startStr.slice(0, 10), to: endStr.slice(0, 10) })
+            setView(view.type)
+          }}
           eventClick={({ event }) => setOpen(shown.find(({ id }) => id === event.id))}
         />
       </div>
