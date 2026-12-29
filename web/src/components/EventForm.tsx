@@ -2,8 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
-import { failure } from '../api/organizations'
-import { splitProductions, useProductions } from '../api/productions'
+import { failure, useOrganizations } from '../api/organizations'
+import { canManageProductions, splitProductions, useProductions } from '../api/productions'
 import {
   endsNextDay,
   eventTypeNames,
@@ -64,6 +64,8 @@ export function EventForm({ organizationId, event, productionId: firstProduction
     },
   })
 
+  const role = useOrganizations().data?.find(({ id }) => id === organizationId)?.role
+  const canCreate = role !== undefined && canManageProductions(role)
   const all = productions.data ?? []
   const current = splitProductions(all).current
   // A finished one stays in the list when it is already chosen.
@@ -97,7 +99,19 @@ export function EventForm({ organizationId, event, productionId: firstProduction
           </select>
         </label>
         {productions.data && current.length === 0 && chosen.length === 0 && (
-          <p>There is no current production. An admin or production manager can create one.</p>
+          <p>
+            Every event belongs to a production, and none is in progress.{' '}
+            {canCreate ? (
+              <>
+                <Link to={`/orgs/${organizationId}/productions`} className="text-cue underline underline-offset-4">
+                  Go to Productions
+                </Link>{' '}
+                to create one, or to change the status of a finished one.
+              </>
+            ) : (
+              'Ask an admin or production manager to create one.'
+            )}
+          </p>
         )}
         <label className="font-semibold">
           Type
