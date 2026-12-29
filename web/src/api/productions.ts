@@ -66,7 +66,7 @@ export function useProduction(organizationId: string, productionId: string) {
 
 // These are calendar dates, not moments. Reading and writing them in UTC keeps the device's clock from moving them.
 const dateFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-const formatDate = (date: string) => dateFormat.format(new Date(`${date}T00:00:00Z`))
+export const formatDate = (date: string) => dateFormat.format(new Date(`${date}T00:00:00Z`))
 
 export function formatRun({ opensOn, closesOn }: Pick<Production, 'opensOn' | 'closesOn'>) {
   if (opensOn && closesOn) return opensOn === closesOn ? formatDate(opensOn) : `${formatDate(opensOn)} to ${formatDate(closesOn)}`

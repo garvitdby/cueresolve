@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { describe, groupByDay, type Activity } from './activity'
 
+const rehearsal = { productionTitle: 'Hamlet', eventType: 'Rehearsal', eventDate: '2027-01-12' } as const
 const entry = (action: Activity['action'], details: Partial<Activity> = {}): Activity => ({
   id: '1',
   at: '2026-12-28T10:00:00Z',
@@ -8,6 +9,8 @@ const entry = (action: Activity['action'], details: Partial<Activity> = {}): Act
   action,
   subject: null,
   productionTitle: null,
+  eventType: null,
+  eventDate: null,
   previousRole: null,
   role: null,
   count: null,
@@ -38,6 +41,14 @@ test.each([
   [entry('TeamMemberAdded', { subject: 'Ravi', productionTitle: 'Hamlet' }), 'added Ravi to Hamlet'],
   [entry('TeamMemberChanged', { subject: 'Ravi', productionTitle: 'Hamlet' }), 'changed Ravi’s place in Hamlet'],
   [entry('TeamMemberRemoved', { subject: 'Ravi', productionTitle: 'Hamlet' }), 'removed Ravi from Hamlet'],
+  [entry('VenueAdded', { subject: 'Main Hall' }), 'added the venue Main Hall'],
+  [entry('VenueChanged', { subject: 'Main Hall' }), 'edited the venue Main Hall'],
+  [entry('VenueDeleted', { subject: 'Main Hall' }), 'deleted the venue Main Hall'],
+  [entry('EventScheduled', rehearsal), 'scheduled a rehearsal for Hamlet on 12 Jan 2027'],
+  [entry('EventChanged', { ...rehearsal, eventType: 'WorkCall' }), 'edited the work call for Hamlet on 12 Jan 2027'],
+  [entry('EventCancelled', rehearsal), 'cancelled the rehearsal for Hamlet on 12 Jan 2027'],
+  [entry('EventRestored', rehearsal), 'restored the rehearsal for Hamlet on 12 Jan 2027'],
+  [entry('EventDeleted', rehearsal), 'deleted the rehearsal for Hamlet on 12 Jan 2027'],
 ])('$0.action reads as "$1"', (activity, sentence) => {
   expect(describe(activity)).toBe(sentence)
 })

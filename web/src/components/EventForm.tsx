@@ -1,0 +1,221 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { api } from '../api/client'
+import { failure } from '../api/organizations'
+import { splitProductions, useProductions } from '../api/productions'
+import {
+  endsNextDay,
+  eventTypeNames,
+  eventTypes,
+  toTimes,
+  useVenues,
+  type EventType,
+  type ScheduledEvent,
+} from '../api/schedule'
+import { Button } from './Button'
+import { Dialog } from './Dialog'
+import { LoadError } from './LoadError'
+
+interface Props {
+  organizationId: string
+  /** Left out when scheduling a new one. */
+  event?: ScheduledEvent
+  /** Chosen at first for a new one. */
+  productionId?: string
+  day?: string
+  onClose: () => void
+}
+
+export function EventForm({ organizationId, event, productionId: firstProduction, day: firstDay, onClose }: Props) {
+  const productions = useProductions(organizationId)
+  const venues = useVenues(organizationId)
+  const [productionId, setProductionId] = useState(event?.productionId ?? firstProduction ?? '')
+  const [type, setType] = useState<EventType>(event?.type ?? 'Rehearsal')
+  const [title, setTitle] = useState(event?.title ?? '')
+  const [day, setDay] = useState(event?.startsAt.slice(0, 10) ?? firstDay ?? '')
+  const [start, setStart] = useState(event?.startsAt.slice(11, 16) ?? '18:00')
+  const [end, setEnd] = useState(event?.endsAt.slice(11, 16) ?? '21:00')
+  const [venueId, setVenueId] = useState(event?.venueId ?? '')
+  const [note, setNote] = useState(event?.note ?? '')
+  const queryClient = useQueryClient()
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const body = {
+        productionId,
+        type,
+        title,
+        ...toTimes(day, start, end),
+        venueId: venueId || null,
+        note,
+        isCancelled: event?.isCancelled ?? false,
+      }
+      const { response, error } = event
+        ? await api.PUT('/api/orgs/{organizationId}/events/{eventId}', {
+            params: { path: { organizationId, eventId: event.id } },
+            body,
+          })
+        : await api.POST('/api/orgs/{organizationId}/events', { params: { path: { organizationId } }, body })
+      if (!response.ok) throw failure(error, 'The event was not saved. Please try again.')
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['organizations', organizationId] })
+      onClose()
+    },
+  })
+
+  const all = productions.data ?? []
+  const current = splitProductions(all).current
+  // A finished one stays in the list when it is already chosen.
+  const chosen = all.filter(({ id }) => id === productionId && !current.some((other) => other.id === id))
+
+  return (
+    <Dialog title={event ? 'Edit event' : 'Schedule event'} onClose={onClose}>
+      {productions.isError && <LoadError message="The productions did not load." onRetry={productions.refetch} />}
+      {venues.isError && <LoadError message="The venues did not load." onRetry={venues.refetch} />}
+      <form
+        className="mt-4 grid gap-4"
+        onSubmit={(submitted) => {
+          submitted.preventDefault()
+          save.mutate()
+        }}
+      >
+        <label className="font-semibold">
+          Production
+          <select
+            value={productionId}
+            onChange={(change) => setProductionId(change.target.value)}
+            required
+            className="field mt-1 w-full font-normal"
+          >
+            <option value="">{productions.data ? 'Choose a production' : 'Loading…'}</option>
+            {[...chosen, ...current].map(({ id, title }) => (
+              <option key={id} value={id}>
+                {title}
+              </option>
+            ))}
+          </select>
+        </label>
+        {productions.data && current.length === 0 && chosen.length === 0 && (
+          <p>There is no current production. An admin or production manager can create one.</p>
+        )}
+        <label className="font-semibold">
+          Type
+          <select
+            value={type}
+            onChange={(change) => setType(change.target.value as EventType)}
+            className="field mt-1 w-full font-normal"
+          >
+            {eventTypes.map((option) => (
+              <option key={option} value={option}>
+                {eventTypeNames[option]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="font-semibold">
+          Title (optional)
+          <input
+            value={title}
+            onChange={(change) => setTitle(change.target.value)}
+            maxLength={200}
+            placeholder="Act 1 blocking"
+            autoComplete="off"
+            className="field mt-1 w-full font-normal"
+          />
+        </label>
+        <label className="min-w-0 font-semibold">
+          Date
+          <input
+            type="date"
+            value={day}
+            onChange={(change) => setDay(change.target.value)}
+            required
+            min="2000-01-01"
+            max="2099-12-31"
+            className="field mt-1 w-full font-normal"
+          />
+        </label>
+        <div>
+          <div className="grid grid-cols-2 gap-4">
+            <label className="min-w-0 font-semibold">
+              Starts
+              <input
+                type="time"
+                value={start}
+                onChange={(change) => setStart(change.target.value)}
+                required
+                className="field mt-1 w-full font-normal"
+              />
+            </label>
+            <label className="min-w-0 font-semibold">
+              Ends
+              <input
+                type="time"
+                value={end}
+                onChange={(change) => setEnd(change.target.value)}
+                required
+                className="field mt-1 w-full font-normal"
+              />
+            </label>
+          </div>
+          <p role="status" className="mt-1 text-ink-soft empty:hidden">
+            {endsNextDay(start, end) && 'Ends the next day.'}
+          </p>
+        </div>
+        <div>
+          <label className="font-semibold">
+            Venue
+            <select
+              value={venueId}
+              onChange={(change) => setVenueId(change.target.value)}
+              className="field mt-1 w-full font-normal"
+            >
+              <option value="">Not decided yet</option>
+              {venues.data?.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {venues.data?.length === 0 && (
+            <p className="mt-1">
+              <Link to={`/orgs/${organizationId}/calendar/venues`} className="text-cue underline underline-offset-4">
+                Add your venues
+              </Link>{' '}
+              to stop double-bookings.
+            </p>
+          )}
+        </div>
+        <div>
+          <label className="font-semibold">
+            Note (optional)
+            <textarea
+              value={note}
+              onChange={(change) => setNote(change.target.value)}
+              maxLength={2000}
+              rows={3}
+              className="field mt-1 w-full py-2 font-normal"
+            />
+          </label>
+          <p className="text-ink-soft">Everyone in your organization can read this.</p>
+        </div>
+        {save.isError && (
+          <p role="alert" className="font-semibold break-words text-danger">
+            {save.error.message}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-end gap-3">
+          <Button look="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={save.isPending}>
+            Save
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}

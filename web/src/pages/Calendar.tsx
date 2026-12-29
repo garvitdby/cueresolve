@@ -1,0 +1,191 @@
+import FullCalendar from '@fullcalendar/react'
+import dayGridPlugin from '@fullcalendar/react/daygrid'
+import listPlugin from '@fullcalendar/react/list'
+import classicTheme from '@fullcalendar/react/themes/classic'
+import timeGridPlugin from '@fullcalendar/react/timegrid'
+import '@fullcalendar/react/skeleton.css'
+import '@fullcalendar/react/themes/classic/palette.css'
+import '@fullcalendar/react/themes/classic/theme.css'
+import { useMemo, useState } from 'react'
+import { Link, useOutletContext, useSearchParams } from 'react-router'
+import { useProductions } from '../api/productions'
+import {
+  addDays,
+  canManageSchedule,
+  eventTypeNames,
+  eventTypes,
+  useEvents,
+  useVenues,
+  wallNow,
+  type ScheduledEvent,
+} from '../api/schedule'
+import { Button } from '../components/Button'
+import { EventDialog } from '../components/EventDialog'
+import { EventForm } from '../components/EventForm'
+import { LoadError } from '../components/LoadError'
+import './Calendar.css'
+import type { CurrentOrganization } from './Organization'
+
+const plugins = [classicTheme, dayGridPlugin, timeGridPlugin, listPlugin]
+const buttons = {
+  today: { text: 'Today' },
+  dayGridMonth: { text: 'Month' },
+  timeGridWeek: { text: 'Week' },
+  listMonth: { text: 'List' },
+}
+const isPhone = () => window.matchMedia('(max-width: 639px)').matches
+
+export function Calendar() {
+  const { id, role, timeZone } = useOutletContext<CurrentOrganization>()
+  const today = wallNow(timeZone).slice(0, 10)
+  const [range, setRange] = useState(() => ({ from: `${today.slice(0, 7)}-01`, to: addDays(`${today.slice(0, 7)}-01`, 31) }))
+  const [initialView] = useState(() => (isPhone() ? 'listMonth' : 'dayGridMonth'))
+  const [filters, setFilters] = useSearchParams()
+  const [open, setOpen] = useState<'add' | ScheduledEvent>()
+  const events = useEvents(id, range.from, range.to)
+  const productions = useProductions(id)
+  const venues = useVenues(id)
+  const canEdit = canManageSchedule(role)
+
+  const [production, type, venue] = ['production', 'type', 'venue'].map((name) => filters.get(name) ?? '')
+  const shown = useMemo(
+    () =>
+      (events.data ?? []).filter(
+        (event) =>
+          (!production || event.productionId === production) &&
+          (!type || event.type === type) &&
+          (!venue || event.venueId === venue),
+      ),
+    [events.data, production, type, venue],
+  )
+  const entries = useMemo(
+    () =>
+      shown.map((event) => ({
+        id: event.id,
+        title: [event.productionTitle, eventTypeNames[event.type], event.title].filter(Boolean).join(', '),
+        // Clock times of the organization, given to a calendar that runs in UTC, so the device cannot move them.
+        start: `${event.startsAt}Z`,
+        end: `${event.endsAt}Z`,
+        className: `event event-${event.type}${event.isCancelled ? ' event-cancelled' : ''}`,
+        extendedProps: { isCancelled: event.isCancelled, venueName: event.venueName },
+      })),
+    [shown],
+  )
+  const setFilter = (name: string, value: string) =>
+    setFilters(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        if (value) next.set(name, value)
+        else next.delete(name)
+        return next
+      },
+      { replace: true },
+    )
+
+  return (
+    <section aria-labelledby="calendar">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="calendar" className="text-xl font-bold">
+          Calendar
+        </h2>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link to="venues" className="inline-flex min-h-11 items-center font-semibold text-cue underline underline-offset-4">
+            Venues
+          </Link>
+          {canEdit && <Button onClick={() => setOpen('add')}>Schedule event</Button>}
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <Filter
+          label="Production"
+          value={production}
+          onChange={(value) => setFilter('production', value)}
+          options={(productions.data ?? []).map(({ id, title }) => [id, title])}
+        />
+        <Filter
+          label="Type"
+          value={type}
+          onChange={(value) => setFilter('type', value)}
+          options={eventTypes.map((option) => [option, eventTypeNames[option]])}
+        />
+        <Filter
+          label="Venue"
+          value={venue}
+          onChange={(value) => setFilter('venue', value)}
+          options={(venues.data ?? []).map(({ id, name }) => [id, name])}
+        />
+      </div>
+
+      {events.isError && (
+        <div className="mt-4">
+          <LoadError message="The events did not load." onRetry={events.refetch} />
+        </div>
+      )}
+      <p role="status" className="mt-4 min-h-6 text-ink-soft">
+        {events.isFetching && 'Loading events…'}
+      </p>
+      <div className="calendar">
+        <FullCalendar
+          plugins={plugins}
+          initialView={initialView}
+          headerToolbar={{ start: 'title', end: 'today prev,next dayGridMonth,timeGridWeek,listMonth' }}
+          buttons={buttons}
+          timeZone="UTC"
+          now={() => `${wallNow(timeZone)}Z`}
+          locale="en-IN"
+          firstDay={1}
+          height="auto"
+          allDaySlot={false}
+          nowIndicator
+          dayMaxEvents={4}
+          eventInteractive
+          eventDisplay="block"
+          eventTimeFormat={{ hour: 'numeric', minute: '2-digit' }}
+          noEventsText={shown.length < (events.data?.length ?? 0) ? 'Nothing matches these filters.' : 'Nothing scheduled.'}
+          events={entries}
+          eventContent={({ event, timeText }) => (
+            <span className="event-text">
+              <span className="event-time">{timeText} </span>
+              {event.extendedProps.isCancelled && 'Cancelled: '}
+              <span className="event-title">{event.title}</span>
+              {event.extendedProps.venueName && <span className="event-venue">, {event.extendedProps.venueName}</span>}
+            </span>
+          )}
+          datesSet={({ startStr, endStr }) => setRange({ from: startStr.slice(0, 10), to: endStr.slice(0, 10) })}
+          eventClick={({ event }) => setOpen(shown.find(({ id }) => id === event.id))}
+        />
+      </div>
+
+      {open === 'add' && (
+        <EventForm organizationId={id} productionId={production} day={today} onClose={() => setOpen(undefined)} />
+      )}
+      {typeof open === 'object' && (
+        <EventDialog organizationId={id} event={open} canEdit={canEdit} onClose={() => setOpen(undefined)} />
+      )}
+    </section>
+  )
+}
+
+interface FilterProps {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  options: (readonly [string, string])[]
+}
+
+function Filter({ label, value, onChange, options }: FilterProps) {
+  return (
+    <label className="min-w-0 font-semibold">
+      {label}
+      <select value={value} onChange={(event) => onChange(event.target.value)} className="field mt-1 w-full font-normal">
+        <option value="">All</option>
+        {options.map(([option, name]) => (
+          <option key={option} value={option}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}

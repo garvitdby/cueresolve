@@ -1,11 +1,17 @@
 import type { components } from './schema'
 import { roleNames } from './organizations'
+import { formatDate } from './productions'
+import { eventTypeNames } from './schedule'
 
 export type Activity = components['schemas']['ActivityResponse']
 
 const role = (value: Activity['role']) => (value ? roleNames[value] : 'another role')
 const inviteLink = ({ subject, role: invited }: Activity) =>
   `an invite link ${subject ? `for ${subject} ` : ''}(${role(invited)})`
+
+/** Such as "rehearsal for Hamlet on 12 Jan 2027". */
+const event = ({ eventType, productionTitle, eventDate }: Activity) =>
+  `${eventType ? eventTypeNames[eventType].toLowerCase() : 'event'} for ${productionTitle}${eventDate ? ` on ${formatDate(eventDate)}` : ''}`
 
 /** One for every action: a missing one fails the build. */
 const sentences: Record<Activity['action'], (entry: Activity) => string> = {
@@ -27,6 +33,14 @@ const sentences: Record<Activity['action'], (entry: Activity) => string> = {
   TeamMemberAdded: (entry) => `added ${entry.subject} to ${entry.productionTitle}`,
   TeamMemberChanged: (entry) => `changed ${entry.subject}’s place in ${entry.productionTitle}`,
   TeamMemberRemoved: (entry) => `removed ${entry.subject} from ${entry.productionTitle}`,
+  VenueAdded: (entry) => `added the venue ${entry.subject}`,
+  VenueChanged: (entry) => `edited the venue ${entry.subject}`,
+  VenueDeleted: (entry) => `deleted the venue ${entry.subject}`,
+  EventScheduled: (entry) => `scheduled a ${event(entry)}`,
+  EventChanged: (entry) => `edited the ${event(entry)}`,
+  EventCancelled: (entry) => `cancelled the ${event(entry)}`,
+  EventRestored: (entry) => `restored the ${event(entry)}`,
+  EventDeleted: (entry) => `deleted the ${event(entry)}`,
 }
 
 /** What happened, to follow the name of the person who did it. */

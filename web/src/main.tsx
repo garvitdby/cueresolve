@@ -8,11 +8,13 @@ import { Contacts } from './pages/Contacts'
 import { Home } from './pages/Home'
 import { ImportContacts } from './pages/ImportContacts'
 import { Invite } from './pages/Invite'
+import { LazyCalendar } from './pages/LazyCalendar'
 import { NotFound } from './pages/NotFound'
 import { Organization, People } from './pages/Organization'
 import { Overview } from './pages/Overview'
 import { Production } from './pages/Production'
 import { Productions } from './pages/Productions'
+import { Venues } from './pages/Venues'
 
 const queryClient = new QueryClient()
 
@@ -27,6 +29,8 @@ createRoot(document.getElementById('root')!).render(
               <Route index element={<Overview />} />
               <Route path="productions" element={<Productions />} />
               <Route path="productions/:productionId" element={<Production />} />
+              <Route path="calendar" element={<LazyCalendar />} />
+              <Route path="calendar/venues" element={<Venues />} />
               <Route path="people" element={<People />} />
               <Route path="contacts" element={<Contacts />} />
               <Route path="contacts/import" element={<ImportContacts />} />
