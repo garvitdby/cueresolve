@@ -483,8 +483,15 @@ public class CallTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         private object Body(string startsAt, string endsAt, Guid[]? contactIds, Guid? production, string? title, string? overrideReason) => new
         {
-            productionId = production ?? Production, type = "Rehearsal", title, startsAt = $"{startsAt}:00", endsAt = $"{endsAt}:00",
-            venueId = (Guid?)null, note = (string?)null, contactIds, overrideReason,
+            productionId = production ?? Production,
+            type = "Rehearsal",
+            title,
+            startsAt = $"{startsAt}:00",
+            endsAt = $"{endsAt}:00",
+            venueId = (Guid?)null,
+            note = (string?)null,
+            contactIds,
+            overrideReason,
         };
 
         public Task<HttpResponseMessage> Post(

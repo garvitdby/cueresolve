@@ -39,7 +39,10 @@ public class UnavailabilityTests
     public void Weekly_ones_repeat_between_their_first_and_last_day(string start, string end, bool clashes) =>
         Assert.Equal(clashes, Clashes(new()
         {
-            ContactId = default, FirstDay = Tuesday, LastDay = new(2027, 1, 26), Weekdays = [DayOfWeek.Tuesday, DayOfWeek.Thursday],
+            ContactId = default,
+            FirstDay = Tuesday,
+            LastDay = new(2027, 1, 26),
+            Weekdays = [DayOfWeek.Tuesday, DayOfWeek.Thursday],
         }, start, end));
 
     [Fact]
@@ -47,7 +50,11 @@ public class UnavailabilityTests
     {
         var away = new Unavailability
         {
-            ContactId = default, FirstDay = Tuesday, Weekdays = [DayOfWeek.Tuesday], StartTime = new(10, 0), EndTime = new(16, 0),
+            ContactId = default,
+            FirstDay = Tuesday,
+            Weekdays = [DayOfWeek.Tuesday],
+            StartTime = new(10, 0),
+            EndTime = new(16, 0),
         };
         Assert.Equal([(new DateTime(2035, 1, 9, 10, 0, 0), new DateTime(2035, 1, 9, 16, 0, 0))],
             away.Overlapping(new(2035, 1, 9, 9, 0, 0), new(2035, 1, 9, 11, 0, 0)));
