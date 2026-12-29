@@ -9,17 +9,19 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - Phase 1 slice 3, contacts, CSV import and linking on join (PR #4): live; the user confirmed it, 2026-12-28.
 - Phase 1 slice 4, Overview and activity log (PR #5, 1473f1a): live; the user confirmed it, 2026-12-29. Phase 1 is closed.
 - Phase 2 slice 1, productions and teams (PR #6, 8b70e4d): live; the user confirmed it, 2026-12-29.
-- Phase 2 slice 2, venues and calendar: built on local branch `phase-2-calendar`, **not pushed, merged or deployed**.
-- Last tests, 2026-12-29, on slice 2: unit 81/81, API integration 158/158, web 48/48; lint, format and web build passed. CI has not run on it.
+- Phase 2 slice 2, venues and calendar: (PR #7, 133ce1e): live 2026-12-29; the user has **not** confirmed it yet.
+- Last tests, 2026-12-29, on slice 2: unit 81/81, API integration 158/158, web 48/48; lint, format, web build and CI on `main` passed.
 - Slice 2 was tried in a local headless Edge with a stand-in for Google, at 1200 px (device clock in Los Angeles) and 375 px: add a venue, schedule, clash, overnight, cancel, reuse the slot, refused restore, filters, and the view as Cast.
-- Last live checks, 2026-12-28: `/api/status` reports 8b70e4d; signed-out calls get 401, cross-site and direct API calls 403; the live script matched the local build.
+- Last live checks, 2026-12-29: `/api/status` reports 133ce1e and schema `AddSchedule`; signed-out calls get 401, cross-site and direct API calls 403; the live page, scripts and styles matched the local build.
 - Phase 1 slices 2-4 and Phase 2 slice 1 were also tried in a local browser with a stand-in for Google, partly at 375 px. Signed-in use on the live site can only be checked by the user.
 - Staying signed in after an API restart: checked locally only, with the stand-in; not confirmed on the live site.
 
 ## Next
-1. **Before merging slice 2:** the user runs `select * from pg_available_extensions where name = 'btree_gist';` in Neon's SQL editor and sees one row. The migration needs that extension and runs when the API starts, so without it the live API would not start. Neon's docs list it, but not clearly for Postgres 18.
-2. With the user's OK: push, open the PR, merge once CI passes, check `commit` in `/api/status`, then deploy the website. Then the user tries it on a computer and on a phone as Cast.
-3. Then one slice at a time, each planned first: slice 3 unavailable dates, conflict warnings with an override reason, repeating rehearsals; slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
+1. Ask the user whether slice 2 works live, in **Test Group**:
+   - Computer: add a venue, schedule a rehearsal there, try to book the same time again (refused with the reason), then cancel the rehearsal.
+   - Phone, as Cast: the calendar opens as a list, the cancelled rehearsal is crossed out, and there are no edit buttons.
+2. Plan slice 3 on local branch `phase-2-availability` (holds only notes; not pushed): unavailable dates, conflict warnings with an override reason, repeating rehearsals. It also has to settle who is called to an event, which slice 2 left out. Write a plan for the user's approval before any code.
+3. Then slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
 
 ## Open decisions
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
@@ -70,8 +72,8 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 
 ## Hosting settings
 - **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
-- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (added in slice 3, from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4, #5 and #6 switched over normally.
-- Seconds after a website deploy, a request may still get the previous version; check again before suspecting the deploy.
+- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (added in slice 3, from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #7 switched over normally.
+- For a minute or two after a website deploy, some requests still get the previous version, and new asset paths return the old index.html. Check again before suspecting the deploy.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
 - **Connection string:** Neon's direct (not pooled) connection in .NET format, plus `;GSS Encryption Mode=Disable` to silence a harmless Kerberos warning.
 - **Slow or stalled requests from this PC, 2026-12-28:** Cloudflare served `garvitdubey.me` and its subdomains from Paris or Marseille, while www.cloudflare.com came from Delhi. Requests took 1-7 seconds and a few timed out; Render called directly took about 0.4. The bare domain behaved the same, so it is routing and not the app. Check with `/cdn-cgi/trace` (`colo=`). Not known whether other networks, such as mobile data, get the same route. Retry a failed live check before suspecting the code.
