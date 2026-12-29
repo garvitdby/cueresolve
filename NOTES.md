@@ -9,7 +9,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - Phase 1 slice 3, contacts, CSV import and linking on join (PR #4): live; the user confirmed it, 2026-12-28.
 - Phase 1 slice 4, Overview and activity log (PR #5, 1473f1a): live; the user confirmed it, 2026-12-29. Phase 1 is closed.
 - Phase 2 slice 1, productions and teams (PR #6, 8b70e4d): live; the user confirmed it, 2026-12-29.
-- Phase 2 slice 2, venues and calendar (PR #7, 133ce1e): live; the user confirmed it, 2026-12-29. A follow-up links the event form to Productions when none is in progress.
+- Phase 2 slice 2, venues and calendar (PR #7, 133ce1e): live; the user confirmed it, 2026-12-29. A follow-up (PR #8, 54c77d2, live) links the event form to Productions when none is in progress.
 - Last tests, 2026-12-29, on slice 2: unit 81/81, API integration 158/158, web 48/48; lint, format, web build and CI on `main` passed.
 - Slice 2 was tried in a local headless Edge with a stand-in for Google, at 1200 px (device clock in Los Angeles) and 375 px: add a venue, schedule, clash, overnight, cancel, reuse the slot, refused restore, filters, and the view as Cast.
 - Last live checks, 2026-12-29: `/api/status` reports 133ce1e and schema `AddSchedule`; signed-out calls get 401, cross-site and direct API calls 403; the live page, scripts and styles matched the local build.
@@ -17,7 +17,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - Staying signed in after an API restart: checked locally only, with the stand-in; not confirmed on the live site.
 
 ## Next
-1. Plan slice 3 on local branch `phase-2-availability` (holds only notes; not pushed): unavailable dates, conflict warnings with an override reason, repeating rehearsals. It also has to settle who is called to an event, which slice 2 left out. Write a plan for the user's approval before any code.
+1. Slice 3 on local branch `phase-2-availability`, in two releases: 3a calls, unavailable dates and conflict warnings; 3b repeating rehearsals. The plan is written (path under Sources) and **waits for the user's approval**; no code before that.
 2. Then slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
 
 ## Open decisions
@@ -35,6 +35,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - Contacts: admins and production managers edit, stage managers view, everyone else sees only their own details without the private note. No emergency contacts. Import skips people already known and never changes them.
 - Productions: every member sees every production and its team's names. Admins and production managers edit productions; stage managers also edit teams. Fixed department list plus an optional job title. Calendar comes before tasks.
 - Calendar (2026-12-29): admins, production managers and stage managers edit events and venues; every member sees them. A called-off event is cancelled (stays visible, frees its venue) or deleted (for mistakes). Every event belongs to a production.
+- Slice 3 (2026-12-29): the scheduler calls departments or single people from the team. Admins, production managers and stage managers see unavailable dates but not reasons; other members see neither. People enter their own dates, and those three roles can enter them for anyone. Repeats create separate events, not a linked series.
 - Activity log: only admins and production managers see it, and entries are kept for one year.
 
 ## Technical decisions
@@ -80,6 +81,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 ## Sources and access
 - Brief: `D:\projects\Theater Management System Project Guide.pdf`.
 - Plan: `~/.claude/plans/d-projects-theater-management-federated-bunny-of-41458567-d8e8-4b69-af99-2742fc412d52.md` (outside the repo).
+- Plan for Phase 2 slice 3: `~/.claude/plans/cueresolve-phase-2-slice-3-availability.md` (outside the repo).
 - `.env.local`: Neon CLI credentials for the **production** branch. The .NET app does not read it.
 - `.env.render`: the connection string for Render, tested against Neon from this PC.
 - `.env.proxy`: the proxy secret. All three `.env.*` files are git-ignored; never print their values.
