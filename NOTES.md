@@ -9,7 +9,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - Phase 1 slice 3, contacts, CSV import and linking on join (PR #4): live; the user confirmed it, 2026-12-28.
 - Phase 1 slice 4, Overview and activity log (PR #5, 1473f1a): live; the user confirmed it, 2026-12-29. Phase 1 is closed.
 - Phase 2 slice 1, productions and teams (PR #6, 8b70e4d): live; the user confirmed it, 2026-12-29.
-- Phase 2 slice 2, venues and calendar: (PR #7, 133ce1e): live 2026-12-29; the user has **not** confirmed it yet.
+- Phase 2 slice 2, venues and calendar (PR #7, 133ce1e): live; the user confirmed it, 2026-12-29. A follow-up links the event form to Productions when none is in progress.
 - Last tests, 2026-12-29, on slice 2: unit 81/81, API integration 158/158, web 48/48; lint, format, web build and CI on `main` passed.
 - Slice 2 was tried in a local headless Edge with a stand-in for Google, at 1200 px (device clock in Los Angeles) and 375 px: add a venue, schedule, clash, overnight, cancel, reuse the slot, refused restore, filters, and the view as Cast.
 - Last live checks, 2026-12-29: `/api/status` reports 133ce1e and schema `AddSchedule`; signed-out calls get 401, cross-site and direct API calls 403; the live page, scripts and styles matched the local build.
@@ -17,11 +17,8 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - Staying signed in after an API restart: checked locally only, with the stand-in; not confirmed on the live site.
 
 ## Next
-1. Ask the user whether slice 2 works live, in **Test Group**:
-   - Computer: add a venue, schedule a rehearsal there, try to book the same time again (refused with the reason), then cancel the rehearsal.
-   - Phone, as Cast: the calendar opens as a list, the cancelled rehearsal is crossed out, and there are no edit buttons.
-2. Plan slice 3 on local branch `phase-2-availability` (holds only notes; not pushed): unavailable dates, conflict warnings with an override reason, repeating rehearsals. It also has to settle who is called to an event, which slice 2 left out. Write a plan for the user's approval before any code.
-3. Then slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
+1. Plan slice 3 on local branch `phase-2-availability` (holds only notes; not pushed): unavailable dates, conflict warnings with an override reason, repeating rehearsals. It also has to settle who is called to an event, which slice 2 left out. Write a plan for the user's approval before any code.
+2. Then slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
 
 ## Open decisions
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
