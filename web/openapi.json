@@ -1754,6 +1754,69 @@
         }
       }
     },
+    "/api/orgs/{organizationId}/events/{eventId}/cancellation": {
+      "put": {
+        "tags": [
+          "EventEndpoints"
+        ],
+        "operationId": "SetEventCancelled",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventCancellationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/invites/preview": {
       "post": {
         "tags": [
@@ -2179,6 +2242,17 @@
           "FrontOfHouse"
         ]
       },
+      "EventCancellationRequest": {
+        "required": [
+          "isCancelled"
+        ],
+        "type": "object",
+        "properties": {
+          "isCancelled": {
+            "type": "boolean"
+          }
+        }
+      },
       "EventRequest": {
         "required": [
           "productionId",
@@ -2187,8 +2261,7 @@
           "startsAt",
           "endsAt",
           "venueId",
-          "note",
-          "isCancelled"
+          "note"
         ],
         "type": "object",
         "properties": {
@@ -2225,9 +2298,6 @@
               "null",
               "string"
             ]
-          },
-          "isCancelled": {
-            "type": "boolean"
           }
         }
       },

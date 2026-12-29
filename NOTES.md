@@ -1,29 +1,27 @@
 # Notes
 
-Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
+Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 
 ## Done
 - Phase 0, skeleton (PR #1): the user tried it on a computer and phone, confirmed 2026-12-26.
 - Phase 1 slice 1, Google sign-in (PR #2): live; the user confirmed sign-in works, 2026-12-26.
 - Phase 1 slice 2, organizations, roles and invites (PR #3): live; the user confirmed the whole flow with a second Google account on a phone, 2026-12-28.
 - Phase 1 slice 3, contacts, CSV import and linking on join (PR #4): live; the user confirmed it, 2026-12-28.
-- Phase 1 slice 4, Overview and activity log (PR #5, 1473f1a): live 2026-12-28; the user has **not** confirmed it yet.
-- Phase 2 slice 1, productions and teams (PR #6, 8b70e4d): live 2026-12-28; the user has **not** confirmed it yet.
-- Last tests, 2026-12-28, on the code of PR #6: unit 73/73, API integration 123/123, web 33/33; lint, format, web build and CI on `main` passed.
+- Phase 1 slice 4, Overview and activity log (PR #5, 1473f1a): live; the user confirmed it, 2026-12-29. Phase 1 is closed.
+- Phase 2 slice 1, productions and teams (PR #6, 8b70e4d): live; the user confirmed it, 2026-12-29.
+- Phase 2 slice 2, venues and calendar: built on local branch `phase-2-calendar`, **not pushed, merged or deployed**.
+- Last tests, 2026-12-29, on slice 2: unit 81/81, API integration 158/158, web 48/48; lint, format and web build passed. CI has not run on it.
+- Slice 2 was tried in a local headless Edge with a stand-in for Google, at 1200 px (device clock in Los Angeles) and 375 px: add a venue, schedule, clash, overnight, cancel, reuse the slot, refused restore, filters, and the view as Cast.
 - Last live checks, 2026-12-28: `/api/status` reports 8b70e4d; signed-out calls get 401, cross-site and direct API calls 403; the live script matched the local build.
 - Phase 1 slices 2-4 and Phase 2 slice 1 were also tried in a local browser with a stand-in for Google, partly at 375 px. Signed-in use on the live site can only be checked by the user.
 - Staying signed in after an API restart: checked locally only, with the stand-in; not confirmed on the live site.
 
 ## Next
-1. Ask the user whether these work live, in **Test Group**:
-   - Computer: create a production; add one contact to Cast and to Lights (the team should say 1 person); **Recent activity** on the Overview shows the new production and both additions.
-   - Phone, as Cast: the Overview lists the production with "You're in this"; the team shows no edit buttons, phones or emails; there is no **Recent activity**.
-   - Both working closes Phase 1 and Phase 2 slice 1.
-2. Plan Phase 2 slice 2, venues and calendar, on local branch `phase-2-calendar` (holds only notes; not pushed): rehearsals, performances and work calls, with double-booking of a venue blocked by the database. Write a short plan for the user's approval before any code.
+1. **Before merging slice 2:** the user runs `select * from pg_available_extensions where name = 'btree_gist';` in Neon's SQL editor and sees one row. The migration needs that extension and runs when the API starts, so without it the live API would not start. Neon's docs list it, but not clearly for Postgres 18.
+2. With the user's OK: push, open the PR, merge once CI passes, check `commit` in `/api/status`, then deploy the website. Then the user tries it on a computer and on a phone as Cast.
 3. Then one slice at a time, each planned first: slice 3 unavailable dates, conflict warnings with an override reason, repeating rehearsals; slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
 
 ## Open decisions
-- Start planning slice 2 now, while the user does the live checks? Asked 2026-12-28, not answered.
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
 
 ## Decisions made in chat
@@ -37,6 +35,7 @@ Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
 - One role per person per organization. Invite links are reusable up to a limit; Admin links admit one person. Production managers may handle invites except Admin ones; only admins change roles or remove members.
 - Contacts: admins and production managers edit, stage managers view, everyone else sees only their own details without the private note. No emergency contacts. Import skips people already known and never changes them.
 - Productions: every member sees every production and its team's names. Admins and production managers edit productions; stage managers also edit teams. Fixed department list plus an optional job title. Calendar comes before tasks.
+- Calendar (2026-12-29): admins, production managers and stage managers edit events and venues; every member sees them. A called-off event is cancelled (stays visible, frees its venue) or deleted (for mistakes). Every event belongs to a production.
 - Activity log: only admins and production managers see it, and entries are kept for one year.
 
 ## Technical decisions
@@ -58,6 +57,12 @@ Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
 - Every endpoint that changes organization data calls `db.Record` before its own save, so the change and its log entry succeed or fail together; add an `ActivityAction` for new ones. Never put phones, emails, notes or tokens in an entry. Actions that change nothing are not recorded.
 - Being in a production's team (`ProductionMember`) gives no access; access comes only from the organization role. Its endpoints are open to every member, so never return more about a person than the name.
 - Anything that points at a contact must be moved in `ContactEndpoints.Merge` before the duplicate is deleted, or the cascade drops it silently.
+- Event times are stored in UTC, but the API takes and returns the organization's clock time without an offset. Only the server converts (`WallClock`); the web app treats these times as UTC everywhere, so the device's time zone never matters.
+- Double-booking is stopped by the constraint `EX_ScheduledEvents_Venue`, written as raw SQL in the `AddSchedule` migration because EF cannot describe it. The check in `EventEndpoints` only explains the refusal; it relies on `db.LockOrganization`, so every write to events must take that lock.
+- Cancelling and restoring an event has its own endpoint, so it cannot undo someone else's edit, nor an edit a cancellation. Two people editing the same details still means the last save wins.
+- `ErrorBoundary` in `Layout` keeps the site usable when a page breaks, such as when a release replaced the calendar's separate code file.
+- Tabs left open from before slice 2 have neither that nor a sentence for the new activity entries, so an old Overview tab can go blank until reloaded once events are scheduled.
+- FullCalendar 7 (`@fullcalendar/react`) is loaded only on the calendar page. It does not combine a per-view `height` with `height="auto"`: the week view collapsed, so the height is chosen from the current view.
 - Production dates are plain calendar dates (`DateOnly`); format them in UTC in the web app so they never shift.
 - `ActivityAction` is stored by name, so rolling the API back to a version without a newer action would probably break the activity page (not tested).
 - Expired activity is deleted when the API starts, not by a schedule, which would keep Neon awake.
@@ -82,7 +87,7 @@ Updated 2026-12-28. Setup, test and migration commands are in `README.md`.
 - `.neon`: Neon project link (git-ignored).
 - Accounts: `gh` and `cf` are signed in on this PC. The user operates the Render and Google Cloud dashboards.
 - Local Google sign-in needs user-secrets (commands in `README.md`); not known whether the user has set them. Without them `/api/auth/google` returns 503. To test without real Google, point `Google__AuthorizationEndpoint`, `Google__TokenEndpoint` and `Google__UserInformationEndpoint` at a local stub; the tests use `FakeGoogle.cs`. The stub used for browser checks was a temporary file and may be gone.
-- Local dev database (Docker container `cueresolve-db-1`, left running): holds test data, including the organizations "Rangmanch" and "Productions Test".
+- Local dev database (Docker container `cueresolve-db-1`, left running): holds test data, including the organizations "Rangmanch" and "Productions Test", and several "Calendar check …" ones made by the 2026-12-29 browser check.
 
 ## Later follow-ups
 - Before Phase 6: the user finds 1-3 theatre groups; early contact can shape Phases 2-4.

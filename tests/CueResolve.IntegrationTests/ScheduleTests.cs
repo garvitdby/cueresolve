@@ -170,14 +170,26 @@ public class ScheduleTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var (admin, id, production) = await Group();
         var hall = await CreateVenue(admin, id, "Main Hall");
         var first = await Create(admin, id, Event(production, venueId: hall));
-        Assert.Equal(HttpStatusCode.NoContent, await Put(admin, id, first, Event(production, venueId: hall, isCancelled: true)));
+        Assert.Equal(HttpStatusCode.NoContent, await Cancel(admin, id, first));
         Assert.True(Assert.Single(await Events(admin, id)).IsCancelled);
 
         var second = await Create(admin, id, Event(production, venueId: hall));
-        Assert.Equal(HttpStatusCode.Conflict, await Put(admin, id, first, Event(production, venueId: hall)));
+        Assert.Equal(HttpStatusCode.Conflict, await Cancel(admin, id, first, false));
         await admin.DeleteAsync($"/api/orgs/{id}/events/{second}");
-        Assert.Equal(HttpStatusCode.NoContent, await Put(admin, id, first, Event(production, venueId: hall)));
+        Assert.Equal(HttpStatusCode.NoContent, await Cancel(admin, id, first, false));
         Assert.False(Assert.Single(await Events(admin, id)).IsCancelled);
+    }
+
+    [Fact]
+    public async Task Cancelling_and_editing_leave_each_other_alone()
+    {
+        var (admin, id, production) = await Group();
+        var scheduled = await Create(admin, id, Event(production));
+        await Put(admin, id, scheduled, Event(production, "2027-01-12T16:00", "2027-01-12T17:00"));
+        await Cancel(admin, id, scheduled);
+        await Put(admin, id, scheduled, Event(production, "2027-01-12T16:00", "2027-01-12T17:00", title: "Act 1"));
+        var result = Assert.Single(await Events(admin, id));
+        Assert.Equal((true, "Act 1", new DateTime(2027, 1, 12, 16, 0, 0)), (result.IsCancelled, result.Title, result.StartsAt));
     }
 
     [Fact]
@@ -227,6 +239,7 @@ public class ScheduleTests(ApiFactory factory) : IClassFixture<ApiFactory>
         HttpStatusCode Expect(HttpStatusCode success) => manages ? success : HttpStatusCode.Forbidden;
         Assert.Equal(Expect(HttpStatusCode.Created), (await Post(client, id, Event(production))).StatusCode);
         Assert.Equal(Expect(HttpStatusCode.NoContent), await Put(client, id, existing, Event(production)));
+        Assert.Equal(Expect(HttpStatusCode.NoContent), await Cancel(client, id, existing));
         Assert.Equal(Expect(HttpStatusCode.NoContent), (await client.DeleteAsync($"/api/orgs/{id}/events/{existing}")).StatusCode);
         Assert.Equal(Expect(HttpStatusCode.Created), (await PostVenue(client, id, "New")).StatusCode);
         Assert.Equal(Expect(HttpStatusCode.NoContent), await PutVenue(client, id, spare, "Changed"));
@@ -247,6 +260,7 @@ public class ScheduleTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, await PutVenue(attacker, own, theirVenue, "Mine"));
         Assert.Equal(HttpStatusCode.NotFound, (await attacker.DeleteAsync($"/api/orgs/{own}/venues/{theirVenue}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, await Put(attacker, own, theirEvent, Event(production)));
+        Assert.Equal(HttpStatusCode.NotFound, await Cancel(attacker, own, theirEvent));
         Assert.Equal(HttpStatusCode.NotFound, (await attacker.DeleteAsync($"/api/orgs/{own}/events/{theirEvent}")).StatusCode);
         foreach (var body in new[] { Event(theirProduction), Event(production, venueId: theirVenue) })
         {
@@ -261,7 +275,7 @@ public class ScheduleTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var (admin, id, production) = await Group();
         var hall = await CreateVenue(admin, id, "Main Hall");
-        await Create(admin, id, Event(production, venueId: hall, isCancelled: true));
+        await Cancel(admin, id, await Create(admin, id, Event(production, venueId: hall)));
         var refused = await admin.DeleteAsync($"/api/orgs/{id}/venues/{hall}");
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         Assert.Contains("used by 1 event,", await refused.Content.ReadAsStringAsync());
@@ -302,14 +316,15 @@ public class ScheduleTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await PutVenue(admin, id, hall, "Main Hall", "secret address", "secret note"); // Nothing changes.
         await PutVenue(admin, id, hall, "Hall");
         // Just after midnight in India, which is still the day before in UTC.
-        object Body(bool isCancelled = false, string type = "Rehearsal") =>
-            Event(production, "2027-01-12T00:30", "2027-01-12T02:00", hall, type, note: "secret note", isCancelled: isCancelled);
+        object Body(string type = "Rehearsal") =>
+            Event(production, "2027-01-12T00:30", "2027-01-12T02:00", hall, type, note: "secret note");
         var scheduled = await Create(admin, id, Body());
         await Post(admin, id, Body()); // Refused: double booking.
         await Put(admin, id, scheduled, Body()); // Nothing changes.
-        await Put(admin, id, scheduled, Body(type: "Performance"));
-        await Put(admin, id, scheduled, Body(true, "Performance"));
-        await Put(admin, id, scheduled, Body(false, "Performance"));
+        await Put(admin, id, scheduled, Body("Performance"));
+        await Cancel(admin, id, scheduled);
+        await Cancel(admin, id, scheduled); // Nothing changes.
+        await Cancel(admin, id, scheduled, false);
         await admin.DeleteAsync($"/api/orgs/{id}/events/{scheduled}");
         await admin.DeleteAsync($"/api/orgs/{id}/venues/{hall}");
 
@@ -368,8 +383,8 @@ public class ScheduleTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     private static object Event(
         Guid productionId, string startsAt = "2027-01-12T18:00", string endsAt = "2027-01-12T21:00", Guid? venueId = null,
-        string type = "Rehearsal", string? title = null, string? note = null, bool isCancelled = false) =>
-        new { productionId, type, title, startsAt = Seconds(startsAt), endsAt = Seconds(endsAt), venueId, note, isCancelled };
+        string type = "Rehearsal", string? title = null, string? note = null) =>
+        new { productionId, type, title, startsAt = Seconds(startsAt), endsAt = Seconds(endsAt), venueId, note };
 
     private static string Seconds(string time) => time.Length == 16 ? time + ":00" : time;
 
@@ -385,6 +400,9 @@ public class ScheduleTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     private static async Task<HttpStatusCode> Put(HttpClient client, Guid organization, Guid scheduled, object body) =>
         (await client.PutAsJsonAsync($"/api/orgs/{organization}/events/{scheduled}", body)).StatusCode;
+
+    private static async Task<HttpStatusCode> Cancel(HttpClient client, Guid organization, Guid scheduled, bool isCancelled = true) =>
+        (await client.PutAsJsonAsync($"/api/orgs/{organization}/events/{scheduled}/cancellation", new { isCancelled })).StatusCode;
 
     private static Task<List<EventResponse>> Events(
         HttpClient client, Guid organization, string from = "2027-01-01", string to = "2027-02-01") =>

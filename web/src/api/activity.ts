@@ -43,8 +43,11 @@ const sentences: Record<Activity['action'], (entry: Activity) => string> = {
   EventDeleted: (entry) => `deleted the ${event(entry)}`,
 }
 
-/** What happened, to follow the name of the person who did it. */
-export const describe = (entry: Activity) => sentences[entry.action](entry)
+/**
+ * What happened, to follow the name of the person who did it.
+ * A page left open through a release can meet actions newer than itself.
+ */
+export const describe = (entry: Activity) => sentences[entry.action]?.(entry) ?? 'made a change'
 
 /** Days follow the organization's clock, not the device's, so everyone sees the same ones. */
 export function groupByDay(entries: Activity[], timeZone: string) {

@@ -1,8 +1,10 @@
-import { Link, Outlet } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import { AccountMenu } from './AccountMenu'
+import { ErrorBoundary } from './ErrorBoundary'
 import { OrganizationSwitcher } from './OrganizationSwitcher'
 
 export function Layout() {
+  const { pathname } = useLocation()
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="bg-ink text-white">
@@ -17,7 +19,9 @@ export function Layout() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-10 sm:py-16">
-        <Outlet />
+        <ErrorBoundary path={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   )

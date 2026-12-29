@@ -29,10 +29,9 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
 
   const toggle = useMutation({
     mutationFn: async () => {
-      const { productionId, type, title, startsAt, endsAt, venueId, note, isCancelled } = event
-      const { response, error } = await api.PUT('/api/orgs/{organizationId}/events/{eventId}', {
+      const { response, error } = await api.PUT('/api/orgs/{organizationId}/events/{eventId}/cancellation', {
         params: { path },
-        body: { productionId, type, title, startsAt, endsAt, venueId, note, isCancelled: !isCancelled },
+        body: { isCancelled: !event.isCancelled },
       })
       if (!response.ok) throw failure(error, 'The event was not changed. Please try again.')
     },

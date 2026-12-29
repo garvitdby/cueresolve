@@ -20,7 +20,9 @@ public record EventResponse(
 /// <param name="StartsAt">What a clock shows in the organization's time zone, without an offset. The same goes for the end.</param>
 public record EventRequest(
     Guid ProductionId, EventType Type, string? Title, DateTime StartsAt, DateTime EndsAt, Guid? VenueId,
-    [MaxLength(ScheduledEvent.NoteMaxLength)] string? Note, bool IsCancelled);
+    [MaxLength(ScheduledEvent.NoteMaxLength)] string? Note);
+
+public record EventCancellationRequest(bool IsCancelled);
 
 public static class EventEndpoints
 {
@@ -38,6 +40,9 @@ public static class EventEndpoints
         managed.MapPost("", Create).WithName("CreateEvent")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         managed.MapPut("/{eventId:guid}", Update).WithName("UpdateEvent")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        // Separate from the other details, so cancelling cannot undo someone else's edit, nor an edit a cancellation.
+        managed.MapPut("/{eventId:guid}/cancellation", SetCancelled).WithName("SetEventCancelled")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         managed.MapDelete("/{eventId:guid}", Delete).WithName("DeleteEvent");
     }
@@ -74,7 +79,7 @@ public static class EventEndpoints
         await db.InTransaction(async () =>
         {
             await db.LockOrganization(ct);
-            (problem, var production, var venue) = await Check(db, null, request, details, zone, ct);
+            (problem, var production, var venue) = await Check(db, null, request, details, false, zone, ct);
             if (problem is null && await db.ScheduledEvents.CountAsync(ct) >= MaxEvents)
                 problem = TypedResults.Problem($"An organization can have up to {MaxEvents} events.", statusCode: 409);
             if (problem is not null) return false;
@@ -103,20 +108,46 @@ public static class EventEndpoints
             var scheduled = await db.ScheduledEvents.SingleOrDefaultAsync(e => e.Id == eventId, ct);
             if (scheduled is null)
             {
-                problem = TypedResults.Problem("This event no longer exists.", statusCode: 404);
+                problem = Gone();
                 return false;
             }
-            (problem, var production, _) = await Check(db, eventId, request, details, zone, ct);
+            (problem, var production, _) = await Check(db, eventId, request, details, scheduled.IsCancelled, zone, ct);
             if (problem is not null) return false;
 
-            var action = (scheduled.IsCancelled, request.IsCancelled) switch
-            {
-                (false, true) => ActivityAction.EventCancelled,
-                (true, false) => ActivityAction.EventRestored,
-                _ => ActivityAction.EventChanged,
-            };
             Apply(request, details, scheduled);
-            if (db.ChangeTracker.HasChanges()) Record(db, user, action, scheduled, production, zone);
+            if (db.ChangeTracker.HasChanges()) Record(db, user, ActivityAction.EventChanged, scheduled, production, zone);
+            await db.SaveChangesAsync(ct);
+            return true;
+        }, ct);
+        return problem is null ? TypedResults.NoContent() : problem;
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> SetCancelled(
+        Guid eventId, EventCancellationRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
+    {
+        var zone = await Zone(db, ct);
+        ProblemHttpResult? problem = null;
+        await db.InTransaction(async () =>
+        {
+            problem = null;
+            await db.LockOrganization(ct);
+            var scheduled = await db.ScheduledEvents.SingleOrDefaultAsync(e => e.Id == eventId, ct);
+            if (scheduled is null)
+            {
+                problem = Gone();
+                return false;
+            }
+            if (scheduled.IsCancelled == request.IsCancelled) return true;
+            if (!request.IsCancelled && scheduled.VenueId is { } venueId)
+            {
+                var venue = await db.Venues.Where(v => v.Id == venueId).Select(v => v.Name).SingleAsync(ct);
+                problem = await Clash(db, eventId, venueId, venue, scheduled.StartsAt, scheduled.EndsAt, zone, ct);
+                if (problem is not null) return false;
+            }
+            scheduled.IsCancelled = request.IsCancelled;
+            var production = await db.Productions.Where(p => p.Id == scheduled.ProductionId).Select(p => p.Title).SingleAsync(ct);
+            var action = request.IsCancelled ? ActivityAction.EventCancelled : ActivityAction.EventRestored;
+            Record(db, user, action, scheduled, production, zone);
             await db.SaveChangesAsync(ct);
             return true;
         }, ct);
@@ -161,33 +192,42 @@ public static class EventEndpoints
         return null;
     }
 
-    /// <summary>Needs the organization lock. The database has the last word on overlaps; this explains them.</summary>
     private static async Task<(ProblemHttpResult? Problem, string Production, string? Venue)> Check(
-        AppDbContext db, Guid? eventId, EventRequest request, Details details, TimeZoneInfo zone, CancellationToken ct)
+        AppDbContext db, Guid? eventId, EventRequest request, Details details, bool isCancelled, TimeZoneInfo zone,
+        CancellationToken ct)
     {
         var production = await db.Productions.Where(p => p.Id == request.ProductionId).Select(p => p.Title).SingleOrDefaultAsync(ct);
         if (production is null)
             return (TypedResults.Problem("This production no longer exists.", statusCode: 404), "", null);
-        if (request.VenueId is null) return (null, production, null);
+        if (request.VenueId is not { } venueId) return (null, production, null);
 
-        var venue = await db.Venues.Where(v => v.Id == request.VenueId).Select(v => v.Name).SingleOrDefaultAsync(ct);
+        var venue = await db.Venues.Where(v => v.Id == venueId).Select(v => v.Name).SingleOrDefaultAsync(ct);
         if (venue is null)
             return (TypedResults.Problem("This venue no longer exists.", statusCode: 404), production, null);
-        if (request.IsCancelled) return (null, production, venue);
+        var clash = isCancelled ? null : await Clash(db, eventId, venueId, venue, details.StartsAt, details.EndsAt, zone, ct);
+        return (clash, production, venue);
+    }
 
+    /// <summary>Needs the organization lock. The database has the last word on overlaps; this explains them.</summary>
+    private static async Task<ProblemHttpResult?> Clash(
+        AppDbContext db, Guid? eventId, Guid venueId, string venue, DateTimeOffset startsAt, DateTimeOffset endsAt,
+        TimeZoneInfo zone, CancellationToken ct)
+    {
         var clash = await db.ScheduledEvents
-            .Where(e => e.VenueId == request.VenueId && !e.IsCancelled && e.Id != eventId
-                && e.StartsAt < details.EndsAt && e.EndsAt > details.StartsAt)
+            .Where(e => e.VenueId == venueId && !e.IsCancelled && e.Id != eventId
+                && e.StartsAt < endsAt && e.EndsAt > startsAt)
             .OrderBy(e => e.StartsAt)
             .Join(db.Productions, e => e.ProductionId, p => p.Id, (e, p) => new { e.StartsAt, e.EndsAt, p.Title })
             .FirstOrDefaultAsync(ct);
-        if (clash is null) return (null, production, venue);
+        if (clash is null) return null;
 
         var (start, end) = (WallClock.FromMoment(clash.StartsAt, zone), WallClock.FromMoment(clash.EndsAt, zone));
-        return (TypedResults.Problem(
+        return TypedResults.Problem(
             $"{venue} is already booked {Time(start)} to {Time(end)} on {start.ToString("d MMM", CultureInfo.InvariantCulture)} for {clash.Title}.",
-            statusCode: 409), production, venue);
+            statusCode: 409);
     }
+
+    private static ProblemHttpResult Gone() => TypedResults.Problem("This event no longer exists.", statusCode: 404);
 
     private static string Time(DateTime time) => time.ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant();
 
@@ -195,7 +235,7 @@ public static class EventEndpoints
     {
         (scheduled.ProductionId, scheduled.Type, scheduled.VenueId) = (request.ProductionId, request.Type, request.VenueId);
         (scheduled.Title, scheduled.StartsAt, scheduled.EndsAt) = (details.Title, details.StartsAt, details.EndsAt);
-        (scheduled.Note, scheduled.IsCancelled) = (ContactDetails.CleanNote(request.Note), request.IsCancelled);
+        scheduled.Note = ContactDetails.CleanNote(request.Note);
     }
 
     private static void Record(

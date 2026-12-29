@@ -49,7 +49,6 @@ export function EventForm({ organizationId, event, productionId: firstProduction
         ...toTimes(day, start, end),
         venueId: venueId || null,
         note,
-        isCancelled: event?.isCancelled ?? false,
       }
       const { response, error } = event
         ? await api.PUT('/api/orgs/{organizationId}/events/{eventId}', {

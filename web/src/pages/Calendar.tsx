@@ -54,7 +54,14 @@ export function Calendar() {
   const venues = useVenues(id)
   const canEdit = canManageSchedule(role)
 
-  const [production, type, venue] = ['production', 'type', 'venue'].map((name) => filters.get(name) ?? '')
+  // A link can name something deleted since. That must not hide every event behind a filter that reads "All".
+  const filter = (name: string, options?: string[]) => {
+    const value = filters.get(name) ?? ''
+    return !options || options.includes(value) ? value : ''
+  }
+  const production = filter('production', productions.data?.map((option) => option.id))
+  const type = filter('type', eventTypes)
+  const venue = filter('venue', venues.data?.map((option) => option.id))
   const shown = useMemo(
     () =>
       (events.data ?? []).filter(
@@ -80,6 +87,15 @@ export function Calendar() {
       })),
     [shown],
   )
+  // Until these days have loaded, an empty list does not mean a free evening.
+  const noEventsText =
+    !events.data || events.isPlaceholderData
+      ? events.isError
+        ? 'The events did not load.'
+        : 'Loading…'
+      : events.data.length > 0
+        ? 'Nothing matches these filters.'
+        : 'Nothing scheduled.'
   const setFilter = (name: string, value: string) =>
     setFilters(
       (previous) => {
@@ -156,7 +172,7 @@ export function Calendar() {
           eventInteractive
           eventDisplay="block"
           eventTimeFormat={{ hour: 'numeric', minute: '2-digit' }}
-          noEventsText={shown.length < (events.data?.length ?? 0) ? 'Nothing matches these filters.' : 'Nothing scheduled.'}
+          noEventsText={noEventsText}
           events={entries}
           eventContent={({ event, timeText }) => (
             <span>

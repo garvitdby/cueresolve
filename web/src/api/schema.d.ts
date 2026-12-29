@@ -404,6 +404,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{organizationId}/events/{eventId}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetEventCancelled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invites/preview": {
         parameters: {
             query?: never;
@@ -516,6 +532,9 @@ export interface components {
         };
         /** @enum {unknown} */
         Department: "Direction" | "Production" | "StageManagement" | "Cast" | "Lights" | "Sound" | "Set" | "Props" | "CostumeAndMakeUp" | "FrontOfHouse";
+        EventCancellationRequest: {
+            isCancelled: boolean;
+        };
         EventRequest: {
             /** Format: uuid */
             productionId: string;
@@ -528,7 +547,6 @@ export interface components {
             /** Format: uuid */
             venueId: null | string;
             note: null | string;
-            isCancelled: boolean;
         };
         EventResponse: {
             /** Format: uuid */
@@ -2024,6 +2042,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    SetEventCancelled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventCancellationRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };

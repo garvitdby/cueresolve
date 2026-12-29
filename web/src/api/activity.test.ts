@@ -61,3 +61,7 @@ test('days change at midnight in the organization, not in UTC', () => {
   expect(groupByDay(entries, 'Asia/Kolkata').map(({ entries }) => entries.length)).toEqual([1, 2])
   expect(groupByDay(entries, 'UTC').map(({ entries }) => entries.length)).toEqual([2, 1])
 })
+
+test('an action newer than this page still reads as something', () => {
+  expect(describe(entry('SomethingNew' as Activity['action']))).toBe('made a change')
+})
