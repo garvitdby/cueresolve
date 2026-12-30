@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using CueResolve.Api.Activity;
 using CueResolve.Api.Contacts;
+using CueResolve.Api.Scheduling;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Organizations;
 using CueResolve.Infrastructure.Persistence;
@@ -54,30 +55,39 @@ public static class MemberEndpoints
         }, keepsAdmin: request.Role == OrganizationRole.Admin, ct);
 
     private static Task<Results<NoContent, NotFound, ProblemHttpResult>> Remove(
-        Guid memberId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
-        Change(db, m => m.Id == memberId, async member =>
+        Guid memberId, ClaimsPrincipal user, AppDbContext db, CalendarFeedCache feeds, CancellationToken ct) =>
+        End(db, feeds, m => m.Id == memberId, async member =>
         {
-            db.Remove(member);
             // Removing yourself by ID is the same as leaving.
             if (member.UserId == user.UserId()) db.Record(member.UserId, ActivityAction.MemberLeft);
             else db.Record(user.UserId(), ActivityAction.MemberRemoved, await Name(db, member, ct));
             await ContactLinking.Unlink(db, member.UserId, ct);
             // Otherwise they could come straight back through a shared link.
             await RevokeInvites(db.Invites, ct);
-        }, keepsAdmin: false, ct);
+        }, ct);
 
     private static Task<Results<NoContent, NotFound, ProblemHttpResult>> Leave(
-        ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
+        ClaimsPrincipal user, AppDbContext db, CalendarFeedCache feeds, CancellationToken ct)
     {
         var userId = user.UserId();
-        return Change(db, m => m.UserId == userId, async member =>
+        return End(db, feeds, m => m.UserId == userId, async _ =>
         {
-            db.Remove(member);
             db.Record(userId, ActivityAction.MemberLeft);
             await ContactLinking.Unlink(db, userId, ct);
             await RevokeInvites(db.Invites.Where(i => i.CreatedByUserId == userId), ct);
-        }, keepsAdmin: false, ct);
+        }, ct);
     }
+
+    /// <summary>Ends a membership. The database deletes its calendar feed with it, and the copy in memory goes too.</summary>
+    private static Task<Results<NoContent, NotFound, ProblemHttpResult>> End(
+        AppDbContext db, CalendarFeedCache feeds, System.Linq.Expressions.Expression<Func<OrganizationMember, bool>> which,
+        Func<OrganizationMember, Task> change, CancellationToken ct) =>
+        feeds.ForgetAfter(ended => Change(db, which, async member =>
+        {
+            ended.UnionWith(await db.CalendarFeeds.Where(f => f.MemberId == member.Id).Select(f => f.TokenHash).ToListAsync(ct));
+            db.Remove(member);
+            await change(member);
+        }, keepsAdmin: false, ct));
 
     /// <summary>Changes one member while the organization is locked, so it can never lose its last admin.</summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> Change(

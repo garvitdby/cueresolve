@@ -51,6 +51,7 @@ public static class OrganizationEndpoints
         organization.MapProductionEndpoints();
         organization.MapVenueEndpoints();
         organization.MapEventEndpoints();
+        organization.MapCalendarFeedEndpoints();
         organization.MapUnavailabilityEndpoints();
     }
 

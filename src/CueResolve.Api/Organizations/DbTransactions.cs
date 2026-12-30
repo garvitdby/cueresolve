@@ -20,7 +20,8 @@ public static class DbTransactions
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             if (!await work()) return false;
-            await transaction.CommitAsync(ct);
+            // Not cancelled halfway, or nobody would know whether it was saved.
+            await transaction.CommitAsync(CancellationToken.None);
             return true;
         });
 }

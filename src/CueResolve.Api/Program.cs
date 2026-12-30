@@ -5,6 +5,7 @@ using CueResolve.Api.Activity;
 using CueResolve.Api.Auth;
 using CueResolve.Api.Organizations;
 using CueResolve.Api.Proxy;
+using CueResolve.Api.Scheduling;
 using CueResolve.Api.Security;
 using CueResolve.Api.Status;
 using CueResolve.Infrastructure;
@@ -40,6 +41,7 @@ builder.Services.AddInfrastructure();
 builder.Services.AddAuth(builder.Configuration);
 builder.Services.AddOrganizationAccess();
 builder.Services.AddRateLimits();
+builder.Services.AddSingleton<CalendarFeedCache>();
 if (!isGeneratingOpenApi) builder.Services.AddPersistedDataProtection();
 
 var app = builder.Build();
@@ -59,6 +61,7 @@ app.MapStatusEndpoints();
 app.MapAuthEndpoints();
 app.MapOrganizationEndpoints();
 app.MapInviteLinkEndpoints();
+app.MapCalendarFile();
 
 if (!isGeneratingOpenApi)
 {
