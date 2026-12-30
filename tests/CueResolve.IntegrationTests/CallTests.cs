@@ -212,6 +212,61 @@ public class CallTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Contains("UnavailabilityAdded", log);
     }
 
+    [Fact]
+    public async Task My_schedule_holds_only_my_own_calls_from_today_on()
+    {
+        var g = await NewGroup();
+        var (meera, contact) = await g.AddMember(OrganizationRole.Cast, "Meera");
+        var ravi = await g.AddPerson("Ravi");
+        var url = $"/api/orgs/{g.Id}/my-schedule";
+        Assert.Empty((await meera.Read<MyScheduleResponse>(url)).Events);
+
+        var today = DateTime.UtcNow.AddHours(5.5).Date; // The day in India.
+        string At(int offset, string time) => $"{today.AddDays(offset):yyyy-MM-dd}T{time}";
+        await g.Create(At(-1, "10:00"), At(-1, "11:00"), [contact]);
+        await g.Create(At(2, "10:00"), At(2, "11:00"), [ravi]);
+        var cancelled = await g.Create(At(3, "10:00"), At(3, "11:00"), [contact]);
+        await g.Cancel(cancelled, true);
+        var later = await g.Create(At(200, "10:00"), At(200, "11:00"), [contact, ravi]);
+        var early = await g.Create(At(0, "00:00"), At(0, "00:01"), [contact]);
+        await g.Away(contact, At(200, "")[..10]);
+
+        var mine = await meera.Read<MyScheduleResponse>(url);
+        Assert.Equal([early, cancelled, later], mine.Events.Select(e => e.Id));
+        Assert.Equal((false, true), (mine.HasMore, mine.Events[1].IsCancelled));
+        // The same rules as in the calendar.
+        Assert.All(mine.Events, e => Assert.Equal((null, null), (e.Conflicts, e.OverrideReason)));
+        Assert.All(mine.Events.SelectMany(e => e.Called), c => Assert.Null(c.ContactId));
+        Assert.Empty((await g.Admin.Read<MyScheduleResponse>(url)).Events);
+
+        // It follows the person to the contact that is kept.
+        Assert.Equal(HttpStatusCode.NoContent, await g.Admin.Merge(g.Id, contact, ravi));
+        Assert.Equal(4, (await meera.Read<MyScheduleResponse>(url)).Events.Count);
+    }
+
+    [Fact]
+    public async Task A_long_schedule_shows_the_first_events_and_says_there_are_more()
+    {
+        var g = await NewGroup();
+        var (meera, contact) = await g.AddMember(OrganizationRole.Cast, "Meera");
+        await using (var connection = new NpgsqlConnection(factory.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand($"""
+                WITH added AS (
+                    INSERT INTO "ScheduledEvents" ("Id", "OrganizationId", "ProductionId", "Type", "StartsAt", "EndsAt", "IsCancelled")
+                    SELECT gen_random_uuid(), $1, $2, 'Rehearsal', now() + n * interval '1 day', now() + n * interval '1 day' + interval '1 hour', false
+                    FROM generate_series(1, {EventEndpoints.MaxOwnEvents + 1}) n RETURNING "Id")
+                INSERT INTO "EventCalls" ("Id", "OrganizationId", "EventId", "ContactId") SELECT gen_random_uuid(), $1, "Id", $3 FROM added
+                """, connection) { Parameters = { new() { Value = g.Id }, new() { Value = g.Production }, new() { Value = contact } } };
+            await command.ExecuteNonQueryAsync();
+        }
+        var mine = await meera.Read<MyScheduleResponse>($"/api/orgs/{g.Id}/my-schedule");
+        Assert.Equal((EventEndpoints.MaxOwnEvents, true), (mine.Events.Count, mine.HasMore));
+        Assert.Equal(mine.Events.OrderBy(e => e.StartsAt), mine.Events);
+        Assert.True(mine.Events[0].StartsAt < DateTime.UtcNow.AddDays(2));
+    }
+
     [Theory]
     [InlineData(OrganizationRole.StageManager, true)]
     [InlineData(OrganizationRole.BoxOffice, false)]

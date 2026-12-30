@@ -19,7 +19,8 @@ export function Organization() {
   const session = useSession()
   const organizations = useOrganizations()
 
-  if (session.isError) return <LoadError message="The server did not respond." onRetry={session.refetch} />
+  // A failed refresh keeps the page, and with it any form that is open.
+  if (session.isError && !session.data) return <LoadError message="The server did not respond." onRetry={session.refetch} />
   if (session.data && !session.data.user) {
     return (
       <>
@@ -28,7 +29,9 @@ export function Organization() {
       </>
     )
   }
-  if (organizations.isError) return <LoadError message="This organization did not load." onRetry={organizations.refetch} />
+  if (organizations.isError && !organizations.data) {
+    return <LoadError message="This organization did not load." onRetry={organizations.refetch} />
+  }
   if (!organizations.data) return <p role="status">Loading…</p>
 
   const organization = organizations.data.find(({ id }) => id === orgId)

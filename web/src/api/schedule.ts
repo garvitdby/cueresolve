@@ -35,6 +35,17 @@ export function useEvents(organizationId: string, from: string, to: string) {
   })
 }
 
+export function useMySchedule(organizationId: string) {
+  return useQuery({
+    queryKey: ['organizations', organizationId, 'my-schedule'],
+    queryFn: async () => {
+      const { data } = await api.GET('/api/orgs/{organizationId}/my-schedule', { params: { path: { organizationId } } })
+      if (!data) throw new Error('Could not load your schedule')
+      return data
+    },
+  })
+}
+
 export function useVenues(organizationId: string) {
   return useQuery({
     queryKey: ['organizations', organizationId, 'venues'],
@@ -75,6 +86,20 @@ export const isCalled = (event: ScheduledEvent) => event.called.some(({ isYou })
 const asUtc = (wall: string) => new Date(`${wall}Z`)
 const weekdayFormat = new Intl.DateTimeFormat('en-IN', { weekday: 'short', timeZone: 'UTC' })
 const timeFormat = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })
+
+const monthFormat = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+/** Keeps the order the events came in. */
+export function groupByMonth<T extends Pick<ScheduledEvent, 'startsAt'>>(events: T[]) {
+  const months: { month: string; events: T[] }[] = []
+  for (const event of events) {
+    const month = monthFormat.format(asUtc(event.startsAt))
+    const last = months.at(-1)
+    if (last?.month === month) last.events.push(event)
+    else months.push({ month, events: [event] })
+  }
+  return months
+}
 
 export const formatDay = (wall: string) => `${weekdayFormat.format(asUtc(wall))}, ${formatDate(wall.slice(0, 10))}`
 

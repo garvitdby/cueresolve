@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { addDays, endsNextDay, formatDay, formatTimes, toTimes, wallNow } from './schedule'
+import { addDays, endsNextDay, formatDay, formatTimes, groupByMonth, toTimes, wallNow } from './schedule'
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -10,6 +10,12 @@ test.each(['America/Los_Angeles', 'UTC', 'Asia/Kolkata', 'Pacific/Auckland'])('t
   expect(formatTimes(event)).toBe('6:00 pm to 9:30 pm')
   expect(wallNow('Asia/Kolkata', new Date('2027-01-11T20:00:00Z'))).toBe('2027-01-12T01:30:00')
   expect(addDays('2027-02-28', 1)).toBe('2027-03-01')
+  const starts = ['2026-01-31T23:30:00', '2026-02-01T00:30:00', '2026-02-28T18:00:00', '2027-02-01T18:00:00']
+  expect(groupByMonth(starts.map((startsAt) => ({ startsAt }))).map(({ month, events }) => [month, events.length])).toEqual([
+    ['January 2026', 1],
+    ['February 2026', 2],
+    ['February 2027', 1],
+  ])
 })
 
 test('an end past midnight is on the next day', () => {

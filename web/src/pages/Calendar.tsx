@@ -119,6 +119,9 @@ export function Calendar() {
           Calendar
         </h2>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link to="mine" className="inline-flex min-h-11 items-center font-semibold text-cue underline underline-offset-4">
+            My schedule
+          </Link>
           <Link
             to="availability"
             className="inline-flex min-h-11 items-center font-semibold text-cue underline underline-offset-4"

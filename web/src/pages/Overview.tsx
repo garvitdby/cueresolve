@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { api } from '../api/client'
 import { canManageContacts, canManageInvites, canViewActivity } from '../api/organizations'
 import { canManageProductions, splitProductions, useProductions } from '../api/productions'
+import { canManageSchedule, useMySchedule, wallNow, type ScheduledEvent } from '../api/schedule'
 import type { components } from '../api/schema'
 import { ActivityList } from '../components/ActivityList'
+import { EventDialog } from '../components/EventDialog'
+import { EventList } from '../components/EventList'
 import { LoadError } from '../components/LoadError'
 import { ProductionList } from '../components/ProductionList'
 import type { CurrentOrganization } from './Organization'
@@ -23,15 +26,48 @@ export function Overview() {
     },
   })
 
-  if (isError) return <LoadError message="The overview did not load." onRetry={refetch} />
+  // A failed refresh must not close a form that is open further down.
+  if (isError && !data) return <LoadError message="The overview did not load." onRetry={refetch} />
   if (!data) return <p role="status">Loading overview…</p>
   return (
     <div className="grid gap-10">
+      <OwnEvents />
       <Counts data={data} />
       <NextSteps data={data} role={role} />
       {data.productions > 0 && <CurrentProductions organizationId={id} />}
       {canViewActivity(role) && <ActivityList organizationId={id} timeZone={data.timeZone} />}
     </div>
+  )
+}
+
+const nextShown = 3
+
+function OwnEvents() {
+  const { id, role, timeZone } = useOutletContext<CurrentOrganization>()
+  const { data, isError, refetch } = useMySchedule(id)
+  const [open, setOpen] = useState<ScheduledEvent>()
+  const now = wallNow(timeZone)
+  // Cancelled ones would push out what someone still has to come to. My schedule shows them.
+  const events = data?.events.filter(({ endsAt, isCancelled }) => endsAt > now && !isCancelled)
+  return (
+    <>
+      {isError && !data && <LoadError message="Your next events did not load." onRetry={refetch} />}
+      {!!events?.length && (
+        <section aria-labelledby="own-events">
+          <h2 id="own-events" className="text-xl font-bold">
+            Your next events
+          </h2>
+          <EventList events={events.slice(0, nextShown)} isOwn onOpen={setOpen} />
+          <Link to="calendar/mine" className="mt-2 inline-flex min-h-11 items-center text-cue underline underline-offset-4">
+            See my schedule
+          </Link>
+        </section>
+      )}
+      {/* Outside the list, so a form stays open when the list empties. */}
+      {open && (
+        <EventDialog organizationId={id} event={open} canEdit={canManageSchedule(role)} onClose={() => setOpen(undefined)} />
+      )}
+    </>
   )
 }
 
