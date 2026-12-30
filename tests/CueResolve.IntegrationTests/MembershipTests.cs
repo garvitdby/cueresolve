@@ -34,7 +34,7 @@ public class MembershipTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var admin = await factory.NewUser();
         var id = await admin.CreateOrganization();
         var invite = await admin.CreateInvite(id, OrganizationRole.Cast, maxUses: 1);
-        var token = reason == "unknown" ? Invite.NewToken() : invite.Token;
+        var token = reason == "unknown" ? LinkToken.New() : invite.Token;
         if (reason == "expired")
             await Database(db => db.Invites.IgnoreQueryFilters().Where(i => i.Id == invite.Id)
                 .ExecuteUpdateAsync(set => set.SetProperty(i => i.ExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1))));
@@ -120,7 +120,7 @@ public class MembershipTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var admin = await factory.NewUser();
         var invite = await admin.CreateInvite(await admin.CreateOrganization(), OrganizationRole.Cast);
         var stored = await Database(db => db.Invites.IgnoreQueryFilters().Where(i => i.Id == invite.Id).Select(i => i.TokenHash).SingleAsync());
-        Assert.Equal(Invite.Hash(invite.Token), stored);
+        Assert.Equal(LinkToken.Hash(invite.Token), stored);
     }
 
     [Fact]

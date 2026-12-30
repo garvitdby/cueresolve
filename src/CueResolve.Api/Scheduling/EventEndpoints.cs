@@ -85,13 +85,17 @@ public static class EventEndpoints
     {
         var zone = await Zone(db, ct);
         var today = WallClock.StartOfDay(DateOnly.FromDateTime(WallClock.FromMoment(DateTimeOffset.UtcNow, zone)), zone);
-        var userId = user.UserId();
-        var calls = db.EventCalls.Where(call => db.Contacts.Any(c => c.Id == call.ContactId && c.UserId == userId));
-        var events = db.ScheduledEvents
-            .Where(e => e.EndsAt > today && calls.Any(call => call.EventId == e.Id))
+        var events = CalledTo(db, user.UserId())
+            .Where(e => e.EndsAt > today)
             .OrderBy(e => e.StartsAt).ThenBy(e => e.Id).Take(MaxOwnEvents + 1);
         var found = await Read(db, events, zone, user, tenant, ct);
         return new(found.Take(MaxOwnEvents).ToList(), found.Count > MaxOwnEvents);
+    }
+
+    internal static IQueryable<ScheduledEvent> CalledTo(AppDbContext db, Guid userId)
+    {
+        var calls = db.EventCalls.Where(call => db.Contacts.Any(c => c.Id == call.ContactId && c.UserId == userId));
+        return db.ScheduledEvents.Where(e => calls.Any(call => call.EventId == e.Id));
     }
 
     private static async Task<List<EventResponse>> Read(

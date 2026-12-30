@@ -17,6 +17,7 @@ export default defineConfig(({ mode }) => ({
       PROXY_SECRET: bindings.secret(),
     },
     domains: ['cueresolve.garvitdubey.me'],
-    observability: { enabled: true },
+    // Calendar links carry their secret in the query, because calendar apps cannot send it any other way.
+    observability: { enabled: true, redactQueryString: true },
   },
 }))

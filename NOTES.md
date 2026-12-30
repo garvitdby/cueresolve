@@ -8,19 +8,21 @@ Updated 2026-12-30. Setup, test and migration commands are in `README.md`.
 - Phase 2 slice 3a, calls, unavailable dates (single days, ranges, part of a day, every week) and conflict warnings (PR #9, 560c063): live and confirmed by the user, 2026-12-30.
 - Phase 2 slice 3b, repeating events (PR #10, 547b6ac): live and confirmed by the user, 2026-12-30. No migration.
 - Phase 2 slice 4a, My schedule and "Your next events" on the Overview: live since 2026-12-30 (pull request #11, merge ce611e3; website version 78731928). Confirmed by the user, 2026-12-30. No migration.
-- Form fix: a failed background refresh no longer closes a half-filled form on Contacts, Productions, a production's page, Venues and the home page. Reproduced, then fixed and checked in local headless Edge, 2026-12-30; web tests 59/59, lint and build passed. Not pushed or live yet.
-- Last tests, 2026-12-30, on slice 4a: unit 98/98, API integration 212/212, web 59/59, lint, build and format passed locally. CI on `main` passed at ce611e3.
+- Form fix: a failed background refresh no longer closes a half-filled form on Contacts, Productions, a production's page, Venues and the home page. Reproduced, then fixed and checked in local headless Edge, 2026-12-30; web tests 59/59, lint and build passed. Live since 2026-12-30 (pull request #12, merge 1a4672b; website version 483d7d7e).
+- Phase 2 slice 4b, the private phone calendar link on My schedule: built on local branch `phase-2-calendar-feed`; not pushed, merged or live. Migration `AddCalendarFeeds` adds one table. Tried in local headless Edge (375 px, and one link at 1200 px), and the file read with the Python `icalendar` library; all six code review findings are fixed. Not yet tried in a real Google Calendar or iPhone.
+- Last tests, 2026-12-30, on slice 4b: unit 105/105, API integration 228/228, web 59/59, lint, build and format passed locally; CI has not run on it. CI on `main` passed at 1a4672b.
 - Slice 4a was tried in local headless Edge with the stand-in for Google (Cast at 375 px, admin at 1200 px); both code review findings are fixed.
 - Slice 3b was tried in local headless Edge with the stand-in for Google (1200 px and 375 px), including a change between check and save and a lost answer; both code review findings are fixed.
 - Before release, slice 3a was tried in local headless Edge with a stand-in for Google (stage manager at 1200 px, Cast at 375 px), and the five code review findings were fixed.
-- Last live checks, 2026-12-30: `/api/status` reports ce611e3 and schema `AddCalls`; the live page, scripts and styles matched the build; signed-out calls to the my-schedule endpoint get 401; cross-site and direct API calls got 403 when last checked, on 547b6ac.
+- Last live checks, 2026-12-30: `/api/status` reports 1a4672b and schema `AddCalls`; the live page, scripts and styles matched the build; signed-out calls to the my-schedule endpoint get 401; cross-site and direct API calls got 403 when last checked, on 547b6ac.
 - Signed-in use on the live site can only be checked by the user.
 - Staying signed in after an API restart: checked locally only, with the stand-in; not confirmed on the live site.
 
 ## Next
-1. Release the form fix (branch `fix-forms-closing`), web only: ask before the push and pull request, the merge and the website deploy.
-2. Then 4b, the revocable phone calendar feed (plan approved 2026-12-30, see Sources), on a new branch from an updated `main`.
-3. Then slice 5 department tasks as a board and a list.
+1. Release slice 4b, asking separately before the push and pull request, the merge (API first, it runs the migration) and the website deploy.
+2. After the website deploy, check that the Worker's logs leave out the `key` of `/api/calendar.ics`. The setting is `redactQueryString` in `web/cloudflare.config.ts`; until then nobody should use a real link.
+3. The user adds their link to Google Calendar: this is the "done when" of Phase 2. Watch Neon's compute use for a week, until about 2027-01-07; if it climbs, lengthen the hour in `CalendarFeedCache`.
+4. Then slice 5 department tasks as a board and a list.
 
 ## Open decisions
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
@@ -62,6 +64,7 @@ Updated 2026-12-30. Setup, test and migration commands are in `README.md`.
 - Event times are stored in UTC, but the API takes and returns the organization's clock time without an offset. Only the server converts (`WallClock`); the web app treats these times as UTC everywhere, so the device's time zone never matters.
 - Double-booking is stopped by the constraint `EX_ScheduledEvents_Venue`, written as raw SQL in the `AddSchedule` migration because EF cannot describe it. The check in `EventEndpoints` only explains the refusal; it relies on `db.LockOrganization`, so every write to events must take that lock.
 - Unavailable dates are stored as days and clock times, not UTC, so weekly ones survive clock changes. `Unavailability.Overlapping` does the matching in memory; `Conflicts.Find` is the only conflict query.
+- Calendar links: whatever ends one must run inside `CalendarFeedCache.ForgetAfter`, or the copy in memory keeps answering for an hour. The file must never hold other people's names, conflicts or reasons. The copy lives in one API process, so a second instance would need another way to drop it.
 - A reason for being unavailable is only ever sent to the person. `ContactLinking.Unlink` erases reasons when a login leaves a contact, because a later merge or link would show them to someone else. Always unlink through it.
 - `OverrideReason` counts only for the conflicts listed in `OverriddenConflicts`, so it never seems to cover a later one.
 - `contactIds` left out of an event request means "unchanged"; the form leaves it out unless the calls were edited, so it cannot undo someone else's changes.

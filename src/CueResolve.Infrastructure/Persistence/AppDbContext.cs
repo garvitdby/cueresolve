@@ -28,6 +28,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
     public DbSet<Venue> Venues => Set<Venue>();
     public DbSet<ScheduledEvent> ScheduledEvents => Set<ScheduledEvent>();
     public DbSet<EventCall> EventCalls => Set<EventCall>();
+    public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
     public DbSet<Unavailability> Unavailabilities => Set<Unavailability>();
     public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
 
@@ -114,6 +115,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
             call.HasIndex(c => new { c.EventId, c.ContactId }).IsUnique();
             call.HasOne<ScheduledEvent>().WithMany().HasForeignKey(c => c.EventId).OnDelete(DeleteBehavior.Cascade);
             call.HasOne<Contact>().WithMany().HasForeignKey(c => c.ContactId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<CalendarFeed>(feed =>
+        {
+            feed.Property(f => f.TokenHash).HasMaxLength(64);
+            feed.HasIndex(f => f.TokenHash).IsUnique();
+            feed.HasIndex(f => f.MemberId).IsUnique();
+            feed.HasOne<OrganizationMember>().WithMany().HasForeignKey(f => f.MemberId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Unavailability>(unavailability =>

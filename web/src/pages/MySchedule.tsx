@@ -4,6 +4,7 @@ import { canManageSchedule, groupByMonth, useMySchedule, type ScheduledEvent } f
 import { EventDialog } from '../components/EventDialog'
 import { EventList } from '../components/EventList'
 import { LoadError } from '../components/LoadError'
+import { PhoneCalendar } from '../components/PhoneCalendar'
 import type { CurrentOrganization } from './Organization'
 
 export function MySchedule() {
@@ -37,6 +38,7 @@ export function MySchedule() {
       {data?.hasMore && (
         <p className="mt-4">These are your next {data.events.length} events. Later ones are in the calendar.</p>
       )}
+      <PhoneCalendar organizationId={id} />
       {open && (
         <EventDialog
           organizationId={id}

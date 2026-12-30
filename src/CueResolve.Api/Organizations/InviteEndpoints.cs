@@ -73,13 +73,13 @@ public static class InviteEndpoints
                 return TypedResults.Problem("This person has already joined.", statusCode: 409);
         }
 
-        var token = Invite.NewToken();
+        var token = LinkToken.New();
         var now = DateTimeOffset.UtcNow;
         var invite = new Invite
         {
             Role = request.Role,
             ContactId = request.ContactId,
-            TokenHash = Invite.Hash(token),
+            TokenHash = LinkToken.Hash(token),
             MaxUses = Invite.AllowedUses(request.Role, request.ContactId is not null, request.MaxUses),
             CreatedByUserId = user.UserId(),
             CreatedAt = now,
@@ -162,7 +162,7 @@ public static class InviteEndpoints
 
     private static IQueryable<Invite> ByToken(AppDbContext db, string token)
     {
-        var hash = Invite.Hash(token);
+        var hash = LinkToken.Hash(token);
         return db.Invites.IgnoreQueryFilters([AppDbContext.TenantFilter]).AsNoTracking().Where(i => i.TokenHash == hash);
     }
 }

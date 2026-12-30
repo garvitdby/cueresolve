@@ -41,9 +41,9 @@ public class InviteTests
     [Fact]
     public void Tokens_are_unique_and_safe_in_a_link()
     {
-        var token = Invite.NewToken();
+        var token = LinkToken.New();
         Assert.Matches("^[A-Za-z0-9_-]{43}$", token);
-        Assert.NotEqual(token, Invite.NewToken());
-        Assert.Equal(64, Invite.Hash(token).Length);
+        Assert.NotEqual(token, LinkToken.New());
+        Assert.Equal(64, LinkToken.Hash(token).Length);
     }
 }

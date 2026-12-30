@@ -1986,6 +1986,91 @@
         }
       }
     },
+    "/api/orgs/{organizationId}/calendar-feed": {
+      "get": {
+        "tags": [
+          "CalendarFeedEndpoints"
+        ],
+        "operationId": "GetCalendarFeed",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarFeedResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CalendarFeedEndpoints"
+        ],
+        "operationId": "CreateCalendarFeed",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedCalendarFeedResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "CalendarFeedEndpoints"
+        ],
+        "operationId": "TurnOffCalendarFeed",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/orgs/{organizationId}/unavailability": {
       "get": {
         "tags": [
@@ -2564,6 +2649,29 @@
           }
         }
       },
+      "CalendarFeedResponse": {
+        "required": [
+          "id",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "CalledPersonResponse": {
         "required": [
           "name",
@@ -2788,6 +2896,27 @@
           },
           "isMember": {
             "type": "boolean"
+          }
+        }
+      },
+      "CreatedCalendarFeedResponse": {
+        "required": [
+          "id",
+          "createdAt",
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "token": {
+            "type": "string"
           }
         }
       },
@@ -4095,6 +4224,9 @@
     },
     {
       "name": "RepeatEndpoints"
+    },
+    {
+      "name": "CalendarFeedEndpoints"
     },
     {
       "name": "UnavailabilityEndpoints"
