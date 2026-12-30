@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { weekdays, type AffectedEvent, type UnavailabilityRequest, type Weekday } from '../api/availability'
+import type { AffectedEvent, UnavailabilityRequest, Weekday } from '../api/availability'
 import { api } from '../api/client'
 import { failure } from '../api/organizations'
 import { eventTypeNames, formatDay, formatTimes } from '../api/schedule'
 import { Button } from './Button'
+import { Choice } from './Choice'
 import { Dialog } from './Dialog'
+import { WeekdayPicker } from './WeekdayPicker'
 
 interface Props {
   organizationId: string
@@ -73,22 +75,7 @@ export function UnavailabilityForm({ organizationId, person, today, onClose }: P
             <Choice type="radio" name="often" label="Every week" checked={isWeekly} onChange={() => setIsWeekly(true)} />
           </div>
         </fieldset>
-        {isWeekly && (
-          <fieldset>
-            <legend className="font-semibold">On</legend>
-            <div className="grid grid-cols-2 gap-x-4">
-              {weekdays.map((day) => (
-                <Choice
-                  key={day}
-                  type="checkbox"
-                  label={day}
-                  checked={days.includes(day)}
-                  onChange={(isOn) => setDays(isOn ? [...days, day] : days.filter((other) => other !== day))}
-                />
-              ))}
-            </div>
-          </fieldset>
-        )}
+        {isWeekly && <WeekdayPicker days={days} onChange={setDays} />}
         <Choice type="checkbox" label="All day" checked={isAllDay} onChange={setIsAllDay} />
         {!isAllDay && (
           <div className="grid grid-cols-2 gap-4">
@@ -174,23 +161,6 @@ function Affected({ events, name, onClose }: { events: AffectedEvent[]; name?: s
         <Button onClick={onClose}>Close</Button>
       </div>
     </Dialog>
-  )
-}
-
-interface ChoiceProps {
-  type: 'checkbox' | 'radio'
-  name?: string
-  label: string
-  checked: boolean
-  onChange: (checked: boolean) => void
-}
-
-function Choice({ label, onChange, ...input }: ChoiceProps) {
-  return (
-    <label className="flex min-h-11 items-center gap-3">
-      <input {...input} onChange={(change) => onChange(change.target.checked)} className="size-5 shrink-0 accent-cue" />
-      {label}
-    </label>
   )
 }
 

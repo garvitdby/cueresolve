@@ -45,6 +45,7 @@ test.each([
   [entry('VenueChanged', { subject: 'Main Hall' }), 'edited the venue Main Hall'],
   [entry('VenueDeleted', { subject: 'Main Hall' }), 'deleted the venue Main Hall'],
   [entry('EventScheduled', rehearsal), 'scheduled a rehearsal for Hamlet on 12 Jan 2027'],
+  [entry('EventsScheduled', { ...rehearsal, count: 12 }), 'scheduled 12 rehearsals for Hamlet, the first on 12 Jan 2027'],
   [entry('EventChanged', { ...rehearsal, eventType: 'WorkCall' }), 'edited the work call for Hamlet on 12 Jan 2027'],
   [entry('EventCancelled', rehearsal), 'cancelled the rehearsal for Hamlet on 12 Jan 2027'],
   [entry('EventRestored', rehearsal), 'restored the rehearsal for Hamlet on 12 Jan 2027'],
