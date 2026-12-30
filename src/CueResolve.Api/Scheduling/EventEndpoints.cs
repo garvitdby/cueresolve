@@ -37,10 +37,14 @@ public record EventRequest(
 public record EventCancellationRequest(
     bool IsCancelled, [MaxLength(ScheduledEvent.OverrideReasonMaxLength)] string? OverrideReason = null);
 
+/// <param name="HasMore">Whether there are later events than these.</param>
+public record MyScheduleResponse(IReadOnlyList<EventResponse> Events, bool HasMore);
+
 public static class EventEndpoints
 {
     public const int MaxEvents = 5000;
     public const int MaxDays = 100;
+    public const int MaxOwnEvents = 100;
     internal const int FirstYear = 2000;
     internal const int LastYear = 2100;
 
@@ -48,6 +52,7 @@ public static class EventEndpoints
     {
         var events = organization.MapGroup("/events");
         events.MapGet("", List).WithName("ListEvents");
+        organization.MapGet("/my-schedule", ListOwn).WithName("GetMySchedule");
 
         var managed = events.MapGroup("").RequireAuthorization(OrganizationPolicies.ManageSchedule);
         managed.MapPost("", Create).WithName("CreateEvent")
@@ -72,6 +77,21 @@ public static class EventEndpoints
         var (start, end) = (WallClock.StartOfDay(from, zone), WallClock.StartOfDay(to, zone));
         var events = db.ScheduledEvents.Where(e => e.StartsAt < end && e.EndsAt > start);
         return TypedResults.Ok(await Read(db, events, zone, user, tenant, ct));
+    }
+
+    /// <summary>What the caller is called to, from the start of today in the organization's time zone.</summary>
+    private static async Task<MyScheduleResponse> ListOwn(
+        ClaimsPrincipal user, AppDbContext db, TenantContext tenant, CancellationToken ct)
+    {
+        var zone = await Zone(db, ct);
+        var today = WallClock.StartOfDay(DateOnly.FromDateTime(WallClock.FromMoment(DateTimeOffset.UtcNow, zone)), zone);
+        var userId = user.UserId();
+        var calls = db.EventCalls.Where(call => db.Contacts.Any(c => c.Id == call.ContactId && c.UserId == userId));
+        var events = db.ScheduledEvents
+            .Where(e => e.EndsAt > today && calls.Any(call => call.EventId == e.Id))
+            .OrderBy(e => e.StartsAt).ThenBy(e => e.Id).Take(MaxOwnEvents + 1);
+        var found = await Read(db, events, zone, user, tenant, ct);
+        return new(found.Take(MaxOwnEvents).ToList(), found.Count > MaxOwnEvents);
     }
 
     private static async Task<List<EventResponse>> Read(

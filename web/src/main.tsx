@@ -10,6 +10,7 @@ import { Home } from './pages/Home'
 import { ImportContacts } from './pages/ImportContacts'
 import { Invite } from './pages/Invite'
 import { LazyCalendar } from './pages/LazyCalendar'
+import { MySchedule } from './pages/MySchedule'
 import { NotFound } from './pages/NotFound'
 import { Organization, People } from './pages/Organization'
 import { Overview } from './pages/Overview'
@@ -31,6 +32,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="productions" element={<Productions />} />
               <Route path="productions/:productionId" element={<Production />} />
               <Route path="calendar" element={<LazyCalendar />} />
+              <Route path="calendar/mine" element={<MySchedule />} />
               <Route path="calendar/venues" element={<Venues />} />
               <Route path="calendar/availability" element={<Availability />} />
               <Route path="people" element={<People />} />

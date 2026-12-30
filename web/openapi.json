@@ -189,6 +189,37 @@
         }
       }
     },
+    "/api/orgs/{organizationId}/my-schedule": {
+      "get": {
+        "tags": [
+          "EventEndpoints"
+        ],
+        "operationId": "GetMySchedule",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyScheduleResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/orgs/{organizationId}/members": {
       "get": {
         "tags": [
@@ -3366,6 +3397,24 @@
           }
         }
       },
+      "MyScheduleResponse": {
+        "required": [
+          "events",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventResponse"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
       "OrganizationResponse": {
         "required": [
           "id",
@@ -4021,6 +4070,9 @@
       "name": "ActivityEndpoints"
     },
     {
+      "name": "EventEndpoints"
+    },
+    {
       "name": "MemberEndpoints"
     },
     {
@@ -4040,9 +4092,6 @@
     },
     {
       "name": "VenueEndpoints"
-    },
-    {
-      "name": "EventEndpoints"
     },
     {
       "name": "RepeatEndpoints"

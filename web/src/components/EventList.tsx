@@ -1,6 +1,13 @@
 import { eventTypeNames, formatDay, formatTimes, isCalled, type ScheduledEvent } from '../api/schedule'
 
-export function EventList({ events, onOpen }: { events: ScheduledEvent[]; onOpen: (event: ScheduledEvent) => void }) {
+interface Props {
+  events: ScheduledEvent[]
+  /** All of them are your calls, so say which production instead. */
+  isOwn?: boolean
+  onOpen: (event: ScheduledEvent) => void
+}
+
+export function EventList({ events, isOwn, onOpen }: Props) {
   return (
     <ul className="mt-3 divide-y divide-line border-y border-line">
       {events.map((event) => (
@@ -9,6 +16,7 @@ export function EventList({ events, onOpen }: { events: ScheduledEvent[]; onOpen
             <span className="block font-semibold break-words">
               {event.isCancelled && 'Cancelled: '}
               <span className={event.isCancelled ? 'line-through' : ''}>
+                {isOwn && `${event.productionTitle}, `}
                 {eventTypeNames[event.type]}
                 {event.title && `, ${event.title}`}
               </span>
@@ -17,7 +25,7 @@ export function EventList({ events, onOpen }: { events: ScheduledEvent[]; onOpen
               {formatDay(event.startsAt)}, {formatTimes(event)}
               {event.venueName && `, ${event.venueName}`}
             </span>
-            {isCalled(event) && !event.isCancelled && (
+            {!isOwn && isCalled(event) && !event.isCancelled && (
               <span className="block font-semibold text-tape-green">You’re called</span>
             )}
             {!!event.conflicts?.length && (

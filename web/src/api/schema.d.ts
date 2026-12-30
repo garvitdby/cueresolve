@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{organizationId}/my-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMySchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{organizationId}/members": {
         parameters: {
             query?: never;
@@ -797,6 +813,10 @@ export interface components {
             /** Format: uuid */
             duplicateId: string;
         };
+        MyScheduleResponse: {
+            events: components["schemas"]["EventResponse"][];
+            hasMore: boolean;
+        };
         OrganizationResponse: {
             /** Format: uuid */
             id: string;
@@ -1114,6 +1134,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityPageResponse"];
+                };
+            };
+        };
+    };
+    GetMySchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyScheduleResponse"];
                 };
             };
         };
