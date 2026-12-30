@@ -1,26 +1,25 @@
 # Notes
 
-Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
+Updated 2026-12-30. Setup, test and migration commands are in `README.md`.
 
 ## Done
-- Phase 0 and Phase 1 (skeleton, Google sign-in, organizations and invites, contacts, Overview and activity log; PRs #1 to #5): live, each confirmed by the user, the last on 2026-12-29.
-- Phase 2 slice 1, productions and teams (PR #6, 8b70e4d): live; the user confirmed it, 2026-12-29.
-- Phase 2 slice 2, venues and calendar (PR #7, 133ce1e): live; the user confirmed it, 2026-12-29.
+- Phase 0, Phase 1 and Phase 2 slices 1 (productions, teams) and 2 (venues, calendar), PRs #1 to #7: live, each confirmed by the user, the last on 2026-12-29.
 - Event form links to Productions when none is in progress (PR #8, 54c77d2): live 2026-12-29. The user hit the old dead end and worked around it; the new message itself has not been seen in a browser.
-- Phase 2 slice 3a, calls, unavailable dates (single days, ranges, part of a day, every week) and conflict warnings: built and committed as 9a39743 on local branch `phase-2-availability`; not pushed, merged or live, and the user has not tried it.
-- Last tests, 2026-12-29, on the code of 9a39743: unit 98/98, API integration 194/194, web 54/54, lint and build passed (unit, lint and the full web build ran just before the last small API fix; the rest after it). CI has not run on it; CI on `main` passed at 54c77d2.
-- Slice 3a was also tried in local headless Edge with a stand-in for Google: stage manager at 1200 px (device clock in Los Angeles) and Cast at 375 px. Code review done; its five findings are fixed.
-- Last live checks, 2026-12-29: `/api/status` reports 54c77d2 and schema `AddSchedule`; the live page, scripts and styles matched the build of PR #8. Checked after PR #7: signed-out calls get 401, cross-site and direct API calls 403.
+- Phase 2 slice 3a, calls, unavailable dates (single days, ranges, part of a day, every week) and conflict warnings (PR #9, 560c063): live and confirmed by the user, 2026-12-30.
+- Phase 2 slice 3b, repeating events: built on local branch `phase-2-repeating-events`; not pushed, merged or live, and the user has not tried it. No migration.
+- Last tests, 2026-12-30, on slice 3b: unit 98/98, API integration 210/210, web 59/59, lint, build and format passed locally; CI has not run on it. CI on `main` passed at 560c063.
+- Slice 3b was tried in local headless Edge with the stand-in for Google (1200 px and 375 px), including a change between check and save and a lost answer; both code review findings are fixed.
+- Before release, slice 3a was tried in local headless Edge with a stand-in for Google (stage manager at 1200 px, Cast at 375 px), and the five code review findings were fixed.
+- Last live checks, 2026-12-30: `/api/status` reports 560c063 and schema `AddCalls`; the live page, scripts and styles matched the build; signed-out calls get 401, cross-site and direct API calls 403.
 - Signed-in use on the live site can only be checked by the user.
 - Staying signed in after an API restart: checked locally only, with the stand-in; not confirmed on the live site.
 
 ## Next
-1. Release slice 3a. Asked 2026-12-29 whether to push `phase-2-availability` and open the pull request; wait for the answer. Then, asking again before the merge and before the website deploy: CI green, merge (runs migration `AddCalls` on the production database), check `commit` in `/api/status`, deploy the website, and let the user try it signed in. Keep this order: the new pages need the new API, while old pages work with it.
-2. After 3a is live and confirmed: part 3b, repeating rehearsals, with its own branch and pull request (design in the slice 3 plan, under Sources).
+1. Release slice 3b, asking separately before the push and pull request, the merge and the website deploy: CI green, merge, check `commit` in `/api/status`, deploy the website. Keep this order: the new form needs the new API.
+2. Then the user tries it signed in on the live site, also on the phone: repeat a rehearsal over some weeks, untick a date, keep one with a conflict and a reason.
 3. Then slice 4 My schedule and a revocable phone calendar feed; slice 5 department tasks as a board and a list.
 
 ## Open decisions
-- May `phase-2-availability` be pushed and its pull request opened? Asked 2026-12-29, not answered.
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
 
 ## Decisions made in chat
@@ -63,6 +62,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - A reason for being unavailable is only ever sent to the person. `ContactLinking.Unlink` erases reasons when a login leaves a contact, because a later merge or link would show them to someone else. Always unlink through it.
 - `OverrideReason` counts only for the conflicts listed in `OverriddenConflicts`, so it never seems to cover a later one.
 - `contactIds` left out of an event request means "unchanged"; the form leaves it out unless the calls were edited, so it cannot undo someone else's changes.
+- Repeats (`RepeatEndpoints`): the check returns `conflictsSeen` per date and the save sends it back, so a reason never covers a conflict nobody saw. The page chooses the first event's ID, so a retry after a lost answer is refused instead of saving twice.
 - Removing someone's last place in a production deletes their calls to its future events; past calls stay.
 - Cancelling and restoring an event has its own endpoint, so it cannot undo someone else's edit, nor an edit a cancellation. Two people editing the same details still means the last save wins.
 - `ErrorBoundary` in `Layout` keeps the site usable when a page breaks, such as when a release replaced the calendar's separate code file.
@@ -75,7 +75,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 
 ## Hosting settings
 - **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. On 2026-12-29 the site answered 502 several times before the first good reply, most likely while the API was waking; wait a minute and retry before suspecting the code. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
-- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #8 switched over normally.
+- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #9 switched over normally.
 - For a minute or two after a website deploy, some requests still get the previous version, and new asset paths return the old index.html. Check again before suspecting the deploy.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
 - **Postgres extension:** the calendar needs `btree_gist`; it is installed in production by the `AddSchedule` migration.
@@ -93,8 +93,8 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - `.env.proxy`: the proxy secret. All three `.env.*` files are git-ignored; never print their values.
 - `.neon`: Neon project link (git-ignored).
 - Accounts: `gh` and `cf` are signed in on this PC. The user operates the Render and Google Cloud dashboards.
-- Local Google sign-in needs user-secrets (commands in `README.md`); not known whether the user has set them. Without them `/api/auth/google` returns 503. To test without real Google, point `Google__AuthorizationEndpoint`, `Google__TokenEndpoint` and `Google__UserInformationEndpoint` at a local stub; the tests use `FakeGoogle.cs`. The stub and browser script for slice 3a (`google.mjs`, `calls.mjs`) are in `%TEMP%\claude\s\304804608723\scratchpad\browser` and may be gone; they need the installed Edge and `playwright-core`. Run them against a separate database (`Database=callcheck`) and drop it afterwards.
-- Local dev database (Docker container `cueresolve-db-1`, left running): holds test data, including the organizations "Rangmanch", "Productions Test" and "अस्मिता Theatre Group", and six "Calendar check …" ones made by the 2026-12-29 browser checks. Their admin, the stand-in user "Asha", can administer at most 10.
+- Local Google sign-in needs user-secrets (commands in `README.md`); none were set on this PC on 2026-12-30. Without them `/api/auth/google` returns 503. To test without real Google, point `Google__AuthorizationEndpoint`, `Google__TokenEndpoint` and `Google__UserInformationEndpoint` at a local stub; the tests use `FakeGoogle.cs`. The stub and browser script for slice 3a (`google.mjs`, `calls.mjs`) are in `%TEMP%\claude\s\304804608723\scratchpad\browser` (still there 2026-12-30, but may be cleaned up); they need the installed Edge and `playwright-core`. Run them against a separate database (`Database=callcheck`) and drop it afterwards.
+- Local dev database (Docker container `cueresolve-db-1`, stopped on 2026-12-30; start with `docker compose up -d --wait`): held, when last used, test data, including the organizations "Rangmanch", "Productions Test" and "अस्मिता Theatre Group", and six "Calendar check …" ones made by the 2026-12-29 browser checks. Their admin, the stand-in user "Asha", can administer at most 10.
 
 ## Later follow-ups
 - Before Phase 6: the user finds 1-3 theatre groups; early contact can shape Phases 2-4.
@@ -114,7 +114,7 @@ Updated 2026-12-29. Setup, test and migration commands are in `README.md`.
 - Migrations run when the API starts, so merging into `main` changes the production database.
 - New required production settings must be saved in Render before the merge, or the API will not start.
 - Run suites that don't depend on each other side by side (unit, integration, web tests, lint, build) after one `dotnet build`; stop a locally running API first, because it locks the build files.
-- CI runs only on pull requests and pushes to `main`, so open a PR to test a branch.
+- CI runs only on pull requests and pushes to `main`, so open a PR to test a branch. It starts with `dotnet format --verify-no-changes`, which failed PR #9 at first; run it before pushing. On Windows it also reports files with LF line endings ("Replace ... with '\r\n...'"); CI does not.
 
 ## Known bugs
 None

@@ -37,6 +37,8 @@ const sentences: Record<Activity['action'], (entry: Activity) => string> = {
   VenueChanged: (entry) => `edited the venue ${entry.subject}`,
   VenueDeleted: (entry) => `deleted the venue ${entry.subject}`,
   EventScheduled: (entry) => `scheduled a ${event(entry)}`,
+  EventsScheduled: ({ count, eventType, productionTitle, eventDate }) =>
+    `scheduled ${count} ${eventType ? eventTypeNames[eventType].toLowerCase() : 'event'}s for ${productionTitle}${eventDate ? `, the first on ${formatDate(eventDate)}` : ''}`,
   EventChanged: (entry) => `edited the ${event(entry)}`,
   EventCancelled: (entry) => `cancelled the ${event(entry)}`,
   EventRestored: (entry) => `restored the ${event(entry)}`,

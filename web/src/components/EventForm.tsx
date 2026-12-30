@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import type { Weekday } from '../api/availability'
 import { api } from '../api/client'
 import { useOrganizations } from '../api/organizations'
 import { canManageProductions, splitProductions, useProductions } from '../api/productions'
+import { lastRepeatDay, maxRepeatEvents, repeatDays, weekdayOf } from '../api/repeat'
 import {
   ConflictError,
   endsNextDay,
@@ -17,9 +19,12 @@ import {
 } from '../api/schedule'
 import { Button } from './Button'
 import { CallPicker } from './CallPicker'
+import { Choice } from './Choice'
 import { ConflictOverride } from './ConflictOverride'
 import { Dialog } from './Dialog'
 import { LoadError } from './LoadError'
+import { RepeatPreview, type RepeatChoices } from './RepeatPreview'
+import { WeekdayPicker } from './WeekdayPicker'
 
 interface Props {
   organizationId: string
@@ -46,6 +51,15 @@ export function EventForm({ organizationId, event, productionId: firstProduction
   const [calls, setCalls] = useState(alreadyCalled)
   const callsChanged = [...calls].sort().join() !== [...alreadyCalled].sort().join()
   const [reason, setReason] = useState(event?.overrideReason ?? '')
+  const [isRepeating, setIsRepeating] = useState(false)
+  const [chosenWeekdays, setWeekdays] = useState<Weekday[]>()
+  const [lastDay, setLastDay] = useState('')
+  const [isChecking, setIsChecking] = useState(false)
+  const [choices, setChoices] = useState<RepeatChoices>({ skipped: [], reason: '' })
+  const [repeatId] = useState(() => crypto.randomUUID())
+  // Follows the date until someone chooses.
+  const weekdays = chosenWeekdays ?? [weekdayOf(day) ?? []].flat()
+  const days = isRepeating ? repeatDays(day, lastDay, weekdays) : []
   const queryClient = useQueryClient()
   // Conflicts found for other people or another time say nothing about these.
   const checked = JSON.stringify([productionId, day, start, end, calls])
@@ -87,6 +101,20 @@ export function EventForm({ organizationId, event, productionId: firstProduction
   // A finished one stays in the list when it is already chosen.
   const chosen = all.filter(({ id }) => id === productionId && !current.some((other) => other.id === id))
 
+  if (isChecking) {
+    return (
+      <RepeatPreview
+        organizationId={organizationId}
+        events={{ id: repeatId, productionId, type, title, venueId: venueId || null, note, contactIds: calls }}
+        times={days.map((each) => toTimes(each, start, end))}
+        choices={choices}
+        onChoices={setChoices}
+        onBack={() => setIsChecking(false)}
+        onClose={onClose}
+      />
+    )
+  }
+
   return (
     <Dialog title={event ? 'Edit event' : 'Schedule event'} onClose={onClose}>
       {productions.isError && <LoadError message="The productions did not load." onRetry={productions.refetch} />}
@@ -95,7 +123,8 @@ export function EventForm({ organizationId, event, productionId: firstProduction
         className="mt-4 grid gap-4"
         onSubmit={(submitted) => {
           submitted.preventDefault()
-          save.mutate({ checked, overrideReason: conflicts ? reason : null })
+          if (isRepeating) setIsChecking(true)
+          else save.mutate({ checked, overrideReason: conflicts ? reason : null })
         }}
       >
         <label className="font-semibold">
@@ -159,7 +188,7 @@ export function EventForm({ organizationId, event, productionId: firstProduction
           />
         </label>
         <label className="min-w-0 font-semibold">
-          Date
+          {isRepeating ? 'First date' : 'Date'}
           <input
             type="date"
             value={day}
@@ -170,6 +199,37 @@ export function EventForm({ organizationId, event, productionId: firstProduction
             className="field mt-1 w-full font-normal"
           />
         </label>
+        {!event && <Choice type="checkbox" label="Repeat every week" checked={isRepeating} onChange={setIsRepeating} />}
+        {isRepeating && (
+          <>
+            <WeekdayPicker days={weekdays} onChange={setWeekdays} />
+            <div>
+              <label className="font-semibold">
+                Last date
+                <input
+                  type="date"
+                  value={lastDay}
+                  onChange={(change) => setLastDay(change.target.value)}
+                  required
+                  min={day}
+                  max={lastRepeatDay(day)}
+                  className="field mt-1 w-full font-normal"
+                />
+              </label>
+              <p role="status" className="mt-1 text-ink-soft">
+                {!lastDay
+                  ? 'Up to 26 weeks after the first date.'
+                  : days.length === 0
+                    ? 'No dates. Choose other weekdays or a later last date.'
+                    : days.length > maxRepeatEvents
+                      ? `${days.length} dates. Choose ${maxRepeatEvents} or fewer.`
+                      : days.length === 1
+                        ? '1 date'
+                        : `${days.length} dates`}
+              </p>
+            </div>
+          </>
+        )}
         <div>
           <div className="grid grid-cols-2 gap-4">
             <label className="min-w-0 font-semibold">
@@ -245,8 +305,8 @@ export function EventForm({ organizationId, event, productionId: firstProduction
           </label>
           <p className="text-ink-soft">Everyone in your organization can read this.</p>
         </div>
-        {conflicts && <ConflictOverride conflicts={conflicts} reason={reason} onReason={setReason} />}
-        {save.isError && !(save.error instanceof ConflictError) && (
+        {!isRepeating && conflicts && <ConflictOverride conflicts={conflicts} reason={reason} onReason={setReason} />}
+        {!isRepeating && save.isError && !(save.error instanceof ConflictError) && (
           <p role="alert" className="font-semibold break-words text-danger">
             {save.error.message}
           </p>
@@ -255,8 +315,11 @@ export function EventForm({ organizationId, event, productionId: firstProduction
           <Button look="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={save.isPending}>
-            {conflicts ? 'Save anyway' : 'Save'}
+          <Button
+            type="submit"
+            disabled={save.isPending || (isRepeating && (days.length === 0 || days.length > maxRepeatEvents) && lastDay !== '')}
+          >
+            {isRepeating ? 'Check dates' : conflicts ? 'Save anyway' : 'Save'}
           </Button>
         </div>
       </form>

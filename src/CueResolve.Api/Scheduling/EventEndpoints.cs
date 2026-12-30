@@ -58,6 +58,7 @@ public static class EventEndpoints
         managed.MapPut("/{eventId:guid}/cancellation", SetCancelled).WithName("SetEventCancelled")
             .ProducesProblem(StatusCodes.Status404NotFound).Produces<ConflictProblem>(StatusCodes.Status409Conflict, "application/problem+json");
         managed.MapDelete("/{eventId:guid}", Delete).WithName("DeleteEvent");
+        managed.MapRepeatEndpoints();
     }
 
     /// <summary>Everything that touches the days from the first up to, but not including, the last.</summary>
@@ -227,9 +228,9 @@ public static class EventEndpoints
         return deleted ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
-    private record Details(string? Title, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
+    internal record Details(string? Title, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
 
-    private static ValidationProblem? Validate(EventRequest request, TimeZoneInfo zone, out Details details)
+    internal static ValidationProblem? Validate(EventRequest request, TimeZoneInfo zone, out Details details)
     {
         details = new Details(null, default, default);
         var title = ContactDetails.CleanName(request.Title);
@@ -260,11 +261,7 @@ public static class EventEndpoints
         var isMoved = scheduled.StartsAt != details.StartsAt || scheduled.EndsAt != details.EndsAt;
         var checksAll = scheduled.ProductionId != request.ProductionId || (isMoved && details.StartsAt > DateTimeOffset.UtcNow);
         var toCheck = checksAll ? after.ToList() : added;
-        var inTeam = await db.ProductionMembers
-            .Where(m => m.ProductionId == request.ProductionId && toCheck.Contains(m.ContactId))
-            .Select(m => m.ContactId).Distinct().CountAsync(ct);
-        if (inTeam < toCheck.Count)
-            return TypedResults.Problem("Someone you called is not in this production’s team.", statusCode: 409);
+        if (await CheckTeam(db, request.ProductionId, toCheck, ct) is { } outsider) return outsider;
 
         if (!scheduled.IsCancelled && (isMoved || !after.SetEquals(before)))
         {
@@ -277,6 +274,16 @@ public static class EventEndpoints
         db.RemoveRange(current.Where(c => !after.Contains(c.ContactId)));
         db.AddRange(added.Select(id => new EventCall { EventId = scheduled.Id, ContactId = id }));
         return null;
+    }
+
+    internal static async Task<ProblemHttpResult?> CheckTeam(
+        AppDbContext db, Guid productionId, IReadOnlyCollection<Guid> contactIds, CancellationToken ct)
+    {
+        var inTeam = await db.ProductionMembers
+            .Where(m => m.ProductionId == productionId && contactIds.Contains(m.ContactId))
+            .Select(m => m.ContactId).Distinct().CountAsync(ct);
+        return inTeam == contactIds.Count ? null
+            : TypedResults.Problem("Someone you called is not in this production’s team.", statusCode: 409);
     }
 
     /// <summary>Refuses people who cannot come unless there is a reason, which is then kept on the event.</summary>
@@ -303,16 +310,22 @@ public static class EventEndpoints
         AppDbContext db, Guid? eventId, EventRequest request, Details details, bool isCancelled, TimeZoneInfo zone,
         CancellationToken ct)
     {
-        var production = await db.Productions.Where(p => p.Id == request.ProductionId).Select(p => p.Title).SingleOrDefaultAsync(ct);
+        var (problem, production, venue) = await FindPlace(db, request.ProductionId, request.VenueId, ct);
+        if (problem is not null || venue is null || isCancelled) return (problem, production);
+        return (await Clash(db, eventId, request.VenueId!.Value, venue, details.StartsAt, details.EndsAt, zone, ct), production);
+    }
+
+    /// <summary>The names of the production and the venue, which is null when it is not decided.</summary>
+    internal static async Task<(ProblemHttpResult? Problem, string Production, string? Venue)> FindPlace(
+        AppDbContext db, Guid productionId, Guid? venueId, CancellationToken ct)
+    {
+        var production = await db.Productions.Where(p => p.Id == productionId).Select(p => p.Title).SingleOrDefaultAsync(ct);
         if (production is null)
-            return (TypedResults.Problem("This production no longer exists.", statusCode: 404), "");
-        if (request.VenueId is not { } venueId) return (null, production);
+            return (TypedResults.Problem("This production no longer exists.", statusCode: 404), "", null);
+        if (venueId is null) return (null, production, null);
 
         var venue = await db.Venues.Where(v => v.Id == venueId).Select(v => v.Name).SingleOrDefaultAsync(ct);
-        if (venue is null)
-            return (TypedResults.Problem("This venue no longer exists.", statusCode: 404), production);
-        var clash = isCancelled ? null : await Clash(db, eventId, venueId, venue, details.StartsAt, details.EndsAt, zone, ct);
-        return (clash, production);
+        return (venue is null ? TypedResults.Problem("This venue no longer exists.", statusCode: 404) : null, production, venue);
     }
 
     /// <summary>Needs the organization lock. The database has the last word on overlaps; this explains them.</summary>
@@ -320,25 +333,36 @@ public static class EventEndpoints
         AppDbContext db, Guid? eventId, Guid venueId, string venue, DateTimeOffset startsAt, DateTimeOffset endsAt,
         TimeZoneInfo zone, CancellationToken ct)
     {
-        var clash = await db.ScheduledEvents
+        var clashes = await Clashes(db, eventId, venueId, venue, [(startsAt, endsAt)], zone, ct);
+        return clashes[0] is { } clash ? TypedResults.Problem(clash, statusCode: 409) : null;
+    }
+
+    /// <summary>What already holds the venue at each of these times, or null where it is free.</summary>
+    internal static async Task<List<string?>> Clashes(
+        AppDbContext db, Guid? eventId, Guid venueId, string venue,
+        IReadOnlyList<(DateTimeOffset StartsAt, DateTimeOffset EndsAt)> times, TimeZoneInfo zone, CancellationToken ct)
+    {
+        var (earliest, latest) = (times.Min(t => t.StartsAt), times.Max(t => t.EndsAt));
+        var booked = await db.ScheduledEvents
             .Where(e => e.VenueId == venueId && !e.IsCancelled && e.Id != eventId
-                && e.StartsAt < endsAt && e.EndsAt > startsAt)
+                && e.StartsAt < latest && e.EndsAt > earliest)
             .OrderBy(e => e.StartsAt)
             .Join(db.Productions, e => e.ProductionId, p => p.Id, (e, p) => new { e.StartsAt, e.EndsAt, p.Title })
-            .FirstOrDefaultAsync(ct);
-        if (clash is null) return null;
+            .ToListAsync(ct);
 
-        var (start, end) = (WallClock.FromMoment(clash.StartsAt, zone), WallClock.FromMoment(clash.EndsAt, zone));
-        return TypedResults.Problem(
-            $"{venue} is already booked {Time(start)} to {Time(end)} on {start.ToString("d MMM", CultureInfo.InvariantCulture)} for {clash.Title}.",
-            statusCode: 409);
+        return times.Select(time =>
+        {
+            if (booked.FirstOrDefault(b => b.StartsAt < time.EndsAt && b.EndsAt > time.StartsAt) is not { } clash) return null;
+            var (start, end) = (WallClock.FromMoment(clash.StartsAt, zone), WallClock.FromMoment(clash.EndsAt, zone));
+            return $"{venue} is already booked {Time(start)} to {Time(end)} on {start.ToString("d MMM", CultureInfo.InvariantCulture)} for {clash.Title}.";
+        }).ToList();
     }
 
     private static ProblemHttpResult Gone() => TypedResults.Problem("This event no longer exists.", statusCode: 404);
 
     private static string Time(DateTime time) => time.ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant();
 
-    private static void Apply(EventRequest request, Details details, ScheduledEvent scheduled)
+    internal static void Apply(EventRequest request, Details details, ScheduledEvent scheduled)
     {
         (scheduled.ProductionId, scheduled.Type, scheduled.VenueId) = (request.ProductionId, request.Type, request.VenueId);
         (scheduled.Title, scheduled.StartsAt, scheduled.EndsAt) = (details.Title, details.StartsAt, details.EndsAt);

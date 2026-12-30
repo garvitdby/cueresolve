@@ -18,21 +18,27 @@ export function ConflictOverride({ conflicts, reason, onReason }: Props) {
           ))}
         </ul>
       </div>
-      <div>
-        <label className="font-semibold">
-          Reason for going ahead
-          <textarea
-            value={reason}
-            onChange={(event) => onReason(event.target.value)}
-            required
-            maxLength={500}
-            rows={2}
-            placeholder="Ravi agreed to come late"
-            className="field mt-1 w-full py-2 font-normal"
-          />
-        </label>
-        <p className="text-ink-soft">Only admins, production managers and stage managers can read this.</p>
-      </div>
+      <OverrideReason reason={reason} onReason={onReason} />
+    </div>
+  )
+}
+
+export function OverrideReason({ reason, onReason }: Omit<Props, 'conflicts'>) {
+  return (
+    <div>
+      <label className="font-semibold">
+        Reason for going ahead
+        <textarea
+          value={reason}
+          onChange={(event) => onReason(event.target.value)}
+          required
+          maxLength={500}
+          rows={2}
+          placeholder="Ravi agreed to come late"
+          className="field mt-1 w-full py-2 font-normal"
+        />
+      </label>
+      <p className="text-ink-soft">Only admins, production managers and stage managers can read this.</p>
     </div>
   )
 }

@@ -28,6 +28,7 @@ public enum ActivityAction
     VenueChanged,
     VenueDeleted,
     EventScheduled,
+    EventsScheduled,
     EventChanged,
     EventCancelled,
     EventRestored,
@@ -53,7 +54,7 @@ public class ActivityEntry : ITenantOwned
     /// <summary>The production it was about, copied for the same reason.</summary>
     public string? ProductionTitle { get; init; }
     public EventType? EventType { get; init; }
-    /// <summary>The day the event starts, in the organization's time zone.</summary>
+    /// <summary>The day the event, or the first of several, starts, in the organization's time zone.</summary>
     public DateOnly? EventDate { get; init; }
     public OrganizationRole? PreviousRole { get; init; }
     public OrganizationRole? Role { get; init; }
