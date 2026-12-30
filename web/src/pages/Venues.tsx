@@ -12,7 +12,7 @@ export function Venues() {
   const [open, setOpen] = useState<'add' | Venue>()
   const canEdit = canManageSchedule(role)
 
-  if (isError) return <LoadError message="The venues did not load." onRetry={refetch} />
+  if (isError && !data) return <LoadError message="The venues did not load." onRetry={refetch} />
   if (!data) return <p role="status">Loading venues…</p>
   return (
     <section aria-labelledby="venues">

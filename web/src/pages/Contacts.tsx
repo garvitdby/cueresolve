@@ -26,7 +26,7 @@ function ContactList({ organization }: { organization: CurrentOrganization }) {
   const [open, setOpen] = useState<{ kind: 'new' } | { kind: 'edit' | 'invite'; contact: Contact }>()
   const isManager = canManageContacts(organization.role)
 
-  if (isError) return <LoadError message="The contacts did not load." onRetry={refetch} />
+  if (isError && !data) return <LoadError message="The contacts did not load." onRetry={refetch} />
   if (!data) return <p role="status">Loading contacts…</p>
 
   const tags = [...new Set(data.flatMap((contact) => contact.tags))].sort()
