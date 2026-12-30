@@ -121,8 +121,16 @@ public static class CalendarFeedEndpoints
             orderby e.StartsAt, e.Id
             select new
             {
-                e.Id, e.Type, e.Title, e.StartsAt, e.EndsAt, e.Note, e.IsCancelled, Production = p.Title,
-                Venue = v == null ? null : v.Name, Address = v == null ? null : v.Address,
+                e.Id,
+                e.Type,
+                e.Title,
+                e.StartsAt,
+                e.EndsAt,
+                e.Note,
+                e.IsCancelled,
+                Production = p.Title,
+                Venue = v == null ? null : v.Name,
+                Address = v == null ? null : v.Address,
             }).Take(MaxEvents).ToListAsync(ct);
 
         var events = rows.Select(r => new CalendarFileEvent(

@@ -121,7 +121,7 @@ Updated 2026-12-30. Setup, test and migration commands are in `README.md`.
 - Migrations run when the API starts, so merging into `main` changes the production database.
 - New required production settings must be saved in Render before the merge, or the API will not start.
 - Run suites that don't depend on each other side by side (unit, integration, web tests, lint, build) after one `dotnet build`; stop a locally running API first, because it locks the build files.
-- CI runs only on pull requests and pushes to `main`, so open a PR to test a branch. It starts with `dotnet format --verify-no-changes`, which failed PR #9 at first; run it before pushing. On Windows it also reports files with LF line endings ("Replace ... with '\r\n...'"); CI does not.
+- CI runs only on pull requests and pushes to `main`, so open a PR to test a branch. It starts with `dotnet format --verify-no-changes`, which failed PR #9 at first; run it before pushing. On Windows it also reports every file with LF line endings, and filtering that noise hid real errors on PR #13: commit, then run it in a fresh `git clone -c core.autocrlf=false -c core.eol=lf` outside the repo with `end_of_line = lf` set, or let CI decide.
 
 ## Known bugs
 - None known. Rule for pages that can hold an open form: return the load error only when there is no data, or a failed background refresh closes the form.

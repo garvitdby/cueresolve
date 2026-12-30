@@ -247,15 +247,27 @@ public class CalendarFeedTests(ApiFactory factory) : IClassFixture<ApiFactory>
         public async Task Away(Guid contact) =>
             await Created(await Admin.PostAsJsonAsync($"/api/orgs/{Id}/contacts/{contact}/unavailability", new
             {
-                firstDay = Day(5), lastDay = Day(5), startTime = (string?)null, endTime = (string?)null, weekdays = Array.Empty<string>(), reason = (string?)null,
+                firstDay = Day(5),
+                lastDay = Day(5),
+                startTime = (string?)null,
+                endTime = (string?)null,
+                weekdays = Array.Empty<string>(),
+                reason = (string?)null,
             }));
 
         public async Task<Guid> AddEvent(
             string title, int day, Guid[] contactIds, Guid? venueId = null, string? note = null, string? overrideReason = null) =>
             await Created(await Admin.PostAsJsonAsync($"/api/orgs/{Id}/events", new
             {
-                productionId = Production, type = "Rehearsal", title, startsAt = $"{Day(day)}T10:00:00", endsAt = $"{Day(day)}T11:00:00",
-                venueId, note, contactIds, overrideReason,
+                productionId = Production,
+                type = "Rehearsal",
+                title,
+                startsAt = $"{Day(day)}T10:00:00",
+                endsAt = $"{Day(day)}T11:00:00",
+                venueId,
+                note,
+                contactIds,
+                overrideReason,
             }));
 
         public async Task Cancel(Guid scheduled) =>
