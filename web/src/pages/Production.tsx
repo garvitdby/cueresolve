@@ -27,7 +27,7 @@ export function Production() {
   const [open, setOpen] = useState<'edit' | 'add' | TeamEntry>()
   const close = () => setOpen(undefined)
 
-  if (isError) return <LoadError message="This production did not load." onRetry={refetch} />
+  if (isError && !data) return <LoadError message="This production did not load." onRetry={refetch} />
   if (data === undefined) return <p role="status">Loading production…</p>
   if (data === null) {
     return (

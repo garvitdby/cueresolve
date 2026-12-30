@@ -13,7 +13,7 @@ export function Productions() {
   const [isAdding, setIsAdding] = useState(false)
   const isManager = canManageProductions(role)
 
-  if (isError) return <LoadError message="The productions did not load." onRetry={refetch} />
+  if (isError && !data) return <LoadError message="The productions did not load." onRetry={refetch} />
   if (!data) return <p role="status">Loading productions…</p>
 
   const { current, past } = splitProductions(data)

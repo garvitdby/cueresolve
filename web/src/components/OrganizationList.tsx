@@ -9,7 +9,7 @@ import { LoadError } from './LoadError'
 export function OrganizationList() {
   const { data, isError, refetch } = useOrganizations()
 
-  if (isError) return <LoadError message="Your organizations did not load." onRetry={refetch} />
+  if (isError && !data) return <LoadError message="Your organizations did not load." onRetry={refetch} />
   if (!data) return <p role="status">Loading your organizations…</p>
   return (
     <div className="grid gap-10 md:grid-cols-2">

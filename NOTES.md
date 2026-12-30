@@ -7,17 +7,18 @@ Updated 2026-12-30. Setup, test and migration commands are in `README.md`.
 - Event form links to Productions when none is in progress (PR #8, 54c77d2): live 2026-12-29. The user hit the old dead end and worked around it; the new message itself has not been seen in a browser.
 - Phase 2 slice 3a, calls, unavailable dates (single days, ranges, part of a day, every week) and conflict warnings (PR #9, 560c063): live and confirmed by the user, 2026-12-30.
 - Phase 2 slice 3b, repeating events (PR #10, 547b6ac): live and confirmed by the user, 2026-12-30. No migration.
-- Phase 2 slice 4a, My schedule and "Your next events" on the Overview: built on local branch `phase-2-my-schedule`; not pushed, merged or live, and the user has not tried it. No migration.
-- Last tests, 2026-12-30, on slice 4a: unit 98/98, API integration 212/212, web 59/59, lint, build and format passed locally; CI has not run on it. CI on `main` passed at 547b6ac.
+- Phase 2 slice 4a, My schedule and "Your next events" on the Overview: live since 2026-12-30 (pull request #11, merge ce611e3; website version 78731928). Confirmed by the user, 2026-12-30. No migration.
+- Form fix: a failed background refresh no longer closes a half-filled form on Contacts, Productions, a production's page, Venues and the home page. Reproduced, then fixed and checked in local headless Edge, 2026-12-30; web tests 59/59, lint and build passed. Not pushed or live yet.
+- Last tests, 2026-12-30, on slice 4a: unit 98/98, API integration 212/212, web 59/59, lint, build and format passed locally. CI on `main` passed at ce611e3.
 - Slice 4a was tried in local headless Edge with the stand-in for Google (Cast at 375 px, admin at 1200 px); both code review findings are fixed.
 - Slice 3b was tried in local headless Edge with the stand-in for Google (1200 px and 375 px), including a change between check and save and a lost answer; both code review findings are fixed.
 - Before release, slice 3a was tried in local headless Edge with a stand-in for Google (stage manager at 1200 px, Cast at 375 px), and the five code review findings were fixed.
-- Last live checks, 2026-12-30: `/api/status` reports 547b6ac and schema `AddCalls`; the live page, scripts and styles matched the build; signed-out calls to the new endpoints get 401, cross-site and direct API calls 403.
+- Last live checks, 2026-12-30: `/api/status` reports ce611e3 and schema `AddCalls`; the live page, scripts and styles matched the build; signed-out calls to the my-schedule endpoint get 401; cross-site and direct API calls got 403 when last checked, on 547b6ac.
 - Signed-in use on the live site can only be checked by the user.
 - Staying signed in after an API restart: checked locally only, with the stand-in; not confirmed on the live site.
 
 ## Next
-1. Release slice 4a, asking separately before the push and pull request, the merge and the website deploy (API first). Then the user tries it signed in.
+1. Release the form fix (branch `fix-forms-closing`), web only: ask before the push and pull request, the merge and the website deploy.
 2. Then 4b, the revocable phone calendar feed (plan approved 2026-12-30, see Sources), on a new branch from an updated `main`.
 3. Then slice 5 department tasks as a board and a list.
 
@@ -120,4 +121,4 @@ Updated 2026-12-30. Setup, test and migration commands are in `README.md`.
 - CI runs only on pull requests and pushes to `main`, so open a PR to test a branch. It starts with `dotnet format --verify-no-changes`, which failed PR #9 at first; run it before pushing. On Windows it also reports files with LF line endings ("Replace ... with '\r\n...'"); CI does not.
 
 ## Known bugs
-- On Contacts, Productions, a production's page and Venues, a background refresh that fails (such as while the API wakes) replaces the page with an error and closes an open form, losing what was typed. Found 2026-12-30 by reading the code. Fixed for the Overview and the page around it: return the error only when there is no data.
+- None known. Rule for pages that can hold an open form: return the load error only when there is no data, or a failed background refresh closes the form.
