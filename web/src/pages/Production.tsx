@@ -44,7 +44,7 @@ export function Production() {
     )
   }
 
-  const { production, team } = data
+  const { production, team, openTasks } = data
   const editsTeam = canManageTeams(role)
   return (
     <div className="grid gap-10">
@@ -69,6 +69,18 @@ export function Production() {
       </section>
 
       <Upcoming productionId={production.id} />
+
+      <section aria-labelledby="tasks">
+        <h3 id="tasks" className="text-xl font-bold">
+          Tasks
+        </h3>
+        <p className="mt-3">
+          {openTasks === 0 ? 'Nothing is waiting to be done.' : `${openTasks} ${openTasks === 1 ? 'task is' : 'tasks are'} not finished.`}
+        </p>
+        <Link to="tasks" className="inline-flex min-h-11 items-center text-cue underline underline-offset-4">
+          See the tasks
+        </Link>
+      </section>
 
       <section aria-labelledby="team">
         <div className="flex flex-wrap items-center justify-between gap-3">

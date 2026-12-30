@@ -25,6 +25,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
     public DbSet<Contact> Contacts => Set<Contact>();
     public DbSet<Production> Productions => Set<Production>();
     public DbSet<ProductionMember> ProductionMembers => Set<ProductionMember>();
+    public DbSet<TaskItem> TaskItems => Set<TaskItem>();
     public DbSet<Venue> Venues => Set<Venue>();
     public DbSet<ScheduledEvent> ScheduledEvents => Set<ScheduledEvent>();
     public DbSet<EventCall> EventCalls => Set<EventCall>();
@@ -87,6 +88,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
             member.HasIndex(m => new { m.ProductionId, m.ContactId, m.Department }).IsUnique();
             member.HasOne<Production>().WithMany().HasForeignKey(m => m.ProductionId).OnDelete(DeleteBehavior.Cascade);
             member.HasOne<Contact>().WithMany().HasForeignKey(m => m.ContactId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<TaskItem>(task =>
+        {
+            task.Property(t => t.Title).HasMaxLength(TaskItem.TitleMaxLength);
+            task.Property(t => t.Note).HasMaxLength(TaskItem.NoteMaxLength);
+            task.Property(t => t.Department).HasConversion<string>().HasMaxLength(32);
+            task.Property(t => t.Status).HasConversion<string>().HasMaxLength(32);
+            task.HasOne<Production>().WithMany().HasForeignKey(t => t.ProductionId).OnDelete(DeleteBehavior.Cascade);
+            task.HasOne<Contact>().WithMany().HasForeignKey(t => t.ContactId).OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<Venue>(venue =>

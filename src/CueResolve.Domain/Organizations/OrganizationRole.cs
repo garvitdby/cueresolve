@@ -36,6 +36,10 @@ public static class OrganizationRoleRules
     public static bool CanManageSchedule(this OrganizationRole role) =>
         role.CanManageProductions() || role == OrganizationRole.StageManager;
 
+    /// <summary>Everything about tasks. The person a task is assigned to can also change its status.</summary>
+    public static bool CanManageTasks(this OrganizationRole role) =>
+        role.CanManageProductions() || role == OrganizationRole.StageManager;
+
     /// <summary>Entries name contacts, which most roles may not see.</summary>
     public static bool CanViewActivity(this OrganizationRole role) =>
         role is OrganizationRole.Admin or OrganizationRole.ProductionManager;

@@ -35,6 +35,11 @@ public enum ActivityAction
     EventDeleted,
     UnavailabilityAdded,
     UnavailabilityRemoved,
+    TaskAdded,
+    TaskChanged,
+    TaskFinished,
+    TaskReopened,
+    TaskDeleted,
 }
 
 /// <summary>One thing a member did. It must never hold a phone number, email, private note or invite token,
@@ -49,7 +54,7 @@ public class ActivityEntry : ITenantOwned
     public DateTimeOffset At { get; init; }
     public required Guid ActorUserId { get; init; }
     public required ActivityAction Action { get; init; }
-    /// <summary>The name of the person or venue it was done to, copied because a deleted one cannot be looked up.</summary>
+    /// <summary>The name of the person, venue or task it was done to, copied because a deleted one cannot be looked up.</summary>
     public string? Subject { get; init; }
     /// <summary>The production it was about, copied for the same reason.</summary>
     public string? ProductionTitle { get; init; }

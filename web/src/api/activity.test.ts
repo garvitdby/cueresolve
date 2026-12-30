@@ -52,6 +52,11 @@ test.each([
   [entry('EventDeleted', rehearsal), 'deleted the rehearsal for Hamlet on 12 Jan 2027'],
   [entry('UnavailabilityAdded', { subject: 'Ravi' }), 'added unavailable dates for Ravi'],
   [entry('UnavailabilityRemoved', { subject: 'Ravi' }), 'removed unavailable dates for Ravi'],
+  [entry('TaskAdded', { subject: 'Sword', productionTitle: 'Hamlet' }), 'added the task “Sword” to Hamlet'],
+  [entry('TaskChanged', { subject: 'Sword', productionTitle: 'Hamlet' }), 'edited the task “Sword” in Hamlet'],
+  [entry('TaskFinished', { subject: 'Sword', productionTitle: 'Hamlet' }), 'finished the task “Sword” in Hamlet'],
+  [entry('TaskReopened', { subject: 'Sword', productionTitle: 'Hamlet' }), 'reopened the task “Sword” in Hamlet'],
+  [entry('TaskDeleted', { subject: 'Sword', productionTitle: 'Hamlet' }), 'deleted the task “Sword” from Hamlet'],
 ])('$0.action reads as "$1"', (activity, sentence) => {
   expect(describe(activity)).toBe(sentence)
 })

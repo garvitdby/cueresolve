@@ -9,20 +9,19 @@ Updated 2026-12-30. Setup, test and migration commands are in `README.md`.
 - Phase 2 slice 3b, repeating events (PR #10, 547b6ac): live and confirmed by the user, 2026-12-30. No migration.
 - Phase 2 slice 4a, My schedule and "Your next events" on the Overview: live since 2026-12-30 (pull request #11, merge ce611e3; website version 78731928). Confirmed by the user, 2026-12-30. No migration.
 - Form fix: a failed background refresh no longer closes a half-filled form on Contacts, Productions, a production's page, Venues and the home page. Reproduced, then fixed and checked in local headless Edge, 2026-12-30; web tests 59/59, lint and build passed. Live since 2026-12-30 (pull request #12, merge 1a4672b; website version 483d7d7e).
-- Phase 2 slice 4b, the private phone calendar link on My schedule: built on local branch `phase-2-calendar-feed`; not pushed, merged or live. Migration `AddCalendarFeeds` adds one table. Tried in local headless Edge (375 px, and one link at 1200 px), and the file read with the Python `icalendar` library; all six code review findings are fixed. Not yet tried in a real Google Calendar or iPhone.
-- Last tests, 2026-12-30, on slice 4b: unit 105/105, API integration 228/228, web 59/59, lint, build and format passed locally; CI has not run on it. CI on `main` passed at 1a4672b.
+- Phase 2 slice 4b, the private phone calendar link on My schedule: live since 2026-12-30 (pull request #13, merge 8828890; website version 8ffc17b9). Confirmed by the user, 2026-12-30. Migration `AddCalendarFeeds` adds one table. Tried in local headless Edge (375 px, and one link at 1200 px), and the file read with the Python `icalendar` library; all six code review findings are fixed.
+- Phase 2 slice 5a, tasks in a production as a list and a board: built on local branch `phase-2-tasks`; not pushed, merged or live. Migration `AddTasks` adds one table. Tried in local headless Edge (1200 px and 375 px, also by keyboard); all six code review findings are fixed.
+- Last tests, 2026-12-30, on slice 5a: unit 105/105, API integration 241/241, web 71/71, lint and build passed locally; CI has not run on it. CI on `main` passed at 8828890.
 - Slice 4a was tried in local headless Edge with the stand-in for Google (Cast at 375 px, admin at 1200 px); both code review findings are fixed.
 - Slice 3b was tried in local headless Edge with the stand-in for Google (1200 px and 375 px), including a change between check and save and a lost answer; both code review findings are fixed.
 - Before release, slice 3a was tried in local headless Edge with a stand-in for Google (stage manager at 1200 px, Cast at 375 px), and the five code review findings were fixed.
-- Last live checks, 2026-12-30: `/api/status` reports 1a4672b and schema `AddCalls`; the live page, scripts and styles matched the build; signed-out calls to the my-schedule endpoint get 401; cross-site and direct API calls got 403 when last checked, on 547b6ac.
+- Last live checks, 2026-12-30: `/api/status` reports 8828890 and schema `AddCalendarFeeds`; the live page, scripts and styles matched the build; signed-out calls to the calendar link endpoints get 401, cross-site and direct API calls 403, a made-up link 404; the Worker's logs leave out the query string, checked with `cf o11y telemetry query`.
 - Signed-in use on the live site can only be checked by the user.
 - Staying signed in after an API restart: checked locally only, with the stand-in; not confirmed on the live site.
 
 ## Next
-1. Release slice 4b, asking separately before the push and pull request, the merge (API first, it runs the migration) and the website deploy.
-2. After the website deploy, check that the Worker's logs leave out the `key` of `/api/calendar.ics`. The setting is `redactQueryString` in `web/cloudflare.config.ts`; until then nobody should use a real link.
-3. The user adds their link to Google Calendar: this is the "done when" of Phase 2. Watch Neon's compute use for a week, until about 2027-01-07; if it climbs, lengthen the hour in `CalendarFeedCache`.
-4. Then slice 5 department tasks as a board and a list.
+1. Release slice 5a, asking separately before the push and pull request, the merge (API first, it runs the migration) and the website deploy. Then 5b, "Your tasks" on the Overview.
+2. Watch Neon's compute use for a week, until about 2027-01-07; if it climbs, lengthen the hour in `CalendarFeedCache`.
 
 ## Open decisions
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
@@ -71,6 +70,9 @@ Updated 2026-12-30. Setup, test and migration commands are in `README.md`.
 - Repeats (`RepeatEndpoints`): the check returns `conflictsSeen` per date and the save sends it back, so a reason never covers a conflict nobody saw. The page chooses the first event's ID, so a retry after a lost answer is refused instead of saving twice.
 - Removing someone's last place in a production deletes their calls to its future events; past calls stay.
 - Cancelling and restoring an event has its own endpoint, so it cannot undo someone else's edit, nor an edit a cancellation. Two people editing the same details still means the last save wins.
+- Tasks: every member sees them; admins, production managers and stage managers edit them; the assignee can only change the status, through its own endpoint. An edit sends the task as the form opened it (`From`) and as it should be (`To`), and only the differences are applied, so two people editing one task do not undo each other.
+- Leaving a production's whole team unassigns unfinished tasks; finished ones keep the name until reopened.
+- The status menu saves arrow key choices only on Enter or on leaving it, because Windows reports every arrow press in a closed menu as a change.
 - `ErrorBoundary` in `Layout` keeps the site usable when a page breaks, such as when a release replaced the calendar's separate code file.
 - Tabs left open from before slice 2 have neither that nor a sentence for the new activity entries, so an old Overview tab can go blank until reloaded once events are scheduled.
 - FullCalendar 7 (`@fullcalendar/react`) is loaded only on the calendar page. It does not combine a per-view `height` with `height="auto"`: the week view collapsed, so the height is chosen from the current view.
@@ -95,6 +97,7 @@ Updated 2026-12-30. Setup, test and migration commands are in `README.md`.
 - Plan: `~/.claude/plans/d-projects-theater-management-federated-bunny-of-41458567-d8e8-4b69-af99-2742fc412d52.md` (outside the repo).
 - Plan for Phase 2 slice 3: `~/.claude/plans/cueresolve-phase-2-slice-3-availability.md` (outside the repo). It still says weekly unavailability is left out; the user added it later, and it is built.
 - Plan for Phase 2 slice 4: `~/.claude/plans/cueresolve-phase-2-slice-4-my-schedule.md` (outside the repo).
+- Plan for Phase 2 slice 5: `~/.claude/plans/cueresolve-phase-2-slice-5-tasks.md` (outside the repo), approved 2026-12-30.
 - `.env.local`: Neon CLI credentials for the **production** branch. The .NET app does not read it.
 - `.env.render`: the connection string for Render, tested against Neon from this PC.
 - `.env.proxy`: the proxy secret. All three `.env.*` files are git-ignored; never print their values.

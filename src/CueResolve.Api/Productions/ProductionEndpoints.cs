@@ -23,7 +23,8 @@ public record ProductionResponse(
 /// <param name="ContactId">For calling people to events. Null for members who do not manage the schedule.</param>
 public record TeamEntryResponse(Guid Id, string Name, Department Department, string? JobTitle, bool IsYou, Guid? ContactId);
 
-public record ProductionDetailResponse(ProductionResponse Production, IReadOnlyList<TeamEntryResponse> Team);
+/// <param name="OpenTasks">How many tasks are not finished.</param>
+public record ProductionDetailResponse(ProductionResponse Production, IReadOnlyList<TeamEntryResponse> Team, int OpenTasks);
 
 public record ProductionRequest(
     [Required] string Title, [MaxLength(Production.DescriptionMaxLength)] string? Description,
@@ -44,6 +45,7 @@ public static class ProductionEndpoints
         managed.MapPut("/{productionId:guid}", Update).WithName("UpdateProduction");
         managed.MapDelete("/{productionId:guid}", Delete).WithName("DeleteProduction");
         productions.MapTeamEndpoints();
+        productions.MapTaskEndpoints();
     }
 
     private static async Task<List<ProductionResponse>> List(ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
@@ -63,7 +65,8 @@ public static class ProductionEndpoints
                 x.Entry.Id, x.Contact.Name, x.Entry.Department, x.Entry.JobTitle, x.Contact.UserId == userId,
                 showIds ? x.Contact.Id : null))
             .ToListAsync(ct);
-        return TypedResults.Ok(new ProductionDetailResponse(production, team));
+        var openTasks = await db.TaskItems.CountAsync(t => t.ProductionId == productionId && t.Status != TaskItemStatus.Done, ct);
+        return TypedResults.Ok(new ProductionDetailResponse(production, team, openTasks));
     }
 
     private static async Task<Results<Created<ProductionResponse>, ValidationProblem, ProblemHttpResult>> Create(
@@ -104,7 +107,7 @@ public static class ProductionEndpoints
             await db.LockOrganization(ct);
             var production = await db.Productions.SingleOrDefaultAsync(p => p.Id == productionId, ct);
             if (production is null) return false;
-            db.Remove(production); // Its team and events go with it.
+            db.Remove(production); // Its team, events and tasks go with it.
             db.Record(user.UserId(), ActivityAction.ProductionDeleted, productionTitle: production.Title);
             await db.SaveChangesAsync(ct);
             return true;
