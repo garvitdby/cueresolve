@@ -6,6 +6,7 @@ using CueResolve.Api.Activity;
 using CueResolve.Api.Organizations;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
+using CueResolve.Domain.Scripts;
 using CueResolve.Infrastructure.Persistence;
 
 namespace CueResolve.Api.Contacts;
@@ -134,6 +135,15 @@ public static class ContactEndpoints
                 .ExecuteUpdateAsync(set => set.SetProperty(t => t.ContactId, kept.Id), ct);
             await db.Unavailabilities.Where(u => u.ContactId == duplicate.Id)
                 .ExecuteUpdateAsync(set => set.SetProperty(u => u.ContactId, kept.Id), ct);
+
+            // Who was cast twice in one character keeps the bigger part.
+            var leads = db.Castings.Where(c => c.ContactId == duplicate.Id && c.Part == CastingPart.Main);
+            await db.Castings.Where(c => c.ContactId == kept.Id && leads.Any(l => l.CharacterId == c.CharacterId))
+                .ExecuteUpdateAsync(set => set.SetProperty(c => c.Part, CastingPart.Main), ct);
+            var keptCastings = db.Castings.Where(c => c.ContactId == kept.Id);
+            await db.Castings
+                .Where(c => c.ContactId == duplicate.Id && !keptCastings.Any(k => k.CharacterId == c.CharacterId))
+                .ExecuteUpdateAsync(set => set.SetProperty(c => c.ContactId, kept.Id), ct);
 
             // Deleted first, because a login can only be on one contact at a time.
             db.Remove(duplicate);

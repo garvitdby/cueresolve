@@ -122,7 +122,7 @@ public static class TeamEndpoints
     }
 
     /// <summary>
-    /// Someone who has left the whole team is not expected at its future events, and their unfinished tasks need someone else.
+    /// Someone who has left the whole team is not expected at its future events, and their unfinished tasks and their characters need someone else.
     /// Past events and finished tasks keep their record.
     /// </summary>
     private static async Task EndDuties(AppDbContext db, ProductionMember entry, CancellationToken ct)
@@ -136,6 +136,9 @@ public static class TeamEndpoints
         await db.TaskItems
             .Where(t => t.ProductionId == entry.ProductionId && t.ContactId == entry.ContactId && t.Status != TaskItemStatus.Done)
             .ExecuteUpdateAsync(set => set.SetProperty(t => t.ContactId, (Guid?)null), ct);
+        var characters = db.Characters.Where(c => c.ProductionId == entry.ProductionId);
+        await db.Castings.Where(c => c.ContactId == entry.ContactId && characters.Any(x => x.Id == c.CharacterId))
+            .ExecuteDeleteAsync(ct);
     }
 
     private static Task<string?> Title(AppDbContext db, Guid productionId, CancellationToken ct) =>

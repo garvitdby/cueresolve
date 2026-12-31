@@ -5,6 +5,7 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { Layout } from './components/Layout'
 import './index.css'
 import { Availability } from './pages/Availability'
+import { Casting } from './pages/Casting'
 import { Contacts } from './pages/Contacts'
 import { CorrectScript } from './pages/CorrectScript'
 import { Home } from './pages/Home'
@@ -36,6 +37,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="productions" element={<Productions />} />
               <Route path="productions/:productionId" element={<Production />} />
               <Route path="productions/:productionId/tasks" element={<Tasks />} />
+              <Route path="productions/:productionId/casting" element={<Casting />} />
               <Route path="productions/:productionId/script" element={<Script />} />
               <Route path="productions/:productionId/script/import" element={<ImportScript />} />
               <Route path="productions/:productionId/script/versions/:versionId" element={<CorrectScript />} />

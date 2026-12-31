@@ -213,6 +213,7 @@ public static class ScriptEndpoints
                 current.Status = ScriptVersionStatus.Replaced;
                 // Saved first, because the database allows only one current version at any moment.
                 await db.SaveChangesAsync(ct);
+                await CastingEndpoints.CopySilentParts(db, current.Id, versionId, ct);
             }
             version.Status = ScriptVersionStatus.Current;
             version.PublishedAt = DateTimeOffset.UtcNow;
@@ -232,6 +233,14 @@ public static class ScriptEndpoints
             var lines = await db.ScriptLines.Where(l => l.VersionId == versionId && l.Speaker == request.From).ToListAsync(ct);
             if (lines.Count == 0) return TypedResults.Problem($"Nobody called {request.From} speaks in this script any more.", statusCode: 404);
             foreach (var line in lines) line.Speaker = name;
+            if (await db.ScriptVersions.AnyAsync(v => v.Id == versionId && v.Status == ScriptVersionStatus.Current, ct))
+            {
+                // RAM and Ram are one character. While one of them still speaks, the people stay there.
+                var others = await db.ScriptLines.Where(l => l.VersionId == versionId && l.Speaker != null && l.Speaker != request.From)
+                    .Select(l => l.Speaker!).Distinct().ToListAsync(ct);
+                if (Character.Names.Equals(request.From, name) || !others.Contains(request.From, Character.Names))
+                    await CastingEndpoints.FollowRename(db, productionId, request.From, name, ct);
+            }
             return null;
         }, ct);
         return problem is null ? TypedResults.NoContent() : problem;
@@ -322,6 +331,10 @@ public static class ScriptEndpoints
             var text = $"{line.Text} {next.Text}";
             if (text.Length > ScriptLine.TextMaxLength) return TypedResults.Problem("Together these lines are too long.", statusCode: 409);
             line.Text = text;
+            // Moved before the delete, which would take them with it.
+            var present = db.SilentParts.Where(s => s.LineId == line.Id);
+            await db.SilentParts.Where(s => s.LineId == next.Id && !present.Any(p => p.CharacterId == s.CharacterId))
+                .ExecuteUpdateAsync(set => set.SetProperty(s => s.LineId, line.Id), ct);
             db.Remove(next);
             answer = new([ToResponse(line)], next.Id, false);
             return null;
@@ -341,21 +354,11 @@ public static class ScriptEndpoints
             problem = version is null ? TypedResults.Problem("This version was replaced or deleted.", statusCode: 404) : await work();
             if (problem is not null) return false;
             if (version!.Status == ScriptVersionStatus.Current && db.ChangeTracker.HasChanges())
-                await RecordCorrection(db, user.UserId(), productionId, ct);
+                await db.RecordOncePerHour(user.UserId(), ActivityAction.ScriptCorrected, await ProductionTitle(db, productionId, ct), ct);
             await db.SaveChangesAsync(ct);
             return true;
         }, ct);
         return problem;
-    }
-
-    /// <summary>Once an hour for each person, or correcting a script would push everything else out of the log.</summary>
-    private static async Task RecordCorrection(AppDbContext db, Guid userId, Guid productionId, CancellationToken ct)
-    {
-        var title = await ProductionTitle(db, productionId, ct);
-        var recently = DateTimeOffset.UtcNow.AddHours(-1);
-        if (!await db.ActivityEntries.AnyAsync(e => e.ActorUserId == userId && e.Action == ActivityAction.ScriptCorrected
-                && e.ProductionTitle == title && e.At > recently, ct))
-            db.Record(userId, ActivityAction.ScriptCorrected, productionTitle: title);
     }
 
     private static (IReadOnlyList<ReadLine> Lines, string? Error, bool HasOldHindiFont) ReadScript(ImportScriptRequest request)

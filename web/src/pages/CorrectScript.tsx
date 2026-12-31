@@ -161,7 +161,9 @@ export function CorrectScript() {
           onClose={close}
         >
           <p>Every member of your organization can read it from now on. It takes the place of the script they see now, if there is one.</p>
-          <p className="mt-2">You can still correct lines afterwards.</p>
+          <p className="mt-2">
+            You can still correct lines afterwards. Who plays whom stays. Silent characters stay in the scenes whose headings are the same.
+          </p>
         </ConfirmDialog>
       )}
       {open === 'delete' && (
