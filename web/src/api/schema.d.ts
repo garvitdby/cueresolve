@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{organizationId}/my-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMyTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{organizationId}/my-schedule": {
         parameters: {
             query?: never;
@@ -923,6 +939,16 @@ export interface components {
             email: null | string;
             tags: string[];
         };
+        OwnTaskResponse: {
+            /** Format: uuid */
+            productionId: string;
+            productionTitle: string;
+            task: components["schemas"]["TaskResponse"];
+        };
+        OwnTasksResponse: {
+            tasks: components["schemas"]["OwnTaskResponse"][];
+            hasMore: boolean;
+        };
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -1245,6 +1271,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityPageResponse"];
+                };
+            };
+        };
+    };
+    GetMyTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnTasksResponse"];
                 };
             };
         };

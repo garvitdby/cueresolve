@@ -112,6 +112,43 @@ public class TaskTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Own_tasks_are_the_next_unfinished_ones_in_current_productions()
+    {
+        var g = await NewGroup();
+        var (meera, contact) = await g.AddMember(OrganizationRole.Cast, "Meera");
+        var hamlet = g.Production;
+        async Task<OwnTasksResponse> Own(HttpClient client) => await client.Read<OwnTasksResponse>($"/api/orgs/{g.Id}/my-tasks");
+
+        await g.Add("Undated", contact);
+        await g.Add("Late", contact, "2027-02-01");
+        await g.Add("Not hers", await g.AddPerson("Ravi"), "2027-01-01");
+        await g.Add("Nobody's");
+        await g.Move(g.Admin, await g.Add("Done", contact, "2027-01-01"), "Done");
+        var macbeth = g.Production = await g.CreateProduction("Macbeth");
+        await g.AddToTeam(contact, "Props");
+        await g.Add("Soon", contact, "2027-01-05");
+
+        var own = await Own(meera);
+        Assert.False(own.HasMore);
+        Assert.Equal([("Soon", macbeth, "Macbeth"), ("Late", hamlet, "Hamlet"), ("Undated", hamlet, "Hamlet")],
+            own.Tasks.Select(t => (t.Task.Title, t.ProductionId, t.ProductionTitle)));
+        Assert.All(own.Tasks, t => Assert.True(t.Task is { IsYours: true, AssigneeName: "Meera", ContactId: null }));
+        Assert.Empty((await Own(g.Admin)).Tasks);
+
+        for (var i = 1; i <= TaskEndpoints.MaxOwnTasks - 2; i++) await g.Add($"Extra {i}", contact, $"2027-01-1{i}");
+        own = await Own(meera);
+        Assert.True(own.HasMore);
+        Assert.Equal(["Soon", "Extra 1", "Extra 2", "Extra 3", "Late"], own.Tasks.Select(t => t.Task.Title));
+
+        foreach (var status in new[] { "Finished", "Cancelled" })
+        {
+            Assert.True((await g.Admin.PutAsJsonAsync($"/api/orgs/{g.Id}/productions/{macbeth}",
+                new { title = "Macbeth", description = (string?)null, status, opensOn = (string?)null, closesOn = (string?)null })).IsSuccessStatusCode);
+            Assert.Equal(["Late", "Undated"], (await Own(meera)).Tasks.Select(t => t.Task.Title));
+        }
+    }
+
+    [Fact]
     public async Task Leaving_the_team_frees_unfinished_tasks_and_keeps_finished_ones()
     {
         var g = await NewGroup();
@@ -224,7 +261,7 @@ public class TaskTests(ApiFactory factory) : IClassFixture<ApiFactory>
             return (client, contact);
         }
 
-        private async Task AddToTeam(Guid contactId, string department) =>
+        public async Task AddToTeam(Guid contactId, string department) =>
             Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync(
                 $"/api/orgs/{id}/productions/{Production}/team", new { contactId, department, jobTitle = (string?)null })).StatusCode);
 

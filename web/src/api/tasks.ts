@@ -5,6 +5,7 @@ import { formatDate, productionsKey } from './productions'
 import type { components } from './schema'
 
 export type Task = components['schemas']['TaskResponse']
+export type OwnTasks = components['schemas']['OwnTasksResponse']
 export type TaskStatus = components['schemas']['TaskItemStatus']
 
 export const taskStatusNames: Record<TaskStatus, string> = {
@@ -34,6 +35,30 @@ export function useTasks(organizationId: string, productionId: string) {
       return data
     },
   })
+}
+
+export const ownTasksKey = (organizationId: string) => ['organizations', organizationId, 'my-tasks']
+
+/** The next unfinished ones, in the order to do them. */
+export function useOwnTasks(organizationId: string) {
+  return useQuery({
+    queryKey: ownTasksKey(organizationId),
+    queryFn: async () => {
+      const { data } = await api.GET('/api/orgs/{organizationId}/my-tasks', { params: { path: { organizationId } } })
+      if (!data) throw new Error('Could not load your tasks')
+      return data
+    },
+  })
+}
+
+/** Finished ones leave the list. */
+export function moveOwnTask(own: OwnTasks, taskId: string, status: TaskStatus): OwnTasks {
+  return {
+    ...own,
+    tasks: own.tasks
+      .map((other) => (other.task.id === taskId ? { ...other, task: { ...other.task, status } } : other))
+      .filter(({ task }) => task.status !== 'Done'),
+  }
 }
 
 /** Both days are calendar days in the organization, written as 2027-01-12. */

@@ -2,7 +2,17 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { api } from '../api/client'
 import { failure } from '../api/organizations'
-import { statusMenuId, tasksKey, taskStatuses, taskStatusNames, type Task, type TaskStatus } from '../api/tasks'
+import {
+  moveOwnTask,
+  ownTasksKey,
+  statusMenuId,
+  tasksKey,
+  taskStatuses,
+  taskStatusNames,
+  type OwnTasks,
+  type Task,
+  type TaskStatus,
+} from '../api/tasks'
 
 interface Props {
   organizationId: string
@@ -29,11 +39,13 @@ export function TaskStatusMenu({ organizationId, productionId, task, onMoved }: 
     onSuccess: async (_, status) => {
       // Shown from here on, even if loading the list again fails.
       const queryKey = tasksKey(organizationId, productionId)
-      await queryClient.cancelQueries({ queryKey })
+      const ownKey = ownTasksKey(organizationId)
+      await Promise.all([queryClient.cancelQueries({ queryKey }), queryClient.cancelQueries({ queryKey: ownKey })])
       onMoved(task, status)
       queryClient.setQueryData<Task[]>(queryKey, (tasks) =>
         tasks?.map((other) => (other.id === task.id ? { ...other, status } : other)),
       )
+      queryClient.setQueryData<OwnTasks>(ownKey, (own) => own && moveOwnTask(own, task.id, status))
       void queryClient.invalidateQueries({ queryKey: ['organizations', organizationId] })
     },
   })
