@@ -420,6 +420,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{organizationId}/productions/{productionId}/script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetScript"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/productions/{productionId}/script/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewScript"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/productions/{productionId}/script/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ImportScript"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetScriptVersion"];
+        put?: never;
+        post?: never;
+        delete: operations["DeleteScriptDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PublishScript"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/speakers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["RenameSpeaker"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AddScriptLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/lines/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateScriptLine"];
+        post?: never;
+        delete: operations["DeleteScriptLine"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/lines/{lineId}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["JoinScriptLines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{organizationId}/venues": {
         parameters: {
             query?: never;
@@ -653,7 +797,7 @@ export interface components {
             organizationId: string;
         };
         /** @enum {unknown} */
-        ActivityAction: "OrganizationCreated" | "MemberJoined" | "MemberLeft" | "MemberRemoved" | "RoleChanged" | "InviteCreated" | "InviteRevoked" | "ContactAdded" | "ContactChanged" | "ContactDeleted" | "ContactsMerged" | "ContactsImported" | "ProductionCreated" | "ProductionChanged" | "ProductionDeleted" | "TeamMemberAdded" | "TeamMemberChanged" | "TeamMemberRemoved" | "VenueAdded" | "VenueChanged" | "VenueDeleted" | "EventScheduled" | "EventsScheduled" | "EventChanged" | "EventCancelled" | "EventRestored" | "EventDeleted" | "UnavailabilityAdded" | "UnavailabilityRemoved" | "TaskAdded" | "TaskChanged" | "TaskFinished" | "TaskReopened" | "TaskDeleted";
+        ActivityAction: "OrganizationCreated" | "MemberJoined" | "MemberLeft" | "MemberRemoved" | "RoleChanged" | "InviteCreated" | "InviteRevoked" | "ContactAdded" | "ContactChanged" | "ContactDeleted" | "ContactsMerged" | "ContactsImported" | "ProductionCreated" | "ProductionChanged" | "ProductionDeleted" | "TeamMemberAdded" | "TeamMemberChanged" | "TeamMemberRemoved" | "VenueAdded" | "VenueChanged" | "VenueDeleted" | "EventScheduled" | "EventsScheduled" | "EventChanged" | "EventCancelled" | "EventRestored" | "EventDeleted" | "UnavailabilityAdded" | "UnavailabilityRemoved" | "TaskAdded" | "TaskChanged" | "TaskFinished" | "TaskReopened" | "TaskDeleted" | "ScriptImported" | "ScriptPublished" | "ScriptCorrected" | "ScriptDraftDeleted";
         ActivityPageResponse: {
             entries: components["schemas"]["ActivityResponse"][];
             hasMore: boolean;
@@ -674,6 +818,11 @@ export interface components {
             role: null | components["schemas"]["OrganizationRole"];
             /** Format: int32 */
             count: null | number;
+        };
+        AddScriptLineRequest: {
+            /** Format: uuid */
+            afterId: null | string;
+            line: components["schemas"]["ScriptLineRequest"];
         };
         AddTeamEntryRequest: {
             /** Format: uuid */
@@ -758,6 +907,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             token: string;
+        };
+        CreatedScriptResponse: {
+            /** Format: uuid */
+            versionId: string;
         };
         CreateInviteRequest: {
             role: components["schemas"]["OrganizationRole"];
@@ -874,6 +1027,12 @@ export interface components {
         };
         /** @enum {unknown} */
         ImportRowStatus: "New" | "Skipped" | "Problem";
+        ImportScriptRequest: {
+            name: string;
+            text: string;
+            notNames: string[];
+            renames: components["schemas"]["RenameSpeakerRequest"][];
+        };
         InvitePreviewResponse: {
             organizationName: string;
             role: components["schemas"]["OrganizationRole"];
@@ -988,6 +1147,10 @@ export interface components {
         };
         /** @enum {unknown} */
         ProductionStatus: "Planning" | "InRehearsal" | "Running" | "Finished" | "Cancelled";
+        RenameSpeakerRequest: {
+            from: string;
+            to: string;
+        };
         RepeatedEventsRequest: {
             /** Format: uuid */
             id: string;
@@ -1009,6 +1172,69 @@ export interface components {
             endsAt: string;
             conflictsSeen: null | string;
         };
+        ScriptEditResponse: {
+            lines: components["schemas"]["ScriptLineResponse"][];
+            /** Format: uuid */
+            removedId: null | string;
+            isRenumbered: boolean;
+        };
+        ScriptLineChangeRequest: {
+            from: components["schemas"]["ScriptLineRequest"];
+            to: components["schemas"]["ScriptLineRequest"];
+        };
+        /** @enum {unknown} */
+        ScriptLineKind: "Act" | "Scene" | "Speech" | "Direction";
+        ScriptLinePreview: {
+            kind: components["schemas"]["ScriptLineKind"];
+            text: string;
+            speaker: null | string;
+        };
+        ScriptLineRequest: {
+            kind: components["schemas"]["ScriptLineKind"];
+            text: string;
+            speaker: null | string;
+        };
+        ScriptLineResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            position: number;
+            kind: components["schemas"]["ScriptLineKind"];
+            text: string;
+            speaker: null | string;
+        };
+        ScriptPreviewResponse: {
+            /** Format: int32 */
+            acts: number;
+            /** Format: int32 */
+            scenes: number;
+            /** Format: int32 */
+            lines: number;
+            speakers: components["schemas"]["SpeakerResponse"][];
+            start: components["schemas"]["ScriptLinePreview"][];
+            hasOldHindiFont: boolean;
+        };
+        ScriptResponse: {
+            version: null | components["schemas"]["ScriptVersionResponse"];
+            lines: components["schemas"]["ScriptLineResponse"][];
+            draft: null | components["schemas"]["ScriptVersionResponse"];
+        };
+        ScriptVersionDetailResponse: {
+            version: components["schemas"]["ScriptVersionResponse"];
+            lines: components["schemas"]["ScriptLineResponse"][];
+        };
+        ScriptVersionResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            status: components["schemas"]["ScriptVersionStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            publishedAt: null | string;
+        };
+        /** @enum {unknown} */
+        ScriptVersionStatus: "Draft" | "Current" | "Replaced";
         SessionResponse: {
             user: null | components["schemas"]["SessionUser"];
         };
@@ -1017,6 +1243,11 @@ export interface components {
             id: string;
             name: string;
             email: string;
+        };
+        SpeakerResponse: {
+            name: string;
+            /** Format: int32 */
+            lines: number;
         };
         StatusResponse: {
             /** Format: date-time */
@@ -2333,6 +2564,447 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetScript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PreviewScript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportScriptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptPreviewResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportScript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportScriptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedScriptResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetScriptVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptVersionDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeleteScriptDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublishScript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RenameSpeaker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameSpeakerRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddScriptLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddScriptLineRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptEditResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateScriptLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+                versionId: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScriptLineChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptEditResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteScriptLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+                versionId: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptEditResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    JoinScriptLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+                versionId: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptEditResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };

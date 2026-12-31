@@ -24,6 +24,7 @@ public static class OrganizationPolicies
     public const string ManageTeams = "organization-manage-teams";
     public const string ManageSchedule = "organization-manage-schedule";
     public const string ManageTasks = "organization-manage-tasks";
+    public const string ManageScripts = "organization-manage-scripts";
     public const string ViewActivity = "organization-view-activity";
 
     public static void AddOrganizationAccess(this IServiceCollection services)
@@ -39,6 +40,7 @@ public static class OrganizationPolicies
             .AddPolicy(ManageTeams, policy => Require(policy, role => role.CanManageTeams()))
             .AddPolicy(ManageSchedule, policy => Require(policy, role => role.CanManageSchedule()))
             .AddPolicy(ManageTasks, policy => Require(policy, role => role.CanManageTasks()))
+            .AddPolicy(ManageScripts, policy => Require(policy, role => role.CanManageScripts()))
             .AddPolicy(ViewActivity, policy => Require(policy, role => role.CanViewActivity()));
     }
 

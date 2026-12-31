@@ -6,8 +6,10 @@ import { Layout } from './components/Layout'
 import './index.css'
 import { Availability } from './pages/Availability'
 import { Contacts } from './pages/Contacts'
+import { CorrectScript } from './pages/CorrectScript'
 import { Home } from './pages/Home'
 import { ImportContacts } from './pages/ImportContacts'
+import { ImportScript } from './pages/ImportScript'
 import { Invite } from './pages/Invite'
 import { LazyCalendar } from './pages/LazyCalendar'
 import { MySchedule } from './pages/MySchedule'
@@ -16,6 +18,7 @@ import { Organization, People } from './pages/Organization'
 import { Overview } from './pages/Overview'
 import { Production } from './pages/Production'
 import { Productions } from './pages/Productions'
+import { Script } from './pages/Script'
 import { Tasks } from './pages/Tasks'
 import { Venues } from './pages/Venues'
 
@@ -33,6 +36,9 @@ createRoot(document.getElementById('root')!).render(
               <Route path="productions" element={<Productions />} />
               <Route path="productions/:productionId" element={<Production />} />
               <Route path="productions/:productionId/tasks" element={<Tasks />} />
+              <Route path="productions/:productionId/script" element={<Script />} />
+              <Route path="productions/:productionId/script/import" element={<ImportScript />} />
+              <Route path="productions/:productionId/script/versions/:versionId" element={<CorrectScript />} />
               <Route path="calendar" element={<LazyCalendar />} />
               <Route path="calendar/mine" element={<MySchedule />} />
               <Route path="calendar/venues" element={<Venues />} />

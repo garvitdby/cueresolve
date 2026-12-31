@@ -50,6 +50,10 @@ const sentences: Record<Activity['action'], (entry: Activity) => string> = {
   TaskFinished: (entry) => `finished the task “${entry.subject}” in ${entry.productionTitle}`,
   TaskReopened: (entry) => `reopened the task “${entry.subject}” in ${entry.productionTitle}`,
   TaskDeleted: (entry) => `deleted the task “${entry.subject}” from ${entry.productionTitle}`,
+  ScriptImported: (entry) => `imported a script draft for ${entry.productionTitle}`,
+  ScriptPublished: (entry) => `published the script of ${entry.productionTitle}`,
+  ScriptCorrected: (entry) => `corrected the script of ${entry.productionTitle}`,
+  ScriptDraftDeleted: (entry) => `deleted a script draft for ${entry.productionTitle}`,
 }
 
 /**
