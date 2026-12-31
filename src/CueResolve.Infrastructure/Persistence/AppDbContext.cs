@@ -29,6 +29,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
     public DbSet<TaskItem> TaskItems => Set<TaskItem>();
     public DbSet<ScriptVersion> ScriptVersions => Set<ScriptVersion>();
     public DbSet<ScriptLine> ScriptLines => Set<ScriptLine>();
+    public DbSet<Character> Characters => Set<Character>();
+    public DbSet<Casting> Castings => Set<Casting>();
+    public DbSet<SilentPart> SilentParts => Set<SilentPart>();
     public DbSet<Venue> Venues => Set<Venue>();
     public DbSet<ScheduledEvent> ScheduledEvents => Set<ScheduledEvent>();
     public DbSet<EventCall> EventCalls => Set<EventCall>();
@@ -120,6 +123,28 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
             line.HasIndex(l => new { l.VersionId, l.Position });
             line.HasOne<ScriptVersion>().WithMany().HasForeignKey(l => l.VersionId).OnDelete(DeleteBehavior.Cascade);
             line.ToTable(t => t.HasCheckConstraint("CK_ScriptLines_Speaker", "(\"Kind\" = 'Speech') = (\"Speaker\" IS NOT NULL)"));
+        });
+
+        builder.Entity<Character>(character =>
+        {
+            character.Property(c => c.Name).HasMaxLength(ScriptLine.SpeakerMaxLength);
+            character.HasIndex(c => new { c.ProductionId, c.Name }).IsUnique();
+            character.HasOne<Production>().WithMany().HasForeignKey(c => c.ProductionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Casting>(casting =>
+        {
+            casting.Property(c => c.Part).HasConversion<string>().HasMaxLength(32);
+            casting.HasIndex(c => new { c.CharacterId, c.ContactId }).IsUnique();
+            casting.HasOne<Character>().WithMany().HasForeignKey(c => c.CharacterId).OnDelete(DeleteBehavior.Cascade);
+            casting.HasOne<Contact>().WithMany().HasForeignKey(c => c.ContactId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<SilentPart>(part =>
+        {
+            part.HasIndex(p => new { p.LineId, p.CharacterId }).IsUnique();
+            part.HasOne<Character>().WithMany().HasForeignKey(p => p.CharacterId).OnDelete(DeleteBehavior.Cascade);
+            part.HasOne<ScriptLine>().WithMany().HasForeignKey(p => p.LineId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Venue>(venue =>

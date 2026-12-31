@@ -175,8 +175,8 @@ export function EditTeamEntry({ organizationId, productionId, entry, onClose }: 
           other department.
         </p>
         <p className="mt-3">
-          If this is their only place in the production, they are also taken off its upcoming events, and their unfinished tasks
-          have nobody assigned. Adding them back does not undo that. To move them, change the department instead.
+          If this is their only place in the production, they are also taken off its upcoming events and the parts they play, and
+          their unfinished tasks have nobody assigned. Adding them back does not undo that. To move them, change the department instead.
         </p>
       </ConfirmDialog>
     )

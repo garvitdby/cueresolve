@@ -555,6 +555,65 @@ namespace CueResolve.Infrastructure.Persistence.Migrations
                     b.ToTable("Venues");
                 });
 
+            modelBuilder.Entity("CueResolve.Domain.Scripts.Casting", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CharacterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Part")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContactId");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("CharacterId", "ContactId")
+                        .IsUnique();
+
+                    b.ToTable("Castings");
+                });
+
+            modelBuilder.Entity("CueResolve.Domain.Scripts.Character", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("ProductionId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Characters");
+                });
+
             modelBuilder.Entity("CueResolve.Domain.Scripts.ScriptLine", b =>
                 {
                     b.Property<Guid>("Id")
@@ -633,6 +692,33 @@ namespace CueResolve.Infrastructure.Persistence.Migrations
                         .HasFilter("\"Status\" <> 'Replaced'");
 
                     b.ToTable("ScriptVersions");
+                });
+
+            modelBuilder.Entity("CueResolve.Domain.Scripts.SilentPart", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CharacterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CharacterId");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("LineId", "CharacterId")
+                        .IsUnique();
+
+                    b.ToTable("SilentParts");
                 });
 
             modelBuilder.Entity("CueResolve.Infrastructure.Identity.AppUser", b =>
@@ -982,6 +1068,42 @@ namespace CueResolve.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CueResolve.Domain.Scripts.Casting", b =>
+                {
+                    b.HasOne("CueResolve.Domain.Scripts.Character", null)
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CueResolve.Domain.Contacts.Contact", null)
+                        .WithMany()
+                        .HasForeignKey("ContactId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CueResolve.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CueResolve.Domain.Scripts.Character", b =>
+                {
+                    b.HasOne("CueResolve.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CueResolve.Domain.Productions.Production", null)
+                        .WithMany()
+                        .HasForeignKey("ProductionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CueResolve.Domain.Scripts.ScriptLine", b =>
                 {
                     b.HasOne("CueResolve.Domain.Organizations.Organization", null)
@@ -1008,6 +1130,27 @@ namespace CueResolve.Infrastructure.Persistence.Migrations
                     b.HasOne("CueResolve.Domain.Productions.Production", null)
                         .WithMany()
                         .HasForeignKey("ProductionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CueResolve.Domain.Scripts.SilentPart", b =>
+                {
+                    b.HasOne("CueResolve.Domain.Scripts.Character", null)
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CueResolve.Domain.Scripts.ScriptLine", null)
+                        .WithMany()
+                        .HasForeignKey("LineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CueResolve.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

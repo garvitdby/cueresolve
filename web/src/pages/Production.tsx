@@ -67,6 +67,15 @@ export function Production() {
         </Link>
       </section>
 
+      <section aria-labelledby="cast">
+        <h3 id="cast" className="text-xl font-bold">
+          Cast
+        </h3>
+        <Link to="casting" className="inline-flex min-h-11 items-center text-cue underline underline-offset-4">
+          See who plays whom, scene by scene
+        </Link>
+      </section>
+
       <section aria-labelledby="tasks">
         <h3 id="tasks" className="text-xl font-bold">
           Tasks

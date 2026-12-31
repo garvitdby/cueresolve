@@ -54,6 +54,9 @@ const sentences: Record<Activity['action'], (entry: Activity) => string> = {
   ScriptPublished: (entry) => `published the script of ${entry.productionTitle}`,
   ScriptCorrected: (entry) => `corrected the script of ${entry.productionTitle}`,
   ScriptDraftDeleted: (entry) => `deleted a script draft for ${entry.productionTitle}`,
+  PersonCast: (entry) => `cast ${entry.subject} in ${entry.productionTitle}`,
+  PersonUncast: (entry) => `took ${entry.subject} off a part in ${entry.productionTitle}`,
+  CastingChanged: (entry) => `edited the characters and scenes of ${entry.productionTitle}`,
 }
 
 /**
