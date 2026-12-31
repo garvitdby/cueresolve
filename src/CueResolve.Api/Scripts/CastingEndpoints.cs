@@ -81,7 +81,11 @@ public static class CastingEndpoints
         var people = (await db.Castings.Where(c => ids.Contains(c.CharacterId))
             .Join(db.Contacts, c => c.ContactId, c => c.Id, (casting, contact) => new
             {
-                casting.CharacterId, casting.ContactId, casting.Part, contact.Name, IsYou = contact.UserId == userId,
+                casting.CharacterId,
+                casting.ContactId,
+                casting.Part,
+                contact.Name,
+                IsYou = contact.UserId == userId,
             })
             .ToListAsync(ct)).ToLookup(p => p.CharacterId);
         var silent = (await db.SilentParts.Where(s => ids.Contains(s.CharacterId)).ToListAsync(ct)).ToLookup(s => s.LineId, s => s.CharacterId);
