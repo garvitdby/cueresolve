@@ -46,6 +46,7 @@ public static class ProductionEndpoints
         managed.MapDelete("/{productionId:guid}", Delete).WithName("DeleteProduction");
         productions.MapTeamEndpoints();
         productions.MapTaskEndpoints();
+        organization.MapOwnTaskEndpoint();
     }
 
     private static async Task<List<ProductionResponse>> List(ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useOutletContext, useParams, useSearchParams } from 'react-router'
 import { departmentNames, departments, useProduction, type Department } from '../api/productions'
 import { wallNow } from '../api/schedule'
@@ -20,6 +20,7 @@ import { Filter } from '../components/Filter'
 import { LoadError } from '../components/LoadError'
 import { TaskForm } from '../components/TaskForm'
 import { TaskStatusMenu } from '../components/TaskStatusMenu'
+import { useFocusAfterMove } from '../components/useFocusAfterMove'
 import type { CurrentOrganization } from './Organization'
 
 const maxFinishedOnBoard = 20
@@ -32,7 +33,7 @@ export function Tasks() {
   const [params, setParams] = useSearchParams()
   const [open, setOpen] = useState<'add' | Task>()
   const [moved, setMoved] = useState('')
-  const focusNext = useRef<string>(undefined)
+  const focusAfterMove = useFocusAfterMove(data)
   const canManage = canManageTasks(role)
   const today = wallNow(timeZone).slice(0, 10)
 
@@ -67,14 +68,8 @@ export function Tasks() {
     const place = group.findIndex((other) => other.id === task.id)
     const withMenu = (other: Task) => other.id !== task.id && (canManage || other.isYours)
     const neighbour = group.slice(place + 1).find(withMenu) ?? group.slice(0, Math.max(place, 0)).findLast(withMenu)
-    focusNext.current = neighbour ? statusMenuId(neighbour.id) : 'tasks'
+    focusAfterMove(neighbour ? statusMenuId(neighbour.id) : 'tasks')
   }
-  // A menu that moved elsewhere loses the focus. Going on beside its old place keeps the page still.
-  useEffect(() => {
-    const id = focusNext.current
-    focusNext.current = undefined
-    if (id && document.activeElement === document.body) document.getElementById(id)?.focus({ preventScroll: true })
-  }, [data])
   const item = (task: Task) => (
     <TaskItem
       key={task.id}

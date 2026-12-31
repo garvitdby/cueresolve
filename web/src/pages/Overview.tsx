@@ -10,6 +10,7 @@ import { ActivityList } from '../components/ActivityList'
 import { EventDialog } from '../components/EventDialog'
 import { EventList } from '../components/EventList'
 import { LoadError } from '../components/LoadError'
+import { OwnTasks } from '../components/OwnTasks'
 import { ProductionList } from '../components/ProductionList'
 import type { CurrentOrganization } from './Organization'
 
@@ -32,6 +33,7 @@ export function Overview() {
   return (
     <div className="grid gap-10">
       <OwnEvents />
+      <OwnTasks key={id} organizationId={id} timeZone={data.timeZone} />
       <Counts data={data} />
       <NextSteps data={data} role={role} />
       {data.productions > 0 && <CurrentProductions organizationId={id} />}

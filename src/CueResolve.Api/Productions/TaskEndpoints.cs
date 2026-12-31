@@ -29,9 +29,15 @@ public record TaskChangeRequest(TaskRequest From, TaskRequest To);
 
 public record TaskStatusRequest(TaskItemStatus Status);
 
+public record OwnTaskResponse(Guid ProductionId, string ProductionTitle, TaskResponse Task);
+
+/// <param name="HasMore">Whether there are later tasks than these.</param>
+public record OwnTasksResponse(IReadOnlyList<OwnTaskResponse> Tasks, bool HasMore);
+
 public static class TaskEndpoints
 {
     public const int MaxTasks = 500;
+    public const int MaxOwnTasks = 5;
 
     public static void MapTaskEndpoints(this IEndpointRouteBuilder productions)
     {
@@ -46,6 +52,28 @@ public static class TaskEndpoints
         managed.MapPut("/{taskId:guid}", Update).WithName("UpdateTask")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         managed.MapDelete("/{taskId:guid}", Delete).WithName("DeleteTask");
+    }
+
+    public static void MapOwnTaskEndpoint(this IEndpointRouteBuilder organization) =>
+        organization.MapGet("/my-tasks", ListOwn).WithName("GetMyTasks");
+
+    /// <summary>The caller's next unfinished tasks in every current production.</summary>
+    private static async Task<OwnTasksResponse> ListOwn(
+        ClaimsPrincipal user, AppDbContext db, TenantContext tenant, CancellationToken ct)
+    {
+        var userId = user.UserId();
+        var showIds = tenant.Role?.CanManageTasks() == true;
+        var found = await (
+            from t in db.TaskItems
+            join c in db.Contacts on t.ContactId equals c.Id
+            join p in db.Productions on t.ProductionId equals p.Id
+            where c.UserId == userId && t.Status != TaskItemStatus.Done
+                && p.Status != ProductionStatus.Finished && p.Status != ProductionStatus.Cancelled
+            orderby t.DueOn == null, t.DueOn, t.Id
+            select new OwnTaskResponse(p.Id, p.Title, new TaskResponse(
+                t.Id, t.Title, t.Department, t.Status, t.DueOn, t.Note, c.Name, true, showIds ? t.ContactId : null)))
+            .Take(MaxOwnTasks + 1).ToListAsync(ct);
+        return new(found.Take(MaxOwnTasks).ToList(), found.Count > MaxOwnTasks);
     }
 
     /// <summary>Unfinished ones by due date, then finished ones with the latest first.</summary>

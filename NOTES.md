@@ -5,17 +5,16 @@ Updated 2026-12-31. Setup, test and migration commands are in `README.md`.
 ## Done
 - Phases 0 and 1, and Phase 2 slices 1 to 4 (productions, calendar, calls and unavailable dates, repeating events, My schedule, phone calendar link), PRs #1 to #13: live, each slice confirmed by the user, the last on 2026-12-30.
 - Form fix (PR #12, 1a4672b): live 2026-12-30, website version 483d7d7e; checked in a local browser, not separately confirmed by the user.
-- Phase 2 slice 5a, tasks in a production as a list and a board: committed as d06e70b on local branch `phase-2-tasks`; not merged or live. Migration `AddTasks` adds one table. Tried in local headless Edge (1200 px and 375 px, also by keyboard); all six code review findings are fixed.
-- Last tests, 2026-12-30, on slice 5a: unit 105/105, API integration 241/241, web 71/71, lint, build and format (in a clean LF clone) passed locally; CI has not run on it. CI on `main` passed at 8828890.
-- Last live checks, 2026-12-30: `/api/status` reports 8828890 and schema `AddCalendarFeeds`; website version 8ffc17b9 matched the build; signed-out calls to the calendar link endpoints get 401, cross-site and direct API calls 403, a made-up link 404; the Worker's logs leave out the query string, checked with `cf o11y telemetry query`.
+- Phase 2 slice 5a, tasks in a production as a list and a board: PR #14 (b9b0177), live 2026-12-31, website version 18ee654c; confirmed by the user 2026-12-31. Migration `AddTasks` adds one table. Tried in local headless Edge (1200 px and 375 px, also by keyboard); all six code review findings are fixed.
+- Phase 2 slice 5b, "Your tasks" on the Overview: committed on local branch `phase-2-your-tasks`; not pushed, merged or live. No migration. Tried in local headless Edge (1200 px and 375 px, also by keyboard); the one code review finding is fixed.
+- Last tests, 2026-12-31, on slice 5b: unit 105/105, API integration 247/247, web 72/72, lint, build and format (in a clean LF clone) passed locally; after the review fix, which touched only `OwnTasks.tsx`, the web tests, lint, build and browser checks ran again. CI has not run on it; CI on `main` passed at b9b0177.
+- Last live checks, 2026-12-31: `/api/status` reports b9b0177 and schema `AddTasks`; every live website file matched the build; signed-out calls to the five task endpoints get 401, cross-site and direct API calls 403. On 2026-12-30: the same refusals for the calendar link endpoints, a made-up link 404, and the Worker's logs leave out the query string (`cf o11y telemetry query`).
 - Not verified: staying signed in after an API restart on the live site (checked locally only, with a stand-in for Google); the event form's link to Productions when none is in progress (PR #8) has not been seen in a browser.
 
 ## Next
-1. The user approved pushing `phase-2-tasks` and opening a pull request into `main` on 2026-12-31. Wait for CI on it.
-2. Ask before the merge. It redeploys the API and runs `AddTasks` on the live database. Then check `commit` in `/api/status`, CI on `main`, and that signed-out calls to the tasks endpoints get 401.
-3. Ask before the website deploy, then compare the live files with the build. The user then tries 5a signed in, on desktop and phone.
-4. After the user confirms 5a: build 5b, "Your tasks" on the Overview (no migration; details in the slice 5 plan), on a new branch from an updated `main`. It is the last part of Phase 2.
-5. Around 2027-01-07: the user checks Neon's compute hours in its dashboard (asked 2026-12-30). If phone calendars use too much, lengthen the hour in `CalendarFeedCache`.
+1. Ask the user to approve pushing `phase-2-your-tasks` and opening a pull request into `main` (asked 2026-12-31), and wait for CI.
+2. Ask before the merge (it redeploys the API; no migration), then check `commit` in `/api/status`, CI on `main`, and that a signed-out call to `/my-tasks` gets 401. Ask before the website deploy, then compare the live files with the build. The user then tries 5b, which ends Phase 2. Phase 3 (script and prompt book) needs its own plan first.
+3. Around 2027-01-07: the user checks Neon's compute hours in its dashboard (asked 2026-12-30). If phone calendars use too much, lengthen the hour in `CalendarFeedCache`.
 
 ## Open decisions
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
@@ -67,6 +66,7 @@ Updated 2026-12-31. Setup, test and migration commands are in `README.md`.
 - Removing someone's last place in a production deletes their calls to its future events; past calls stay.
 - Cancelling and restoring an event has its own endpoint, so it cannot undo someone else's edit, nor an edit a cancellation. Two people editing the same details still means the last save wins.
 - Tasks: the status has its own endpoint, which the assignee may also use. An edit sends the task as the form opened it (`From`) and as it should be (`To`), and only the differences are applied, so two people editing one task do not undo each other.
+- "Your tasks" shows five at most. `moveOwnTask` updates it at once, so it can be empty while `hasMore` is still true; the page then says the next ones are loading or failed, never that none are left.
 - Leaving a production's whole team unassigns unfinished tasks; finished ones keep the name until reopened.
 - The status menu saves arrow key choices only on Enter or on leaving it, because Windows reports every arrow press in a closed menu as a change.
 - Pages that can hold an open form return the load error only when there is no data; otherwise a failed background refresh closes the form.
@@ -80,7 +80,7 @@ Updated 2026-12-31. Setup, test and migration commands are in `README.md`.
 
 ## Hosting settings
 - **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. On 2026-12-29 the site answered 502 several times before the first good reply, most likely while the API was waking; wait a minute and retry before suspecting the code. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
-- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #13 switched over normally.
+- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #14 switched over normally.
 - For a minute or two after a website deploy, some requests still get the previous version, and new asset paths return the old index.html. Check again before suspecting the deploy.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
 - **Postgres extension:** the calendar needs `btree_gist`; it is installed in production by the `AddSchedule` migration.
