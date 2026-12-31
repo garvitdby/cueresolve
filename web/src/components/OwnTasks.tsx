@@ -33,9 +33,13 @@ export function OwnTasks({ organizationId, timeZone }: { organizationId: string;
       <p role="status" className="sr-only">
         {moved}
       </p>
-      {tasks.length === 0 ? (
-        <p className="mt-3">You have no unfinished tasks.</p>
-      ) : (
+      {tasks.length === 0 && !data?.hasMore && <p className="mt-3">You have no unfinished tasks.</p>}
+      {/* Every task shown was finished before the next ones arrived. */}
+      {tasks.length === 0 && data?.hasMore && isError && (
+        <LoadError message="Your next tasks did not load." onRetry={refetch} />
+      )}
+      {tasks.length === 0 && data?.hasMore && !isError && <p className="mt-3">Loading your next tasks…</p>}
+      {tasks.length > 0 && (
         <ul className="mt-3 divide-y divide-line border-y border-line">
           {tasks.map(({ productionId, productionTitle, task }) => {
             const due = describeDue(task, today)
@@ -59,7 +63,7 @@ export function OwnTasks({ organizationId, timeZone }: { organizationId: string;
           })}
         </ul>
       )}
-      {data?.hasMore && <p className="mt-2 text-ink-soft">You have more tasks. Finish one to see the next, or open a production.</p>}
+      {tasks.length > 0 && data?.hasMore && <p className="mt-2 text-ink-soft">You have more tasks. Finish one to see the next, or open a production.</p>}
     </section>
   )
 }
