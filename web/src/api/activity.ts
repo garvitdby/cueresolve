@@ -45,6 +45,11 @@ const sentences: Record<Activity['action'], (entry: Activity) => string> = {
   EventDeleted: (entry) => `deleted the ${event(entry)}`,
   UnavailabilityAdded: (entry) => `added unavailable dates for ${entry.subject}`,
   UnavailabilityRemoved: (entry) => `removed unavailable dates for ${entry.subject}`,
+  TaskAdded: (entry) => `added the task “${entry.subject}” to ${entry.productionTitle}`,
+  TaskChanged: (entry) => `edited the task “${entry.subject}” in ${entry.productionTitle}`,
+  TaskFinished: (entry) => `finished the task “${entry.subject}” in ${entry.productionTitle}`,
+  TaskReopened: (entry) => `reopened the task “${entry.subject}” in ${entry.productionTitle}`,
+  TaskDeleted: (entry) => `deleted the task “${entry.subject}” from ${entry.productionTitle}`,
 }
 
 /**

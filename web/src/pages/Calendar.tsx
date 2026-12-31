@@ -24,6 +24,7 @@ import {
 import { Button } from '../components/Button'
 import { EventDialog } from '../components/EventDialog'
 import { EventForm } from '../components/EventForm'
+import { Filter } from '../components/Filter'
 import { LoadError } from '../components/LoadError'
 import './Calendar.css'
 import type { CurrentOrganization } from './Organization'
@@ -216,28 +217,5 @@ export function Calendar() {
         <EventDialog organizationId={id} event={open} canEdit={canEdit} onClose={() => setOpen(undefined)} />
       )}
     </section>
-  )
-}
-
-interface FilterProps {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  options: (readonly [string, string])[]
-}
-
-function Filter({ label, value, onChange, options }: FilterProps) {
-  return (
-    <label className="min-w-0 font-semibold">
-      {label}
-      <select value={value} onChange={(event) => onChange(event.target.value)} className="field mt-1 w-full font-normal">
-        <option value="">All</option>
-        {options.map(([option, name]) => (
-          <option key={option} value={option}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
   )
 }

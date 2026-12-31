@@ -175,8 +175,8 @@ export function EditTeamEntry({ organizationId, productionId, entry, onClose }: 
           other department.
         </p>
         <p className="mt-3">
-          If this is their only place in the production, they are also taken off its upcoming events. Adding them back does not
-          call them again. To move them, change the department instead.
+          If this is their only place in the production, they are also taken off its upcoming events, and their unfinished tasks
+          have nobody assigned. Adding them back does not undo that. To move them, change the department instead.
         </p>
       </ConfirmDialog>
     )
@@ -220,7 +220,7 @@ export function EditTeamEntry({ organizationId, productionId, entry, onClose }: 
   )
 }
 
-function DepartmentField({ value, onChange }: { value: Department; onChange: (value: Department) => void }) {
+export function DepartmentField({ value, onChange }: { value: Department; onChange: (value: Department) => void }) {
   return (
     <label className="font-semibold">
       Department
