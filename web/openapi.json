@@ -1976,7 +1976,24 @@
             "description": "No Content"
           },
           "404": {
-            "description": "Not Found"
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -2295,6 +2312,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2764,6 +2791,255 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/productions/{productionId}/cues": {
+      "get": {
+        "tags": [
+          "CueEndpoints"
+        ],
+        "operationId": "ListCues",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CueResponse"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CueEndpoints"
+        ],
+        "operationId": "CreateCue",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/productions/{productionId}/cues/{cueId}": {
+      "put": {
+        "tags": [
+          "CueEndpoints"
+        ],
+        "operationId": "UpdateCue",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CueChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "CueEndpoints"
+        ],
+        "operationId": "DeleteCue",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3944,7 +4220,8 @@
           "ScriptDraftDeleted",
           "PersonCast",
           "PersonUncast",
-          "CastingChanged"
+          "CastingChanged",
+          "CuesChanged"
         ]
       },
       "ActivityPageResponse": {
@@ -4621,6 +4898,134 @@
             "type": "string"
           }
         }
+      },
+      "CueChangeRequest": {
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/CueRequest"
+          },
+          "to": {
+            "$ref": "#/components/schemas/CueRequest"
+          }
+        }
+      },
+      "CuePlace": {
+        "enum": [
+          "Before",
+          "After"
+        ]
+      },
+      "CueRequest": {
+        "required": [
+          "lineId",
+          "type",
+          "number",
+          "place",
+          "word",
+          "standbyNote",
+          "goNote"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "$ref": "#/components/schemas/CueType"
+          },
+          "number": {
+            "type": "number",
+            "format": "double"
+          },
+          "place": {
+            "$ref": "#/components/schemas/CuePlace"
+          },
+          "word": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "standbyNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "goNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CueResponse": {
+        "required": [
+          "id",
+          "lineId",
+          "type",
+          "number",
+          "place",
+          "word",
+          "standbyNote",
+          "goNote"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "$ref": "#/components/schemas/CueType"
+          },
+          "number": {
+            "type": "number",
+            "format": "double"
+          },
+          "place": {
+            "$ref": "#/components/schemas/CuePlace"
+          },
+          "word": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "standbyNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "goNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CueType": {
+        "enum": [
+          "Light",
+          "Sound",
+          "Prop",
+          "Entrance",
+          "Exit",
+          "Other"
+        ]
       },
       "DayOfWeek": {
         "enum": [
@@ -6436,6 +6841,9 @@
     },
     {
       "name": "CastingEndpoints"
+    },
+    {
+      "name": "CueEndpoints"
     },
     {
       "name": "VenueEndpoints"

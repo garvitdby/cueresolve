@@ -8,6 +8,7 @@ import { Availability } from './pages/Availability'
 import { Casting } from './pages/Casting'
 import { Contacts } from './pages/Contacts'
 import { CorrectScript } from './pages/CorrectScript'
+import { Cues } from './pages/Cues'
 import { Home } from './pages/Home'
 import { ImportContacts } from './pages/ImportContacts'
 import { ImportScript } from './pages/ImportScript'
@@ -38,6 +39,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="productions/:productionId" element={<Production />} />
               <Route path="productions/:productionId/tasks" element={<Tasks />} />
               <Route path="productions/:productionId/casting" element={<Casting />} />
+              <Route path="productions/:productionId/cues" element={<Cues />} />
               <Route path="productions/:productionId/script" element={<Script />} />
               <Route path="productions/:productionId/script/import" element={<ImportScript />} />
               <Route path="productions/:productionId/script/versions/:versionId" element={<CorrectScript />} />

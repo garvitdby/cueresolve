@@ -1,5 +1,6 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { api } from './client'
+import { cuesKey } from './cues'
 import type { Role } from './organizations'
 import { productionsKey } from './productions'
 import type { components } from './schema'
@@ -82,6 +83,8 @@ export async function saveEdit(
   queryClient.setQueryData<VersionDetail | null>(queryKey, (detail) => detail && { ...detail, lines: applyEdit(detail.lines, edit) })
   // Waited for, because new and old positions cannot be sorted together.
   if (isOutdated) await queryClient.invalidateQueries({ queryKey })
+  // Splitting a line can move its cues.
+  void queryClient.invalidateQueries({ queryKey: cuesKey(organizationId, productionId) })
   // The page to read it on is loaded again when it is next opened.
   void queryClient.invalidateQueries({ queryKey: scriptKey(organizationId, productionId), exact: true })
 }

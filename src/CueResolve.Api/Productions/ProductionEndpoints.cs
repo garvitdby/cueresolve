@@ -49,6 +49,7 @@ public static class ProductionEndpoints
         productions.MapTaskEndpoints();
         productions.MapScriptEndpoints();
         productions.MapCastingEndpoints();
+        productions.MapCueEndpoints();
         organization.MapOwnTaskEndpoint();
     }
 

@@ -1,18 +1,19 @@
 # Notes
 
-Updated 2026-12-31. Setup, test and migration commands are in `README.md`.
+Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 
 ## Done
 - Phases 0, 1 and 2 (PRs #1 to #15): live; each slice confirmed by the user, the last on 2026-12-31.
 - Phase 3 part 3a, import, correct and read a script: PR #16 (d45b543), live 2026-12-31, website version 3bcaad34; confirmed by the user 2026-12-31 with short test scripts, not a full real one.
-- Phase 3 part 3b, characters, casting and who is in which scene: built on local branch `phase-3-casting`; not pushed, merged or live. Migration `AddCasting` adds three tables. Tried in local headless Edge (1200 px and 375 px, partly by keyboard, and with 120 scenes and 40 speakers). Both code review findings are fixed.
-- Last tests, 2026-12-31, on 3b: API integration 266/266, web 86/86, lint, types and build passed locally. Unit 158/159: `Harmful_files_are_read_quickly` took about 7 seconds against its limit of 5, also on its own, with the laptop on battery; the importer is unchanged since it passed on 3a. CI has not run on 3b.
-- Last live checks, 2026-12-31: `/api/status` reports d45b543 and schema `AddScripts`; every live website file matched the build; signed-out calls to the script endpoints, `/my-tasks` and the five task endpoints get 401, cross-site and direct API calls 403. On 2026-12-30: the same refusals for the calendar link endpoints, a made-up link 404, and the Worker's logs leave out the query string (`cf o11y telemetry query`).
+- Phase 3 part 3b, characters, casting and who is in which scene: PR #17 (c5641fa), live 2027-01-01, website version 03a43fb9; confirmed by the user 2027-01-01. Migration `AddCasting` adds three tables. Tried in local headless Edge (1200 px and 375 px, partly by keyboard, and with 120 scenes and 40 speakers), before the two code review fixes, which only changed the API.
+- Phase 3 part 3c, cues: built on local branch `phase-3-cues`; not pushed, merged or live. Migration `AddCues` adds one table. Tried in local headless Edge (1200 px and 375 px, partly by keyboard, and with 3,000 lines and 429 cues), before the four code review findings were fixed.
+- Last tests, 2027-01-01, on 3c: unit 174/174, API integration 277/277, web 90/90, lint, build and format passed locally; CI has not run on it. `Harmful_files_are_read_quickly` took 7 seconds against its limit of 5 on 2026-12-31 with the laptop on battery, and passes again.
+- Last live checks, 2027-01-01: `/api/status` reports c5641fa and schema `AddCasting`; every live website file matched the build; signed-out calls to the casting endpoints get 401, cross-site and direct API calls 403. On 2026-12-31: the same for the script endpoints, `/my-tasks` and the five task endpoints. On 2026-12-30: the same refusals for the calendar link endpoints, a made-up link 404, and the Worker's logs leave out the query string (`cf o11y telemetry query`).
 - Not verified: staying signed in after an API restart on the live site (checked locally only, with a stand-in for Google); the event form's link to Productions when none is in progress (PR #8) has not been seen in a browser.
 
 ## Next
-1. Ask before pushing `phase-3-casting` and opening a pull request into `main`; wait for CI, and look at the timing test there. Ask before the merge (it redeploys the API and runs `AddCasting` on the live database), then check `commit` in `/api/status`. Ask before the website deploy. The user then tries 3b.
-2. After the user confirms 3b: 3c (cues), then 3d and 3e, as in the Phase 3 plan.
+1. Ask before pushing `phase-3-cues` and opening a pull request into `main`; wait for CI. Ask before the merge (it redeploys the API and runs `AddCues` on the live database), then check `commit` in `/api/status`. Ask before the website deploy. The user then tries 3c.
+2. After the user confirms 3c: 3d (new versions keep the cues), then 3e, as in the Phase 3 plan. Until 3d, publishing a new version is refused while the published script has cues.
 3. Around 2027-01-07: the user checks Neon's compute hours in its dashboard (asked 2026-12-30). If phone calendars use too much, lengthen the hour in `CalendarFeedCache`.
 
 ## Open decisions
@@ -74,6 +75,8 @@ Updated 2026-12-31. Setup, test and migration commands are in `README.md`.
 - Casting: a `Character` row exists only when there is something to store; everyone who speaks in the published script is a character anyway, matched by name without regard to capitals. So nothing has to be kept in step when lines change, except that renaming a speaker in the published script calls `CastingEndpoints.FollowRename`.
 - A silent part hangs on the scene's heading line. Publishing copies them to the scenes with the same act and heading (`PlayScenes.Match`); 3d may want to match more closely.
 - The warning about one person in two parts of a scene counts only main parts, not understudies.
+- Cues hang on a line of the published script and are always reached through it. Whatever changes lines must keep them in place: a split moves them (`CueEndpoints.FollowSplit`), and deleting or joining is refused where a cue would be lost or shifted. The database would delete them with the line, so the check comes first.
+- The server sends cues by number; only the web app knows the show order (`inShowOrder`), because it already has the script.
 - `Dialog` closes in a layout effect, or the focus does not go back to what opened it. It also reopens itself when the browser forces it shut (Edge does on a second Escape), so a form that is saving is never hidden.
 - Leaving a production's whole team unassigns unfinished tasks; finished ones keep the name until reopened.
 - The status menu saves arrow key choices only on Enter or on leaving it, because Windows reports every arrow press in a closed menu as a change.
@@ -87,7 +90,7 @@ Updated 2026-12-31. Setup, test and migration commands are in `README.md`.
 
 ## Hosting settings
 - **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. On 2026-12-29 the site answered 502 several times before the first good reply, most likely while the API was waking; wait a minute and retry before suspecting the code. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
-- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #16 switched over normally.
+- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #17 switched over normally.
 - For a minute or two after a website deploy, some requests still get the previous version, and new asset paths return the old index.html. Check again before suspecting the deploy.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
 - **Postgres extension:** the calendar needs `btree_gist`; it is installed in production by the `AddSchedule` migration.

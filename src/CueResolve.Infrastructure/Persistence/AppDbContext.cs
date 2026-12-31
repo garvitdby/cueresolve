@@ -32,6 +32,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
     public DbSet<Character> Characters => Set<Character>();
     public DbSet<Casting> Castings => Set<Casting>();
     public DbSet<SilentPart> SilentParts => Set<SilentPart>();
+    public DbSet<Cue> Cues => Set<Cue>();
     public DbSet<Venue> Venues => Set<Venue>();
     public DbSet<ScheduledEvent> ScheduledEvents => Set<ScheduledEvent>();
     public DbSet<EventCall> EventCalls => Set<EventCall>();
@@ -145,6 +146,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
             part.HasIndex(p => new { p.LineId, p.CharacterId }).IsUnique();
             part.HasOne<Character>().WithMany().HasForeignKey(p => p.CharacterId).OnDelete(DeleteBehavior.Cascade);
             part.HasOne<ScriptLine>().WithMany().HasForeignKey(p => p.LineId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Cue>(cue =>
+        {
+            cue.Property(c => c.Type).HasConversion<string>().HasMaxLength(32);
+            cue.Property(c => c.Place).HasConversion<string>().HasMaxLength(32);
+            cue.Property(c => c.Number).HasPrecision(6, 2);
+            cue.Property(c => c.Word).HasMaxLength(Cue.WordMaxLength);
+            cue.Property(c => c.StandbyNote).HasMaxLength(Cue.NoteMaxLength);
+            cue.Property(c => c.GoNote).HasMaxLength(Cue.NoteMaxLength);
+            cue.HasIndex(c => new { c.VersionId, c.Type, c.Number }).IsUnique();
+            cue.HasOne<ScriptVersion>().WithMany().HasForeignKey(c => c.VersionId).OnDelete(DeleteBehavior.Cascade);
+            // Deleting a line that has cues is refused before it gets here. This is for whole versions.
+            cue.HasOne<ScriptLine>().WithMany().HasForeignKey(c => c.LineId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Venue>(venue =>

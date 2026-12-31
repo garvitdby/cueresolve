@@ -47,10 +47,11 @@ public enum ActivityAction
     PersonCast,
     PersonUncast,
     CastingChanged,
+    CuesChanged,
 }
 
 /// <summary>One thing a member did. It must never hold a phone number, email, private note or invite token,
-/// nor when or why someone is unavailable, nor text from a script.</summary>
+/// nor when or why someone is unavailable, nor text from a script or its cues.</summary>
 public class ActivityEntry : ITenantOwned
 {
     public const int YearsKept = 1;
