@@ -19,6 +19,13 @@ export function Dialog({ title, children, onClose }: { title: string; children: 
         event.preventDefault()
         onClose()
       }}
+      // Browsers close it on a second Escape whatever the page says. Whether it goes is up to the form, which may be saving.
+      onClose={() => {
+        const dialog = ref.current
+        if (!dialog || dialog.open) return
+        dialog.showModal()
+        onClose()
+      }}
       className="m-auto w-[calc(100%-2.5rem)] max-w-md rounded bg-sheet p-6 text-ink backdrop:bg-ink/60"
     >
       <h2 id={titleId} className="text-xl font-bold break-words">
