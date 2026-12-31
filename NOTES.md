@@ -1,21 +1,22 @@
 # Notes
 
-Updated 2026-12-31. Setup, test and migration commands are in `README.md`.
+Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 
 ## Done
 - Phases 0, 1 and 2 (PRs #1 to #15): live; each slice confirmed by the user, the last on 2026-12-31.
 - Phase 3 part 3a, import, correct and read a script: PR #16 (d45b543), live 2026-12-31, website version 3bcaad34; confirmed by the user 2026-12-31 with short test scripts, not a full real one.
-- Phase 3 part 3b, characters, casting and who is in which scene: built on local branch `phase-3-casting`; not pushed, merged or live. Migration `AddCasting` adds three tables. Tried in local headless Edge (1200 px and 375 px, partly by keyboard, and with 120 scenes and 40 speakers). Both code review findings are fixed.
-- Last tests, 2026-12-31, on 3b: API integration 266/266, web 86/86, lint, types and build passed locally. Unit 158/159: `Harmful_files_are_read_quickly` took about 7 seconds against its limit of 5, also on its own, with the laptop on battery; the importer is unchanged since it passed on 3a. CI has not run on 3b.
-- Last live checks, 2026-12-31: `/api/status` reports d45b543 and schema `AddScripts`; every live website file matched the build; signed-out calls to the script endpoints, `/my-tasks` and the five task endpoints get 401, cross-site and direct API calls 403. On 2026-12-30: the same refusals for the calendar link endpoints, a made-up link 404, and the Worker's logs leave out the query string (`cf o11y telemetry query`).
+- Phase 3 part 3b, characters, casting and who is in which scene: PR #17 (c5641fa), live 2027-01-01, website version 03a43fb9; not yet confirmed by the user. Migration `AddCasting` adds three tables. Tried in local headless Edge (1200 px and 375 px, partly by keyboard, and with 120 scenes and 40 speakers), before the two code review fixes, which only changed the API.
+- Last tests, on 3b: unit 159/159 and API integration 266/266 passed in CI on PR #17, web 86/86 locally; CI on `main` passed at c5641fa. On this laptop on battery, `Harmful_files_are_read_quickly` took about 7 seconds against its limit of 5; CI passes it.
+- Last live checks, 2027-01-01: `/api/status` reports c5641fa and schema `AddCasting`; every live website file matched the build; signed-out calls to the casting endpoints get 401, cross-site and direct API calls 403. On 2026-12-31: the same for the script endpoints, `/my-tasks` and the five task endpoints. On 2026-12-30: the same refusals for the calendar link endpoints, a made-up link 404, and the Worker's logs leave out the query string (`cf o11y telemetry query`).
 - Not verified: staying signed in after an API restart on the live site (checked locally only, with a stand-in for Google); the event form's link to Productions when none is in progress (PR #8) has not been seen in a browser.
 
 ## Next
-1. Ask before pushing `phase-3-casting` and opening a pull request into `main`; wait for CI, and look at the timing test there. Ask before the merge (it redeploys the API and runs `AddCasting` on the live database), then check `commit` in `/api/status`. Ask before the website deploy. The user then tries 3b.
-2. After the user confirms 3b: 3c (cues), then 3d and 3e, as in the Phase 3 plan.
+1. Wait for the user to confirm 3b after trying it signed in, on desktop and phone. Fix what they report first.
+2. After the user confirms 3b: 3c (cues) on the local branch `phase-3-cues`, which so far holds only this notes update; then 3d and 3e, as in the Phase 3 plan.
 3. Around 2027-01-07: the user checks Neon's compute hours in its dashboard (asked 2026-12-30). If phone calendars use too much, lengthen the hour in `CalendarFeedCache`.
 
 ## Open decisions
+- Does casting (3b) work properly? Asked 2027-01-01, not answered; building 3c waits for a yes.
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
 
 ## Decisions made in chat
@@ -87,7 +88,7 @@ Updated 2026-12-31. Setup, test and migration commands are in `README.md`.
 
 ## Hosting settings
 - **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. On 2026-12-29 the site answered 502 several times before the first good reply, most likely while the API was waking; wait a minute and retry before suspecting the code. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
-- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #16 switched over normally.
+- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #17 switched over normally.
 - For a minute or two after a website deploy, some requests still get the previous version, and new asset paths return the old index.html. Check again before suspecting the deploy.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
 - **Postgres extension:** the calendar needs `btree_gist`; it is installed in production by the `AddSchedule` migration.
