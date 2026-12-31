@@ -40,6 +40,10 @@ public static class OrganizationRoleRules
     public static bool CanManageTasks(this OrganizationRole role) =>
         role.CanManageProductions() || role == OrganizationRole.StageManager;
 
+    /// <summary>Importing and correcting scripts, and seeing drafts. Every member reads the published one.</summary>
+    public static bool CanManageScripts(this OrganizationRole role) =>
+        role.CanManageProductions() || role == OrganizationRole.StageManager;
+
     /// <summary>Entries name contacts, which most roles may not see.</summary>
     public static bool CanViewActivity(this OrganizationRole role) =>
         role is OrganizationRole.Admin or OrganizationRole.ProductionManager;

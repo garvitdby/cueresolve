@@ -7,6 +7,7 @@ using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Organizations;
 using CueResolve.Domain.Productions;
 using CueResolve.Domain.Scheduling;
+using CueResolve.Domain.Scripts;
 using CueResolve.Infrastructure.Identity;
 using CueResolve.Infrastructure.Tenancy;
 
@@ -26,6 +27,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
     public DbSet<Production> Productions => Set<Production>();
     public DbSet<ProductionMember> ProductionMembers => Set<ProductionMember>();
     public DbSet<TaskItem> TaskItems => Set<TaskItem>();
+    public DbSet<ScriptVersion> ScriptVersions => Set<ScriptVersion>();
+    public DbSet<ScriptLine> ScriptLines => Set<ScriptLine>();
     public DbSet<Venue> Venues => Set<Venue>();
     public DbSet<ScheduledEvent> ScheduledEvents => Set<ScheduledEvent>();
     public DbSet<EventCall> EventCalls => Set<EventCall>();
@@ -98,6 +101,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
             task.Property(t => t.Status).HasConversion<string>().HasMaxLength(32);
             task.HasOne<Production>().WithMany().HasForeignKey(t => t.ProductionId).OnDelete(DeleteBehavior.Cascade);
             task.HasOne<Contact>().WithMany().HasForeignKey(t => t.ContactId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<ScriptVersion>(version =>
+        {
+            version.Property(v => v.Name).HasMaxLength(ScriptVersion.NameMaxLength);
+            version.Property(v => v.Status).HasConversion<string>().HasMaxLength(32);
+            // One draft and one current version, but any number of replaced ones.
+            version.HasIndex(v => new { v.ProductionId, v.Status }).IsUnique().HasFilter("\"Status\" <> 'Replaced'");
+            version.HasOne<Production>().WithMany().HasForeignKey(v => v.ProductionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ScriptLine>(line =>
+        {
+            line.Property(l => l.Kind).HasConversion<string>().HasMaxLength(32);
+            line.Property(l => l.Text).HasMaxLength(ScriptLine.TextMaxLength);
+            line.Property(l => l.Speaker).HasMaxLength(ScriptLine.SpeakerMaxLength);
+            line.HasIndex(l => new { l.VersionId, l.Position });
+            line.HasOne<ScriptVersion>().WithMany().HasForeignKey(l => l.VersionId).OnDelete(DeleteBehavior.Cascade);
+            line.ToTable(t => t.HasCheckConstraint("CK_ScriptLines_Speaker", "(\"Kind\" = 'Speech') = (\"Speaker\" IS NOT NULL)"));
         });
 
         builder.Entity<Venue>(venue =>

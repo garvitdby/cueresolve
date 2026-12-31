@@ -16,6 +16,7 @@ import { EventDialog } from '../components/EventDialog'
 import { EventForm } from '../components/EventForm'
 import { EventList } from '../components/EventList'
 import { LoadError } from '../components/LoadError'
+import { NoProduction } from '../components/NoProduction'
 import { ProductionForm } from '../components/ProductionForm'
 import { AddToTeam, EditTeamEntry } from '../components/TeamForm'
 import type { CurrentOrganization } from './Organization'
@@ -29,20 +30,7 @@ export function Production() {
 
   if (isError && !data) return <LoadError message="This production did not load." onRetry={refetch} />
   if (data === undefined) return <p role="status">Loading production…</p>
-  if (data === null) {
-    return (
-      <>
-        <h2 className="text-xl font-bold">This production does not exist</h2>
-        <p className="mt-3">
-          It may have been deleted.{' '}
-          <Link to=".." relative="path" className="text-cue underline underline-offset-4">
-            See all productions
-          </Link>
-          .
-        </p>
-      </>
-    )
-  }
+  if (data === null) return <NoProduction organizationId={id} />
 
   const { production, team, openTasks } = data
   const editsTeam = canManageTeams(role)
@@ -69,6 +57,15 @@ export function Production() {
       </section>
 
       <Upcoming productionId={production.id} />
+
+      <section aria-labelledby="script">
+        <h3 id="script" className="text-xl font-bold">
+          Script
+        </h3>
+        <Link to="script" className="inline-flex min-h-11 items-center text-cue underline underline-offset-4">
+          Open the script
+        </Link>
+      </section>
 
       <section aria-labelledby="tasks">
         <h3 id="tasks" className="text-xl font-bold">

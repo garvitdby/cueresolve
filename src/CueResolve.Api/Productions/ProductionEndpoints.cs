@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using CueResolve.Api.Activity;
 using CueResolve.Api.Organizations;
+using CueResolve.Api.Scripts;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Organizations;
@@ -46,6 +47,7 @@ public static class ProductionEndpoints
         managed.MapDelete("/{productionId:guid}", Delete).WithName("DeleteProduction");
         productions.MapTeamEndpoints();
         productions.MapTaskEndpoints();
+        productions.MapScriptEndpoints();
         organization.MapOwnTaskEndpoint();
     }
 

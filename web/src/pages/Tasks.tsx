@@ -18,6 +18,7 @@ import {
 import { Button } from '../components/Button'
 import { Filter } from '../components/Filter'
 import { LoadError } from '../components/LoadError'
+import { NoProduction } from '../components/NoProduction'
 import { TaskForm } from '../components/TaskForm'
 import { TaskStatusMenu } from '../components/TaskStatusMenu'
 import { useFocusAfterMove } from '../components/useFocusAfterMove'
@@ -83,20 +84,7 @@ export function Tasks() {
     />
   )
 
-  if (production.data === null) {
-    return (
-      <>
-        <h2 className="text-xl font-bold">This production does not exist</h2>
-        <p className="mt-3">
-          It may have been deleted.{' '}
-          <Link to={`/orgs/${id}/productions`} className="text-cue underline underline-offset-4">
-            See all productions
-          </Link>
-          .
-        </p>
-      </>
-    )
-  }
+  if (production.data === null) return <NoProduction organizationId={id} />
 
   return (
     <section aria-labelledby="tasks">
