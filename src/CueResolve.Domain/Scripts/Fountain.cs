@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace CueResolve.Domain.Scripts;
@@ -8,7 +9,7 @@ internal static partial class Fountain
     public static void Read(string text, ScriptLines script)
     {
         // Left out before splitting, because both can run over several lines.
-        var lines = ScriptReader.Split(LeftOut().Replace(text, ""));
+        var lines = ScriptReader.Split(Without(Without(text, "/*", "*/"), "[[", "]]"));
         var i = 0;
         if (lines.Count > 0 && TitlePage().IsMatch(lines[0]))
             while (i < lines.Count && lines[i].Length > 0) i++;
@@ -50,16 +51,29 @@ internal static partial class Fountain
     {
         if (line[0] is '!' or '>' or '~') return null;
         var isForced = line[0] == '@';
-        var (name, how) = SpeakerName.Split(line.TrimStart('@').TrimEnd('^', ' '));
+        var (name, how, rest) = SpeakerName.Split(line.TrimStart('@').TrimEnd('^', ' '));
+        if (rest.Length > 0) return null;
         if (!isForced && !SpeakerName.IsInCapitals(name)) return null;
         return SpeakerName.IsPossible(name) ? (name, how) : null;
+    }
+
+    /// <summary>Goes through the text once. A pattern would start over at every opening mark, which a harmful file could exploit.</summary>
+    private static string Without(string text, string open, string close)
+    {
+        var kept = new StringBuilder();
+        var from = 0;
+        while (text.IndexOf(open, from, StringComparison.Ordinal) is var start and >= 0
+            && text.IndexOf(close, start + open.Length, StringComparison.Ordinal) is var end and >= 0)
+        {
+            kept.Append(text, from, start - from);
+            from = end + close.Length;
+        }
+        return kept.Append(text, from, text.Length - from).ToString();
     }
 
     /// <summary>Without the marks for bold, italics and underlining.</summary>
     private static string Plain(string text) => Emphasis().Replace(text, "$2").Trim();
 
-    [GeneratedRegex(@"/\*.*?\*/|\[\[.*?\]\]", RegexOptions.Singleline)]
-    private static partial Regex LeftOut();
     [GeneratedRegex(@"^(title|credit|author|authors|source|notes|draft date|date|contact|copyright)\s*:", RegexOptions.IgnoreCase)]
     private static partial Regex TitlePage();
     [GeneratedRegex(@"^(int|ext|est|i/e|int\.?/ext)[. ]", RegexOptions.IgnoreCase)]

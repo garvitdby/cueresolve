@@ -31,10 +31,16 @@ export function RenameSpeaker({ organizationId, productionId, versionId, speaker
       onClose()
     },
   })
+  // Closing while it is being saved would let the answer close the next form.
+  const close = () => {
+    if (rename.isPending) return
+    if (rename.isError) void queryClient.invalidateQueries({ queryKey: scriptKey(organizationId, productionId) })
+    onClose()
+  }
   const joins = to.trim() !== from && speakers.includes(to.trim())
 
   return (
-    <Dialog title="Rename a speaker" onClose={onClose}>
+    <Dialog title="Rename a speaker" onClose={close}>
       <form
         className="mt-4 grid gap-4"
         onSubmit={(event) => {
@@ -68,7 +74,7 @@ export function RenameSpeaker({ organizationId, productionId, versionId, speaker
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-3">
-          <Button look="secondary" onClick={onClose}>
+          <Button look="secondary" onClick={close} disabled={rename.isPending}>
             Cancel
           </Button>
           <Button type="submit" disabled={rename.isPending}>

@@ -64,7 +64,12 @@ internal class ScriptLines(IEnumerable<string> notNames)
         (_hasSpoken, _how) = (false, how);
     }
 
-    public void AddHow(string how) => _how = _how is null ? how : $"{_how} {how}";
+    public void AddHow(string how)
+    {
+        // A file of nothing but these would otherwise build one ever longer text.
+        if (_how?.Length > ScriptLine.TextMaxLength) Say(how);
+        else _how = _how is null ? how : $"{_how} {how}";
+    }
 
     public void Say(string text)
     {
@@ -83,14 +88,17 @@ internal class ScriptLines(IEnumerable<string> notNames)
 
     private static IEnumerable<string> Parts(string text)
     {
-        while (text.Length > ScriptLine.TextMaxLength)
+        var start = 0;
+        while (text.Length - start > ScriptLine.TextMaxLength)
         {
-            var space = text.LastIndexOf(' ', ScriptLine.TextMaxLength - 1);
+            var last = start + ScriptLine.TextMaxLength - 1;
+            var space = text.LastIndexOf(' ', last, ScriptLine.TextMaxLength - 1);
             // Never between the two halves of one character.
-            var end = space > 0 ? space : ScriptLine.TextMaxLength - (char.IsHighSurrogate(text[ScriptLine.TextMaxLength - 1]) ? 1 : 0);
-            yield return text[..end];
-            text = text[end..].Trim();
+            var end = space > 0 ? space : char.IsHighSurrogate(text[last]) ? last : last + 1;
+            yield return text[start..end];
+            start = end;
+            while (start < text.Length && text[start] == ' ') start++;
         }
-        if (text.Length > 0) yield return text;
+        if (start < text.Length) yield return text[start..];
     }
 }

@@ -149,6 +149,78 @@ public class ScriptReaderTests
     }
 
     [Fact]
+    public void Brackets_inside_a_speech_do_not_hide_its_speaker()
+    {
+        Same(Read("Ram: Come.\nSita: No (she turns) never.\nमहंत : बच्चा (हँसकर) चलो\nRam (to her: softly): Oh."),
+            new(Speech, "Come.", "Ram"), new(Speech, "No (she turns) never.", "Sita"), new(Speech, "बच्चा (हँसकर) चलो", "महंत"),
+            new(Speech, "(to her: softly) Oh.", "Ram"));
+    }
+
+    [Theory]
+    [InlineData("RAM\nHello.\n\nRAM (laughing) Come here at once.\nNow.", "play.txt")]
+    [InlineData("RAM\nHello.\n\nRAM (CONT'D) (laughing)\nCome here at once.\nNow.", "play.txt")]
+    [InlineData("RAM\nHello.\n\nRAM (laughing\nCome here at once.\nNow.", "play.txt")]
+    [InlineData("RAM\nHello.\n\nRAM (laughing) Come here at once.\nNow.", "play.fountain")]
+    public void No_words_after_a_name_are_lost(string text, string file)
+    {
+        var all = string.Join(' ', Read(text, file).Lines.Select(l => $"{l.Speaker} {l.Text}"));
+        foreach (var word in new[] { "Hello.", "(laughing", "Come here at once.", "Now." }) Assert.Contains(word, all);
+    }
+
+    [Fact]
+    public void Titles_belong_to_the_name()
+    {
+        Assert.Equal(["MR. SMITH", "MR. JONES", "MR. SMITH", "MR. JONES"],
+            Read("MR. SMITH\nGood day.\n\nMR. JONES\nHello.\n\nMR. SMITH\nBye.\n\nMR. JONES\nBye.").Lines.Select(l => l.Speaker));
+        Assert.Equal(["DR. RAO", "J. SMITH", "DR. RAO", "J. SMITH"],
+            Read("DR. RAO. Yes.\nJ. SMITH. No.\nDR. RAO. Why?\nJ. SMITH. Well.").Lines.Select(l => l.Speaker));
+    }
+
+    [Fact]
+    public void Colons_inside_words_and_times_do_not_start_a_speech()
+    {
+        Assert.All(Read("Ram: Listen.\nदु:ख मत करो\nमुझे दु:ख है\nफिर दु:ख मत करो\nAt 10:30 we leave\nतथा:वह").Lines, l => Assert.Equal("Ram", l.Speaker));
+        // Without spaces a name is still found when it comes back.
+        Assert.Equal(["राम", "श्याम", "राम", "श्याम"], Read("राम:चलो\nश्याम: हाँ\nराम :कहाँ\nश्याम:घर").Lines.Select(l => l.Speaker));
+    }
+
+    [Fact]
+    public void A_title_page_does_not_hide_that_every_line_is_followed_by_a_blank_one()
+    {
+        var speeches = string.Concat(Enumerable.Repeat("\n\nRAM\n\nWhere?\n\nSHYAM\n\nHome.", 6));
+        Assert.Equal(12, Read("My play\nby someone" + speeches).Lines.Count(l => l.Kind == Speech));
+    }
+
+    [Fact]
+    public void A_forgotten_closing_bracket_does_not_swallow_the_speeches_after_it()
+    {
+        Same(Read("Ram: Go.\n(He leaves\nSita: Wait.\nRam: No.\n(They stop\nScene 2\nSita: Oh."),
+            new(Speech, "Go.", "Ram"), new(Direction, "(He leaves"), new(Speech, "Wait.", "Sita"), new(Speech, "No.", "Ram"),
+            new(Direction, "(They stop"), new(Scene, "Scene 2"), new(Speech, "Oh.", "Sita"));
+    }
+
+    [Fact]
+    public void Harmful_files_are_read_quickly()
+    {
+        const int size = 2_000_000;
+        string Repeat(string text) => string.Concat(Enumerable.Repeat(text, size / text.Length));
+        var files = new[]
+        {
+            ("a.fountain", Repeat("[")), ("a.fountain", Repeat("/*")), ("a.fountain", Repeat("*a_")), ("a.fountain", "@A\n" + Repeat("(a)\n")),
+            ("a.txt", Repeat("(")), ("a.txt", Repeat("A: ")), ("a.txt", Repeat("x")), ("a.txt", Repeat("A\n")), ("a.txt", Repeat("()")), ("a.txt", Repeat(". ")),
+            ("a.fdx", "<FinalDraft><Content>" + Repeat("<Paragraph>")),
+            ("a.fdx", "<FinalDraft><Content><Paragraph Type='Character'><Text>A</Text></Paragraph>" + Repeat("<Paragraph Type='Parenthetical'><Text>(a)</Text></Paragraph>") + "</Content></FinalDraft>"),
+        };
+        foreach (var (name, text) in files)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Read(text, name);
+            // Far more than it needs, so a busy computer does not fail this. The bad cases took minutes.
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"{name} {text[..30]}: {watch.Elapsed}");
+        }
+    }
+
+    [Fact]
     public void Fountain_files()
     {
         Same(Read("""

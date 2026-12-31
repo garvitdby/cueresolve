@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { api } from '../api/client'
 import { failure } from '../api/organizations'
-import { lineKindNames, lineKinds, saveEdit, type ScriptEdit, type ScriptLine, type ScriptLineKind } from '../api/scripts'
+import { lineKindNames, lineKinds, saveEdit, versionKey, type ScriptEdit, type ScriptLine, type ScriptLineKind } from '../api/scripts'
 import { Button } from './Button'
 import { Dialog } from './Dialog'
 
@@ -13,14 +13,14 @@ interface Props {
   /** The line to change, or the one a new line goes after. */
   line: ScriptLine
   isNew: boolean
-  hasNext: boolean
+  next: ScriptLine | undefined
   speakers: string[]
   onAddAfter: () => void
   onDeleted: () => void
   onClose: () => void
 }
 
-export function ScriptLineForm({ organizationId, productionId, versionId, line, isNew, hasNext, speakers, onAddAfter, onDeleted, onClose }: Props) {
+export function ScriptLineForm({ organizationId, productionId, versionId, line, isNew, next, speakers, onAddAfter, onDeleted, onClose }: Props) {
   const queryClient = useQueryClient()
   const listId = useId()
   const [kind, setKind] = useState<ScriptLineKind>(isNew ? 'Speech' : line.kind)
@@ -60,15 +60,23 @@ export function ScriptLineForm({ organizationId, productionId, versionId, line, 
       else onClose()
     },
   })
+  // Closing while it is being saved would let the answer close the next form.
+  const close = () => {
+    if (save.isPending) return
+    // What is shown may be out of date, which is often why it failed.
+    if (save.isError) void queryClient.invalidateQueries({ queryKey: versionKey(organizationId, productionId, versionId) })
+    onClose()
+  }
+  const canJoin = next?.kind === line.kind && next.speaker === line.speaker
   const isUnchanged = !isNew && kind === line.kind && text === line.text && speaker === (line.speaker ?? '')
 
   return (
-    <Dialog title={isNew ? 'Add a line' : 'Correct this line'} onClose={onClose}>
+    <Dialog title={isNew ? 'Add a line' : 'Correct this line'} onClose={close}>
       <form
         className="mt-4 grid gap-4"
         onSubmit={(event) => {
           event.preventDefault()
-          if (isUnchanged) onClose()
+          if (isUnchanged) close()
           else save.mutate('save')
         }}
       >
@@ -125,7 +133,7 @@ export function ScriptLineForm({ organizationId, productionId, versionId, line, 
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-3">
-          <Button look="secondary" onClick={onClose}>
+          <Button look="secondary" onClick={close} disabled={save.isPending}>
             Cancel
           </Button>
           <Button type="submit" disabled={save.isPending}>
@@ -135,11 +143,11 @@ export function ScriptLineForm({ organizationId, productionId, versionId, line, 
       </form>
       {!isNew && (
         <div className="mt-5 flex flex-wrap gap-x-5 border-t border-line pt-3 *:min-h-11 *:font-semibold *:underline *:underline-offset-4">
-          <button type="button" onClick={onAddAfter} className="text-cue">
+          <button type="button" onClick={onAddAfter} disabled={save.isPending} className="text-cue">
             Add a line after this
           </button>
           {/* These use the saved line, so typing would be lost. */}
-          {isUnchanged && hasNext && (
+          {isUnchanged && canJoin && (
             <button type="button" onClick={() => save.mutate('join')} disabled={save.isPending} className="text-cue">
               Join with the next line
             </button>

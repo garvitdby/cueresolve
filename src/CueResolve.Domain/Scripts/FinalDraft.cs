@@ -6,6 +6,9 @@ namespace CueResolve.Domain.Scripts;
 /// <summary>Reads .fdx files, which are XML.</summary>
 internal static class FinalDraft
 {
+    /// <summary>Real files stay far below this. Deep nesting would make reading very slow.</summary>
+    private const int MaxDepth = 50;
+
     // The file comes from anyone, so nothing in it may be looked up or expanded.
     private static readonly XmlReaderSettings Settings = new() { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
 
@@ -15,7 +18,11 @@ internal static class FinalDraft
         XElement? content;
         try
         {
-            using var reader = XmlReader.Create(new StringReader(text.TrimStart('\uFEFF', ' ', '\r', '\n', '\t')), Settings);
+            text = text.TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
+            using (var check = XmlReader.Create(new StringReader(text), Settings))
+                while (check.Read())
+                    if (check.Depth > MaxDepth) return "This is not a Final Draft script.";
+            using var reader = XmlReader.Create(new StringReader(text), Settings);
             content = XDocument.Load(reader).Root?.Element("Content");
         }
         catch (XmlException)
@@ -37,10 +44,11 @@ internal static class FinalDraft
 
     private static void Add(string type, string line, ScriptLines script)
     {
-        if (type == "Character" && SpeakerName.Split(line) is var (name, how)
+        if (type == "Character" && SpeakerName.Split(line) is var (name, how, rest)
             && name.Length is > 0 and <= ScriptLine.SpeakerMaxLength && script.IsAllowed(name))
         {
             script.StartSpeech(name, how);
+            if (rest.Length > 0) script.AddHow(rest);
             return;
         }
         if (script.IsInSpeech && type == "Parenthetical")

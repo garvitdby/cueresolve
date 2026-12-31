@@ -269,10 +269,11 @@ public static class ScriptEndpoints
         {
             var line = await FindLine(db, versionId, lineId, ct);
             if (line is null) return LineGone();
+            // It may have been split or joined, and then this text would double or lose words.
+            if (to.Text != from.Text && line.Text != from.Text) return ChangedMeanwhile();
             if (to.Kind != from.Kind) line.Kind = to.Kind;
             if (to.Speaker != from.Speaker || to.Kind != from.Kind) line.Speaker = speaker;
-            if (line.Kind == ScriptLineKind.Speech != line.Speaker is not null)
-                return TypedResults.Problem("Someone else changed this line. Close it and look again.", statusCode: 409);
+            if (line.Kind == ScriptLineKind.Speech != line.Speaker is not null) return ChangedMeanwhile();
 
             var (added, isRenumbered) = (new List<ScriptLineResponse>(), false);
             if (to.Text != from.Text)
@@ -316,6 +317,8 @@ public static class ScriptEndpoints
             var next = await db.ScriptLines.Where(l => l.VersionId == versionId && l.Position > line.Position)
                 .OrderBy(l => l.Position).FirstOrDefaultAsync(ct);
             if (next is null) return TypedResults.Problem("There is no line after this one.", statusCode: 409);
+            if (next.Kind != line.Kind || next.Speaker != line.Speaker)
+                return TypedResults.Problem("Only lines of the same kind and speaker can be joined.", statusCode: 409);
             var text = $"{line.Text} {next.Text}";
             if (text.Length > ScriptLine.TextMaxLength) return TypedResults.Problem("Together these lines are too long.", statusCode: 409);
             line.Text = text;
@@ -446,6 +449,9 @@ public static class ScriptEndpoints
     private static readonly string InvalidSpeaker = $"Enter a speaker's name of up to {ScriptLine.SpeakerMaxLength} characters.";
 
     private static ProblemHttpResult LineGone() => TypedResults.Problem("This line no longer exists.", statusCode: 404);
+
+    private static ProblemHttpResult ChangedMeanwhile() =>
+        TypedResults.Problem("Someone else changed this line. Close it and look again.", statusCode: 409);
 
     private static ProblemHttpResult Full() => TypedResults.Problem($"A script can have up to {ScriptReader.MaxLines} lines.", statusCode: 409);
 

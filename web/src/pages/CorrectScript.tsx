@@ -188,7 +188,7 @@ export function CorrectScript() {
           versionId={versionId}
           line={open.line}
           isNew={open.isNew}
-          hasNext={lines.at(-1)?.id !== open.line.id}
+          next={lines[lines.findIndex(({ id }) => id === open.line.id) + 1]}
           speakers={speakers}
           onAddAfter={() => setOpen({ line: open.line, isNew: true })}
           onDeleted={() => {

@@ -25,7 +25,7 @@ export const canManageScripts = (role: Role) => role === 'Admin' || role === 'Pr
 const staleTime = 5 * 60_000
 
 export const scriptKey = (organizationId: string, productionId: string) => [...productionsKey(organizationId), productionId, 'script']
-const versionKey = (organizationId: string, productionId: string, versionId: string) => [
+export const versionKey = (organizationId: string, productionId: string, versionId: string) => [
   ...scriptKey(organizationId, productionId),
   versionId,
 ]
@@ -76,9 +76,12 @@ export async function saveEdit(
   edit: ScriptEdit,
 ) {
   const queryKey = versionKey(organizationId, productionId, versionId)
+  // An earlier renumbering may still have to be loaded, and the next line would stop that.
+  const isOutdated = edit.isRenumbered || queryClient.getQueryState(queryKey)?.isInvalidated
   await queryClient.cancelQueries({ queryKey })
   queryClient.setQueryData<VersionDetail | null>(queryKey, (detail) => detail && { ...detail, lines: applyEdit(detail.lines, edit) })
-  if (edit.isRenumbered) void queryClient.invalidateQueries({ queryKey })
+  // Waited for, because new and old positions cannot be sorted together.
+  if (isOutdated) await queryClient.invalidateQueries({ queryKey })
   // The page to read it on is loaded again when it is next opened.
   void queryClient.invalidateQueries({ queryKey: scriptKey(organizationId, productionId), exact: true })
 }

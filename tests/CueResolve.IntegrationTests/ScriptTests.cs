@@ -94,7 +94,9 @@ public class ScriptTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(expected, (await client.GetAsync($"{g.Url}/versions/{script.Version!.Id}")).StatusCode);
         Assert.Equal(expected, (await client.PostAsJsonAsync($"{g.Url}/preview", Import(Hamlet))).StatusCode);
         Assert.Equal(expected, (await g.Change(draft, line, new(Speech, "नया", "महंत"), client)).StatusCode);
-        Assert.Equal(expected, (await client.PostAsync($"{g.Url}/versions/{draft}/lines/{line.Id}/join", null)).StatusCode);
+        // Refused for the lines, not the person: the next one has another speaker.
+        Assert.Equal(manages ? HttpStatusCode.Conflict : HttpStatusCode.Forbidden,
+            (await client.PostAsync($"{g.Url}/versions/{draft}/lines/{line.Id}/join", null)).StatusCode);
         Assert.Equal(manages ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden, await g.Publish(draft, client));
     }
 
@@ -113,6 +115,9 @@ public class ScriptTests(ApiFactory factory) : IClassFixture<ApiFactory>
         edit = await Edited(await g.Admin.PostAsync($"{g.Url}/versions/{id}/lines/{lines[1].Id}/join", null));
         Assert.Equal("Who's there?", Assert.Single(edit.Lines).Text);
         Assert.NotNull(edit.RemovedId);
+
+        // The next line is someone else's.
+        Assert.Equal(HttpStatusCode.Conflict, (await g.Admin.PostAsync($"{g.Url}/versions/{id}/lines/{lines[1].Id}/join", null)).StatusCode);
 
         await g.Changed(id, lines[2], new(Direction, "He waits.", "Ignored"));
         await Edited(await g.Add(id, lines[3].Id, new(Direction, "Exeunt", null)));
@@ -158,6 +163,9 @@ public class ScriptTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await g.Changed(id, opened, new(Speech, "Who is there?", opened.Speaker));
         var line = (await g.Lines(id))[1];
         Assert.Equal(("Who is there?", "Marcellus"), (line.Text, line.Speaker));
+        // The text itself changed since the form was opened.
+        Assert.Equal(HttpStatusCode.Conflict, (await g.Change(id, opened, new(Speech, "Who?", opened.Speaker))).StatusCode);
+        Assert.Equal("Who is there?", (await g.Lines(id))[1].Text);
 
         Assert.Equal(HttpStatusCode.NoContent, await g.Rename(id, "Marcellus", "Bernardo "));
         Assert.Equal(HttpStatusCode.NotFound, await g.Rename(id, "Marcellus", "Bernardo"));
