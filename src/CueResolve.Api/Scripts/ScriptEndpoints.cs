@@ -88,13 +88,15 @@ public static class ScriptEndpoints
         var version = managed.MapGroup("/versions/{versionId:guid}");
         version.MapGet("", GetVersion).WithName("GetScriptVersion");
         version.MapDelete("", DeleteDraft).WithName("DeleteScriptDraft");
-        version.MapPost("/publish", Publish).WithName("PublishScript");
+        version.MapPost("/publish", Publish).WithName("PublishScript")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         version.MapPut("/speakers", RenameSpeaker).WithName("RenameSpeaker").ProducesProblem(StatusCodes.Status404NotFound);
         version.MapPost("/lines", AddLine).WithName("AddScriptLine")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         version.MapPut("/lines/{lineId:guid}", UpdateLine).WithName("UpdateScriptLine")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
-        version.MapDelete("/lines/{lineId:guid}", DeleteLine).WithName("DeleteScriptLine").ProducesProblem(StatusCodes.Status404NotFound);
+        version.MapDelete("/lines/{lineId:guid}", DeleteLine).WithName("DeleteScriptLine")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         version.MapPost("/lines/{lineId:guid}/join", JoinNext).WithName("JoinScriptLines")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
     }
@@ -198,16 +200,30 @@ public static class ScriptEndpoints
         return deleted ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
-    private static async Task<Results<NoContent, NotFound>> Publish(
+    private static async Task<Results<NoContent, ProblemHttpResult>> Publish(
         Guid productionId, Guid versionId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
-        var published = await db.InTransaction(async () =>
+        ProblemHttpResult? problem = null;
+        await db.InTransaction(async () =>
         {
+            problem = null;
             await db.LockOrganization(ct);
             var version = await FindEditable(db, productionId, versionId, ct);
-            if (version?.Status != ScriptVersionStatus.Draft) return false;
+            if (version?.Status != ScriptVersionStatus.Draft)
+            {
+                problem = TypedResults.Problem("This draft was already published or deleted.", statusCode: 404);
+                return false;
+            }
             var current = await db.ScriptVersions
                 .SingleOrDefaultAsync(v => v.ProductionId == productionId && v.Status == ScriptVersionStatus.Current, ct);
+            // Cues cannot follow the script to a new version yet, and publishing one must not lose them.
+            if (current is not null && await db.Cues.AnyAsync(c => c.VersionId == current.Id, ct))
+            {
+                problem = TypedResults.Problem(
+                    "The published script has cues, and they cannot move to a new version yet. Correct the published script instead.",
+                    statusCode: 409);
+                return false;
+            }
             if (current is not null)
             {
                 current.Status = ScriptVersionStatus.Replaced;
@@ -221,7 +237,7 @@ public static class ScriptEndpoints
             await db.SaveChangesAsync(ct);
             return true;
         }, ct);
-        return published ? TypedResults.NoContent() : TypedResults.NotFound();
+        return problem is null ? TypedResults.NoContent() : problem;
     }
 
     private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> RenameSpeaker(
@@ -293,6 +309,7 @@ public static class ScriptEndpoints
                     if (await IsFull(db, versionId, texts.Count - 1, ct)) return Full();
                     (var positions, isRenumbered) = await MakeRoom(db, versionId, line, texts.Count - 1, ct);
                     added = Insert(db, versionId, line.Kind, line.Speaker, texts.Skip(1), positions);
+                    await CueEndpoints.FollowSplit(db, line.Id, texts, added, ct);
                 }
             }
             answer = new([ToResponse(line), .. added], null, isRenumbered);
@@ -308,6 +325,8 @@ public static class ScriptEndpoints
         {
             var line = await FindLine(db, versionId, lineId, ct);
             if (line is null) return LineGone();
+            if (await db.Cues.AnyAsync(c => c.LineId == lineId, ct))
+                return TypedResults.Problem("This line has cues. Move or delete them first.", statusCode: 409);
             db.Remove(line);
             return null;
         }, ct);
@@ -330,6 +349,9 @@ public static class ScriptEndpoints
                 return TypedResults.Problem("Only lines of the same kind and speaker can be joined.", statusCode: 409);
             var text = $"{line.Text} {next.Text}";
             if (text.Length > ScriptLine.TextMaxLength) return TypedResults.Problem("Together these lines are too long.", statusCode: 409);
+            // Where the two meet, a cue would end up in the middle of the line.
+            if (await db.Cues.AnyAsync(c => c.LineId == next.Id || (c.LineId == lineId && c.Place == CuePlace.After), ct))
+                return TypedResults.Problem("There are cues between these lines. Move or delete them first.", statusCode: 409);
             line.Text = text;
             // Moved before the delete, which would take them with it.
             var present = db.SilentParts.Where(s => s.LineId == line.Id);

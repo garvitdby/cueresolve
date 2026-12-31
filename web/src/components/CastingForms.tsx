@@ -1,5 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { api } from '../api/client'
 import {
   castingKey,
@@ -10,12 +9,11 @@ import {
   type Character,
   type PlayScene,
 } from '../api/casting'
-import { failure } from '../api/organizations'
 import { useProduction, type TeamEntry } from '../api/productions'
-import { Button } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
-import { Dialog } from './Dialog'
 import { LoadError } from './LoadError'
+import { SavingForm } from './SavingForm'
+import { useSave } from './useSave'
 
 interface Props {
   organizationId: string
@@ -23,67 +21,8 @@ interface Props {
   onClose: () => void
 }
 
-/** Saves, loads the cast again and closes. */
-function useCastingSave({ organizationId, productionId, onClose }: Props, save: () => Promise<{ response: Response; error?: unknown }>) {
-  const queryClient = useQueryClient()
-  const reload = () => queryClient.invalidateQueries({ queryKey: castingKey(organizationId, productionId) })
-  const mutation = useMutation({
-    mutationFn: async () => {
-      const { response, error } = await save()
-      if (!response.ok) throw failure(error, 'This was not saved. Please try again.')
-    },
-    onSuccess: async () => {
-      await reload()
-      onClose()
-    },
-  })
-  // Closing while it is being saved would let the answer close the next form.
-  const close = () => {
-    if (mutation.isPending) return
-    // What was refused may be about something that changed meanwhile.
-    if (mutation.isError) void reload()
-    onClose()
-  }
-  return { ...mutation, close }
-}
-
-interface FormProps {
-  title: string
-  save: ReturnType<typeof useCastingSave>
-  children: ReactNode
-  footer?: ReactNode
-  canSave?: boolean
-}
-
-function CastingForm({ title, save, children, footer, canSave = true }: FormProps) {
-  return (
-    <Dialog title={title} onClose={save.close}>
-      <form
-        className="mt-4 grid gap-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          save.mutate()
-        }}
-      >
-        {children}
-        {save.isError && (
-          <p role="alert" className="font-semibold break-words text-danger">
-            {save.error.message}
-          </p>
-        )}
-        <div className="flex flex-wrap justify-end gap-3">
-          <Button look="secondary" onClick={save.close} disabled={save.isPending}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={save.isPending || !canSave}>
-            Save
-          </Button>
-        </div>
-      </form>
-      {footer}
-    </Dialog>
-  )
-}
+const useCastingSave = ({ organizationId, productionId, onClose }: Props, save: Parameters<typeof useSave>[2]) =>
+  useSave(castingKey(organizationId, productionId), onClose, save)
 
 /** Someone in two departments is one person. Actors come first, because they are cast most. */
 function peopleOf(team: TeamEntry[]) {
@@ -117,7 +56,7 @@ export function CastCharacter({ character, ...props }: Props & { character: Char
   const others = [...team].filter(([contactId]) => !(contactId in parts))
 
   return (
-    <CastingForm
+    <SavingForm
       title={`Who plays ${opened.name}?`}
       save={save}
       footer={
@@ -179,7 +118,7 @@ export function CastCharacter({ character, ...props }: Props & { character: Char
           </select>
         </label>
       )}
-    </CastingForm>
+    </SavingForm>
   )
 }
 
@@ -199,7 +138,7 @@ export function NameCharacter({ character, ...props }: Props & { character?: Cha
         }),
   )
   return (
-    <CastingForm title={character ? `Rename ${character.name}` : 'Add a character'} save={save}>
+    <SavingForm title={character ? `Rename ${character.name}` : 'Add a character'} save={save}>
       <p>
         {character
           ? 'If the script now calls them something else, enter that name. The people who play them move with it.'
@@ -216,7 +155,7 @@ export function NameCharacter({ character, ...props }: Props & { character?: Cha
           className="field mt-1 w-full font-normal"
         />
       </label>
-    </CastingForm>
+    </SavingForm>
   )
 }
 
@@ -254,7 +193,7 @@ export function SilentParts({ scene, characters, ...props }: Props & { scene: Pl
   )
   const others = characters.filter(({ name }) => !opened.speaking.includes(name))
   return (
-    <CastingForm title={sceneName(opened)} save={save} canSave={others.length > 0}>
+    <SavingForm title={sceneName(opened)} save={save} canSave={others.length > 0}>
       <p>{opened.speaking.length > 0 ? `Speaking: ${opened.speaking.join(', ')}.` : 'Nobody speaks in this scene.'}</p>
       {others.length === 0 ? (
         <p>Every character speaks here. Add a character first to put someone silent in the scene.</p>
@@ -276,6 +215,6 @@ export function SilentParts({ scene, characters, ...props }: Props & { scene: Pl
           </div>
         </fieldset>
       )}
-    </CastingForm>
+    </SavingForm>
   )
 }

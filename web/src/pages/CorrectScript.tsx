@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router'
 import { api } from '../api/client'
+import { failure } from '../api/organizations'
 import { canManageScripts, lineKindNames, scriptKey, speakersOf, splitSections, useScriptVersion, type ScriptLine } from '../api/scripts'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -30,12 +31,12 @@ export function CorrectScript() {
   const params = { path: { organizationId, productionId, versionId } }
   const finish = useMutation({
     mutationFn: async (action: 'publish' | 'delete') => {
-      const { response } =
+      const { response, error } =
         action === 'publish'
           ? await api.POST('/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/publish', { params })
           : await api.DELETE('/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}', { params })
       if (response.status === 404) throw new Error('This draft was already published or deleted.')
-      if (!response.ok) throw new Error('This did not work. Please try again.')
+      if (!response.ok) throw failure(error, 'This did not work. Please try again.')
     },
     onSuccess: async () => {
       await navigate(script, { replace: true })

@@ -62,9 +62,14 @@ export function Production() {
         <h3 id="script" className="text-xl font-bold">
           Script
         </h3>
-        <Link to="script" className="inline-flex min-h-11 items-center text-cue underline underline-offset-4">
-          Open the script
-        </Link>
+        <div className="flex flex-wrap gap-x-6">
+          <Link to="script" className="inline-flex min-h-11 items-center text-cue underline underline-offset-4">
+            Open the script
+          </Link>
+          <Link to="cues" className="inline-flex min-h-11 items-center text-cue underline underline-offset-4">
+            See the cues
+          </Link>
+        </div>
       </section>
 
       <section aria-labelledby="cast">
