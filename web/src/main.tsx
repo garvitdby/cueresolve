@@ -24,6 +24,7 @@ import { Productions } from './pages/Productions'
 import { PublishScript } from './pages/PublishScript'
 import { Script } from './pages/Script'
 import { ScriptVersions } from './pages/ScriptVersions'
+import { ShowMode } from './pages/ShowMode'
 import { Tasks } from './pages/Tasks'
 import { Venues } from './pages/Venues'
 
@@ -34,6 +35,8 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
+          {/* Outside the layout, because it must open without a network and with nobody signed in any more. */}
+          <Route path="show/:orgId/:productionId" element={<ShowMode />} />
           <Route element={<Layout />}>
             <Route index element={<Home />} />
             <Route path="orgs/:orgId" element={<Organization />}>
