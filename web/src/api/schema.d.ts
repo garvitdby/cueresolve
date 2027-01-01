@@ -1204,6 +1204,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{organizationId}/inventory/stock-checks/{checkId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AcceptStockCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/inventory/stock-checks/{checkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStockCheck"];
+        put?: never;
+        post?: never;
+        delete: operations["DeleteStockCheck"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{organizationId}/inventory/import/preview": {
         parameters: {
             query?: never;
@@ -1316,6 +1348,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{organizationId}/inventory/stock-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStockChecks"];
+        put?: never;
+        post: operations["StartStockCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/inventory/stock-checks/{checkId}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["CountItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invites/preview": {
         parameters: {
             query?: never;
@@ -1356,8 +1420,11 @@ export interface components {
             /** Format: uuid */
             organizationId: string;
         };
+        AcceptStockCheckRequest: {
+            changes: components["schemas"]["StockChange"][];
+        };
         /** @enum {unknown} */
-        ActivityAction: "OrganizationCreated" | "MemberJoined" | "MemberLeft" | "MemberRemoved" | "RoleChanged" | "InviteCreated" | "InviteRevoked" | "ContactAdded" | "ContactChanged" | "ContactDeleted" | "ContactsMerged" | "ContactsImported" | "ProductionCreated" | "ProductionChanged" | "ProductionDeleted" | "TeamMemberAdded" | "TeamMemberChanged" | "TeamMemberRemoved" | "VenueAdded" | "VenueChanged" | "VenueDeleted" | "EventScheduled" | "EventsScheduled" | "EventChanged" | "EventCancelled" | "EventRestored" | "EventDeleted" | "UnavailabilityAdded" | "UnavailabilityRemoved" | "TaskAdded" | "TaskChanged" | "TaskFinished" | "TaskReopened" | "TaskDeleted" | "ScriptImported" | "ScriptPublished" | "ScriptCorrected" | "ScriptDraftDeleted" | "PersonCast" | "PersonUncast" | "CastingChanged" | "CuesChanged" | "ScriptRestored" | "CallSheetShared" | "CallSheetSharingStopped" | "CallAnswered" | "ReportChanged" | "InventoryChanged" | "ItemRetired" | "ItemRestored" | "ItemDeleted" | "ItemsImported" | "ItemsLent" | "ItemsTakenBack" | "ItemsWrittenOff" | "ReservationsChanged";
+        ActivityAction: "OrganizationCreated" | "MemberJoined" | "MemberLeft" | "MemberRemoved" | "RoleChanged" | "InviteCreated" | "InviteRevoked" | "ContactAdded" | "ContactChanged" | "ContactDeleted" | "ContactsMerged" | "ContactsImported" | "ProductionCreated" | "ProductionChanged" | "ProductionDeleted" | "TeamMemberAdded" | "TeamMemberChanged" | "TeamMemberRemoved" | "VenueAdded" | "VenueChanged" | "VenueDeleted" | "EventScheduled" | "EventsScheduled" | "EventChanged" | "EventCancelled" | "EventRestored" | "EventDeleted" | "UnavailabilityAdded" | "UnavailabilityRemoved" | "TaskAdded" | "TaskChanged" | "TaskFinished" | "TaskReopened" | "TaskDeleted" | "ScriptImported" | "ScriptPublished" | "ScriptCorrected" | "ScriptDraftDeleted" | "PersonCast" | "PersonUncast" | "CastingChanged" | "CuesChanged" | "ScriptRestored" | "CallSheetShared" | "CallSheetSharingStopped" | "CallAnswered" | "ReportChanged" | "InventoryChanged" | "ItemRetired" | "ItemRestored" | "ItemDeleted" | "ItemsImported" | "ItemsLent" | "ItemsTakenBack" | "ItemsWrittenOff" | "ReservationsChanged" | "StockCheckStarted" | "StockCheckAccepted" | "StockCheckDeleted";
         ActivityPageResponse: {
             entries: components["schemas"]["ActivityResponse"][];
             hasMore: boolean;
@@ -1589,6 +1656,14 @@ export interface components {
             tags: string[];
             note: null | string;
             isMember: boolean;
+        };
+        CountItemRequest: {
+            /** Format: int32 */
+            found: number;
+            condition: components["schemas"]["ItemCondition"];
+            note: null | string;
+            item: components["schemas"]["ShownItem"];
+            before: null | components["schemas"]["ShownCount"];
         };
         CreatedCalendarFeedResponse: {
             /** Format: uuid */
@@ -2274,6 +2349,25 @@ export interface components {
             name: string;
             email: string;
         };
+        ShortItemResponse: {
+            /** Format: uuid */
+            itemId: string;
+            itemName: string;
+            reservations: components["schemas"]["ReservationResponse"][];
+        };
+        ShownCount: {
+            /** Format: int32 */
+            found: number;
+            condition: components["schemas"]["ItemCondition"];
+            note: null | string;
+        };
+        ShownItem: {
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            out: number;
+            condition: components["schemas"]["ItemCondition"];
+        };
         SilentPartsRequest: {
             added: string[];
             removed: string[];
@@ -2283,11 +2377,54 @@ export interface components {
             /** Format: int32 */
             lines: number;
         };
+        StartStockCheckRequest: {
+            /** Format: uuid */
+            id: string;
+            place: null | string;
+        };
         StatusResponse: {
             /** Format: date-time */
             databaseTime: string;
             schemaVersion: string;
             commit: null | string;
+        };
+        StockChange: {
+            /** Format: uuid */
+            itemId: string;
+            /** Format: int32 */
+            count: number;
+            condition: components["schemas"]["ItemCondition"];
+        };
+        StockCheckAcceptedResponse: {
+            shortItems: components["schemas"]["ShortItemResponse"][];
+        };
+        StockCheckDetailResponse: {
+            check: components["schemas"]["StockCheckResponse"];
+            counts: components["schemas"]["StockCountResponse"][];
+        };
+        StockCheckResponse: {
+            /** Format: uuid */
+            id: string;
+            place: null | string;
+            /** Format: date */
+            startedOn: string;
+            /** Format: date */
+            finishedOn: null | string;
+            /** Format: int32 */
+            counted: number;
+        };
+        StockCountResponse: {
+            /** Format: uuid */
+            itemId: string;
+            itemName: string;
+            /** Format: int32 */
+            expected: number;
+            /** Format: int32 */
+            found: number;
+            condition: components["schemas"]["ItemCondition"];
+            note: null | string;
+            isOutdated: boolean;
+            change: null | components["schemas"]["StockChange"];
         };
         TakeBackRequest: {
             /** Format: int32 */
@@ -6399,6 +6536,109 @@ export interface operations {
             };
         };
     };
+    AcceptStockCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                checkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptStockCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCheckAcceptedResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStockCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                checkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCheckDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeleteStockCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                checkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     PreviewItemImport: {
         parameters: {
             query?: never;
@@ -6620,6 +6860,116 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TakenBackResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListStockChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCheckResponse"][];
+                };
+            };
+        };
+    };
+    StartStockCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartStockCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CountItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                checkId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockCountResponse"];
                 };
             };
             /** @description Bad Request */

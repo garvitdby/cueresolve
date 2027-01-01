@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router'
 import { api } from '../api/client'
 import { canManageInventory, categoryNames, conditionNames, inventoryKey, placesOf, useItems } from '../api/inventory'
+import { canLendItems } from '../api/lending'
 import { failure } from '../api/organizations'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -84,6 +85,14 @@ export function InventoryItem() {
         </dl>
         <ItemPhoto organizationId={id} item={item} canEdit={canEdit} />
       </div>
+      {canLendItems(role) && !item.isRetired && (
+        <Link
+          to={`/orgs/${id}/inventory/labels?item=${item.id}`}
+          className="mt-2 inline-flex min-h-11 items-center font-semibold text-cue underline underline-offset-4"
+        >
+          Print a label
+        </Link>
+      )}
       <ItemLending organization={organization} item={item} />
       {canEdit && (
         <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-4">

@@ -56,7 +56,32 @@
   size: A4;
   margin: 15mm;
 }
+/* Sticker sheets reach the edge of the paper. */
+@page labels {
+  size: A4;
+  margin: 0;
+}
+.label-sheet {
+  page: labels;
+  display: grid;
+  place-content: center;
+  column-gap: 2.5mm;
+  width: 210mm;
+  /* A little less than A4, or some browsers add an empty page. */
+  height: 296.5mm;
+  background: white;
+  break-after: page;
+}
+.label-sheet:last-child {
+  break-after: auto;
+}
+.label-sheet + .label-sheet {
+  margin-top: 5mm;
+}
 @media print {
+  .label-sheet + .label-sheet {
+    margin-top: 0;
+  }
   :root {
     --color-floor: white;
     --color-ink: black;
