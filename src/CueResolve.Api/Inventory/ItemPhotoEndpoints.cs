@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CueResolve.Api.Activity;
 using CueResolve.Api.Organizations;
+using CueResolve.Api.Security;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Inventory;
 using CueResolve.Infrastructure.Persistence;
@@ -23,8 +24,9 @@ public static class ItemPhotoEndpoints
 
     public static void MapItemPhotoEndpoints(this IEndpointRouteBuilder items, IEndpointRouteBuilder managed)
     {
-        items.MapGet("/photos/{photoId:guid}", Image).WithName("GetItemPhoto");
-        items.MapGet("/photos/{photoId:guid}/thumbnail", Thumbnail).WithName("GetItemThumbnail");
+        var photos = items.MapGroup("/photos/{photoId:guid}").WithMetadata(new RateLimits.Photos());
+        photos.MapGet("", Image).WithName("GetItemPhoto");
+        photos.MapGet("/thumbnail", Thumbnail).WithName("GetItemThumbnail");
         managed.MapPut("/{itemId:guid}/photo", Set).WithName("SetItemPhoto").WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes))
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);

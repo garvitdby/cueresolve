@@ -5291,72 +5291,6 @@
         }
       }
     },
-    "/api/orgs/{organizationId}/inventory/photos/{photoId}": {
-      "get": {
-        "tags": [
-          "ItemPhotoEndpoints"
-        ],
-        "operationId": "GetItemPhoto",
-        "parameters": [
-          {
-            "name": "organizationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "photoId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "404": {
-            "description": "Not Found"
-          }
-        }
-      }
-    },
-    "/api/orgs/{organizationId}/inventory/photos/{photoId}/thumbnail": {
-      "get": {
-        "tags": [
-          "ItemPhotoEndpoints"
-        ],
-        "operationId": "GetItemThumbnail",
-        "parameters": [
-          {
-            "name": "organizationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "photoId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "404": {
-            "description": "Not Found"
-          }
-        }
-      }
-    },
     "/api/orgs/{organizationId}/inventory/{itemId}": {
       "put": {
         "tags": [
@@ -5753,6 +5687,72 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/inventory/photos/{photoId}": {
+      "get": {
+        "tags": [
+          "ItemPhotoEndpoints"
+        ],
+        "operationId": "GetItemPhoto",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/inventory/photos/{photoId}/thumbnail": {
+      "get": {
+        "tags": [
+          "ItemPhotoEndpoints"
+        ],
+        "operationId": "GetItemThumbnail",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found"
           }
         }
       }

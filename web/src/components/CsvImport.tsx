@@ -9,6 +9,8 @@ export interface ImportRow {
   line: number
   name: string
   details: string
+  /** Shown when others will be able to read it. */
+  note?: string | null
   status: (typeof groups)[number]['status']
   reason: string | null
 }
@@ -164,6 +166,7 @@ export function CsvImport({ organizationId, title, back, refusal, count, heading
                       <li key={row.line} className="py-2 break-words">
                         <span className="font-semibold">{row.name || 'No name'}</span> <span className="text-ink-soft">line {row.line}</span>
                         {row.details && <p>{row.details}</p>}
+                        {row.note && <p className="whitespace-pre-line">{row.note}</p>}
                         {row.reason && <p className="text-ink-soft">{row.reason}</p>}
                       </li>
                     ))}

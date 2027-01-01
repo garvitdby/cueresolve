@@ -21,6 +21,7 @@ export function ImportItems() {
         const rows = data?.rows.map(({ details, ...row }) => ({
           ...row,
           name: details.name,
+          note: details.note,
           details: [categoryNames[details.category], conditionNames[details.condition], describeItem(details)].filter(Boolean).join(' · '),
         }))
         return { data: data && rows && { ...data, rows }, error }
@@ -28,7 +29,8 @@ export function ImportItems() {
       save={(csv) => api.POST('/api/orgs/{organizationId}/inventory/import', { params, body: { csv } })}
     >
       Save your sheet as CSV. The first row must hold headings, and only <b>Name</b> is required. Category, Count, Size, Condition,
-      Place and Notes are read too. Categories are {Object.values(categoryNames).join(', ')}.
+      Place and Notes are read too. Categories are {Object.values(categoryNames).join(', ')}.{' '}
+      <b>Everyone in your organization will be able to read all of it, notes included.</b>
     </CsvImport>
   )
 }

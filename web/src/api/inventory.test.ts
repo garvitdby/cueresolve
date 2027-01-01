@@ -18,6 +18,9 @@ test('items are found by any of their words, in Hindi too', () => {
   expect(names({ search: ' LAMP trunk' })).toEqual(['Brass lamp'])
   expect(names({ search: 'h7rt' })).toEqual(['Brass lamp'])
   expect(names({ search: 'दीया' })).toEqual(['पीतल का दीया'])
+  // One letter that Unicode can write in two ways, as in कपड़े.
+  const notes = ['\u095c', '\u0921\u093c'].map((letter) => item(letter, { note: `कप${letter}े` }))
+  for (const { note } of notes) expect(filterItems(notes, { ...all, search: note! })).toHaveLength(2)
   expect(names({ place: 'Green trunk' })).toHaveLength(2)
   expect(names({ category: 'Set' })).toEqual(['पीतल का दीया'])
   expect(names({ isRetired: true })).toEqual(['Old lamp'])

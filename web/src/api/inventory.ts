@@ -56,7 +56,7 @@ export interface ItemFilter {
 export function filterItems(items: Item[], { search, category, place, isRetired }: ItemFilter) {
   const words = search.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean)
   return items.filter((item) => {
-    const text = [item.code, item.name, item.size, item.place, item.note].join(' ').toLowerCase()
+    const text = [item.code, item.name, item.size, item.place, item.note].join(' ').normalize('NFC').toLowerCase()
     return (
       item.isRetired === isRetired &&
       (!category || item.category === category) &&

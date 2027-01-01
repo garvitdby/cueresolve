@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using CueResolve.Api.Activity;
 using CueResolve.Api.Contacts;
 using CueResolve.Api.Inventory;
+using CueResolve.Api.Security;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Inventory;
 using CueResolve.Domain.Organizations;
@@ -163,6 +164,23 @@ public class InventoryTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var items = await Items(admin, url);
         Assert.Equal(4, items.Select(i => i.Code).Distinct().Count());
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"{url}/import", new { csv = "Qty\n3" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Serial_numbers_are_not_counts()
+    {
+        var (admin, url, _) = await Group();
+        await admin.PostAsJsonAsync($"{url}/import", new { csv = "Number,Name,Qty\n7,Lamp,2" });
+        Assert.Equal(2, Assert.Single(await Items(admin, url)).Count);
+    }
+
+    [Fact]
+    public async Task Looking_at_many_photos_does_not_block_the_rest()
+    {
+        var (admin, url, _) = await Group();
+        for (var i = 0; i < RateLimits.AllPerMinute + 20; i++)
+            Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"{url}/photos/{Guid.Empty}/thumbnail")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync(url)).StatusCode);
     }
 
     [Fact]

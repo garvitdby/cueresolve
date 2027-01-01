@@ -17,7 +17,8 @@ public static class ItemCsv
     {
         [Column.Name] = ["name", "item", "itemname", "title", "article", "description", "नाम", "सामान", "वस्तु"],
         [Column.Category] = ["category", "type", "kind", "department", "श्रेणी", "प्रकार"],
-        [Column.Count] = ["count", "quantity", "qty", "number", "nos", "pieces", "pcs", "संख्या", "मात्रा"],
+        // Not "number" or "संख्या", which often head a column of serial numbers.
+        [Column.Count] = ["count", "quantity", "qty", "nos", "pieces", "pcs", "मात्रा"],
         [Column.Size] = ["size", "dimensions", "measurements", "आकार", "साइज"],
         [Column.Condition] = ["condition", "state", "status", "हालत", "स्थिति"],
         [Column.Place] = ["place", "location", "storage", "storageplace", "storagelocation", "storedat", "shelf", "box", "room", "स्थान", "जगह"],
