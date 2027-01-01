@@ -62,6 +62,11 @@ const sentences: Record<Activity['action'], (entry: Activity) => string> = {
   CallSheetShared: (entry) => `shared the call sheet of the ${event(entry)}`,
   CallSheetSharingStopped: (entry) => `stopped sharing the call sheet of the ${event(entry)}`,
   ReportChanged: (entry) => `worked on attendance or a report for ${entry.productionTitle}`,
+  InventoryChanged: () => 'worked on the inventory',
+  ItemRetired: (entry) => `retired ${entry.subject} from the inventory`,
+  ItemRestored: (entry) => `brought ${entry.subject} back into use`,
+  ItemDeleted: (entry) => `deleted ${entry.subject} from the inventory`,
+  ItemsImported: (entry) => `imported ${entry.count} ${entry.count === 1 ? 'item' : 'items'} into the inventory`,
   CallAnswered: (entry) => `entered who is coming to events for ${entry.productionTitle}`,
 }
 

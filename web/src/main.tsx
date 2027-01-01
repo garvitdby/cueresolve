@@ -15,6 +15,9 @@ import { EventReport } from './pages/EventReport'
 import { Home } from './pages/Home'
 import { ImportContacts } from './pages/ImportContacts'
 import { ImportScript } from './pages/ImportScript'
+import { ImportItems } from './pages/ImportItems'
+import { Inventory } from './pages/Inventory'
+import { InventoryItem } from './pages/InventoryItem'
 import { Invite } from './pages/Invite'
 import { LazyCalendar } from './pages/LazyCalendar'
 import { MySchedule } from './pages/MySchedule'
@@ -62,6 +65,9 @@ createRoot(document.getElementById('root')!).render(
               <Route path="calendar/mine" element={<MySchedule />} />
               <Route path="calendar/venues" element={<Venues />} />
               <Route path="calendar/availability" element={<Availability />} />
+              <Route path="inventory" element={<Inventory />} />
+              <Route path="inventory/import" element={<ImportItems />} />
+              <Route path="inventory/:itemId" element={<InventoryItem />} />
               <Route path="people" element={<People />} />
               <Route path="contacts" element={<Contacts />} />
               <Route path="contacts/import" element={<ImportContacts />} />

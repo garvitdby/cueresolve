@@ -26,7 +26,7 @@ public static class ContactImportEndpoints
 {
     public const int MaxCharacters = 1_000_000;
     // Hindi takes three bytes a letter, and JSON escapes add more.
-    private const int MaxRequestBytes = 7_000_000;
+    internal const int MaxRequestBytes = 7_000_000;
 
     public static void MapContactImportEndpoints(this IEndpointRouteBuilder contacts)
     {

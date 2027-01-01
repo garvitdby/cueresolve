@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
+using CueResolve.Domain.Inventory;
 using CueResolve.Domain.Organizations;
 using CueResolve.Domain.Productions;
 using CueResolve.Domain.Scheduling;
@@ -42,6 +43,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
     public DbSet<EventScene> EventScenes => Set<EventScene>();
     public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
     public DbSet<Unavailability> Unavailabilities => Set<Unavailability>();
+    public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+    public DbSet<ItemPhoto> ItemPhotos => Set<ItemPhoto>();
     public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
 
     /// <summary>Read by the query filters each time a query runs.</summary>
@@ -248,6 +251,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
                 t.HasCheckConstraint("CK_Unavailabilities_Times",
                     "(\"StartTime\" IS NULL) = (\"EndTime\" IS NULL) AND (\"StartTime\" IS NULL OR \"EndTime\" > \"StartTime\")");
             });
+        });
+
+        builder.Entity<InventoryItem>(item =>
+        {
+            item.Property(i => i.Code).HasMaxLength(InventoryItem.CodeLength);
+            item.Property(i => i.Name).HasMaxLength(InventoryItem.NameMaxLength);
+            item.Property(i => i.Category).HasConversion<string>().HasMaxLength(32);
+            item.Property(i => i.Condition).HasConversion<string>().HasMaxLength(32);
+            item.Property(i => i.Size).HasMaxLength(InventoryItem.SizeMaxLength);
+            item.Property(i => i.Place).HasMaxLength(InventoryItem.PlaceMaxLength);
+            item.Property(i => i.Note).HasMaxLength(InventoryItem.NoteMaxLength);
+            item.HasIndex(i => new { i.OrganizationId, i.Code }).IsUnique();
+        });
+
+        builder.Entity<ItemPhoto>(photo =>
+        {
+            photo.HasIndex(p => p.ItemId).IsUnique();
+            photo.HasOne<InventoryItem>().WithMany().HasForeignKey(p => p.ItemId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<ActivityEntry>(entry =>
