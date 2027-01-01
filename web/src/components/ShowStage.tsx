@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cueTypeNames, describePlace, type Cue } from '../api/cues'
 import { splitSections, type ScriptLine } from '../api/scripts'
-import { cuesByLine, nextCueLine, recallPlace, rememberPlace, type Show } from '../api/show'
+import { cuesByLine, nextCueLine, readSetting, rememberPlace, writeSetting, type Show } from '../api/show'
 import { Dialog } from './Dialog'
 import { ScriptText } from './ScriptText'
 import { tapes } from './tapes'
@@ -10,6 +10,11 @@ import { useWakeLock } from './useWakeLock'
 interface Props {
   productionId: string
   show: Show
+  /** The line to begin at. */
+  start: number
+  onPlace: (index: number) => void
+  isMenuOpen: boolean
+  setIsMenuOpen: (isOpen: boolean) => void
   leave: string
   /** Short, always in sight. */
   status: string
@@ -32,23 +37,23 @@ const steps: Record<string, number> = {
 const sizes = [1.125, 1.375, 1.75, 2.25, 3]
 const sizeKey = 'show-size'
 const readSize = () => {
-  const size = Number(localStorage.getItem(sizeKey) ?? 1)
+  const size = Number(readSetting(sizeKey) ?? 1)
   return sizes[size] ? size : 1
 }
 
 const button = 'min-h-12 rounded border border-ink-soft bg-sheet px-4 font-semibold'
 
-export function ShowStage({ productionId, show, leave, status, isReady, children }: Props) {
+export function ShowStage({ productionId, show, start, onPlace, isMenuOpen, setIsMenuOpen, leave, status, isReady, children }: Props) {
   const { title, lines } = show
   const byLine = useMemo(() => cuesByLine(show), [show])
   const sections = useMemo(() => {
     const places = new Map(lines.map(({ id }, place) => [id, place]))
     return splitSections(lines).map(({ id, title }) => ({ id, title, start: places.get(id)! }))
   }, [lines])
-  const [index, setIndex] = useState(() => recallPlace(productionId, lines))
+  const [index, setIndex] = useState(start)
   const [size, setSize] = useState(readSize)
-  const [isMenuOpen, setIsMenuOpen] = useState(false)
   const script = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   useWakeLock()
 
   const goTo = (place: number) => setIndex(Math.max(0, Math.min(lines.length - 1, place)))
@@ -58,10 +63,24 @@ export function ShowStage({ productionId, show, leave, status, isReady, children
   const lost = show.cues.filter(({ lostLine }) => lostLine).length
   const section = sections.findLast(({ start }) => start <= index)
 
-  useEffect(() => rememberPlace(productionId, lines[index].id), [productionId, lines, index])
+  useEffect(() => {
+    rememberPlace(productionId, lines[index].id, index)
+    onPlace(index)
+  })
   useLayoutEffect(() => {
-    script.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: 'center' })
+    const box = script.current
+    if (!box) return
+    const centre = () => box.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: 'center' })
+    centre()
+    // Turning a phone wraps all the lines above differently, and the line would end up far away.
+    const observer = new ResizeObserver(centre)
+    observer.observe(box)
+    return () => observer.disconnect()
   }, [index, size])
+  useLayoutEffect(() => {
+    // The cue to call now is at its top.
+    if (panel.current) panel.current.scrollTop = 0
+  }, [index])
 
   useEffect(() => {
     if (isMenuOpen) return
@@ -70,6 +89,8 @@ export function ShowStage({ productionId, show, leave, status, isReady, children
       if (!step || event.ctrlKey || event.altKey || event.metaKey) return
       // On a button the space bar presses that button.
       if (event.key === ' ' && event.target instanceof HTMLElement && event.target.closest('button, a')) return
+      // Someone who tabbed to the cues scrolls through long notes with the arrows. Page keys always move, for clickers.
+      if (event.key.startsWith('Arrow') && panel.current?.matches(':focus-visible')) return
       event.preventDefault()
       // Holding the space bar a moment too long must not run ahead.
       if (event.repeat && event.key === ' ') return
@@ -82,7 +103,7 @@ export function ShowStage({ productionId, show, leave, status, isReady, children
   const changeSize = (change: number) => {
     const wanted = Math.max(0, Math.min(sizes.length - 1, size + change))
     setSize(wanted)
-    localStorage.setItem(sizeKey, String(wanted))
+    writeSetting(sizeKey, String(wanted))
   }
 
   return (
@@ -137,7 +158,7 @@ export function ShowStage({ productionId, show, leave, status, isReady, children
             {lost === 1 ? '1 cue has no place in the script and is not shown.' : `${lost} cues have no place in the script and are not shown.`}
           </p>
         )}
-        <div className="grid max-h-[35dvh] gap-x-6 gap-y-2 overflow-y-auto sm:grid-cols-2">
+        <div ref={panel} role="region" aria-label="Cues" tabIndex={0} className="grid max-h-[35dvh] gap-x-6 gap-y-2 overflow-y-auto sm:grid-cols-2">
           <section aria-labelledby="go">
             <h2 id="go" className="font-bold">
               Go on this line
@@ -176,23 +197,29 @@ export function ShowStage({ productionId, show, leave, status, isReady, children
         <Dialog title="Show mode" onClose={() => setIsMenuOpen(false)}>
           <div className="mt-4 grid gap-5">
             {children}
-            <label className="font-semibold">
-              Go to
-              <select
-                value={section?.id ?? ''}
-                onChange={(event) => {
-                  goTo(sections.find(({ id }) => id === event.target.value)!.start)
-                  setIsMenuOpen(false)
-                }}
-                className="field mt-1 w-full font-normal"
-              >
-                {sections.map(({ id, title }) => (
-                  <option key={id} value={id}>
-                    {title.slice(0, 80)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {/* With a button, because Windows reports every arrow press in a closed menu as a choice. */}
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                goTo(Number(new FormData(event.currentTarget).get('start')))
+                setIsMenuOpen(false)
+              }}
+            >
+              <label className="min-w-0 flex-1 font-semibold">
+                Scene
+                <select name="start" defaultValue={section?.start} className="field mt-1 w-full font-normal">
+                  {sections.map(({ id, title, start }) => (
+                    <option key={id} value={start}>
+                      {title.slice(0, 80)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit" className={button}>
+                Go
+              </button>
+            </form>
             <div role="group" aria-label="Text size" className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => changeSize(-1)} className={button}>
                 Smaller text

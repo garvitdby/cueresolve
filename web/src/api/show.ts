@@ -1,5 +1,6 @@
 import { api } from './client'
 import { inShowOrder, type Cue } from './cues'
+import { deleteShowsOfOthers } from './offline'
 import type { ScriptLine, ScriptVersion } from './scripts'
 
 /** All that is needed to run a show. */
@@ -18,6 +19,7 @@ export async function fetchShow(organizationId: string, productionId: string): P
   const session = await api.GET('/api/auth/session')
   if (!session.data) throw new Error('The server did not respond.')
   if (!session.data.user) return { state: 'signedOut' }
+  await deleteShowsOfOthers(session.data.user.id).catch(() => undefined)
 
   // A version can be published between the two requests. Then the cues are for other lines, and both are asked for again.
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -59,24 +61,53 @@ export function cuesByLine({ cues, lines }: Pick<Show, 'cues' | 'lines'>) {
 export const nextCueLine = (lines: Pick<ScriptLine, 'id'>[], byLine: Map<string, Cue[]>, after: number) =>
   lines.findIndex(({ id }, index) => index > after && byLine.has(id))
 
+/** Where a line is in other lines: itself, or the one with the same text and the most alike neighbours, or else about as far in. */
+export function followPlace(from: Pick<ScriptLine, 'id' | 'text'>[], index: number, to: Pick<ScriptLine, 'id' | 'text'>[]) {
+  const same = to.findIndex(({ id }) => id === from[index]?.id)
+  if (same >= 0) return same
+  const alike = (place: number, other: number) =>
+    [-3, -2, -1, 1, 2, 3].filter((step) => from[place + step] && from[place + step].text === to[other + step]?.text).length
+  // When the line itself was changed, the one before it is the next best, because nothing after it was called yet.
+  for (let place = index; place >= Math.max(0, index - 20); place--) {
+    let best = { other: -1, score: -1, distance: 0 }
+    to.forEach(({ text }, other) => {
+      if (text !== from[place]?.text) return
+      const [score, distance] = [alike(place, other), Math.abs(other - place)]
+      if (score > best.score || (score === best.score && distance < best.distance)) best = { other, score, distance }
+    })
+    // A lone "Yes." far away says nothing.
+    if (best.score > 0) return best.other
+  }
+  return Math.max(0, Math.min(index, to.length - 1))
+}
+
+// Storage can be full or forbidden. The show goes on without it.
+export function readSetting(key: string) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+export function writeSetting(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // As above.
+  }
+}
+
 const hoursKept = 6
 const placeKey = (productionId: string) => `show-place-${productionId}`
 
 /** So that a reload in the middle of a show goes on where it was. The next evening starts at the top again. */
-export function rememberPlace(productionId: string, lineId: string, now = Date.now()) {
-  try {
-    localStorage.setItem(placeKey(productionId), JSON.stringify({ lineId, at: now }))
-  } catch {
-    // Storage can be full or forbidden. The show goes on without it.
-  }
-}
+export const rememberPlace = (productionId: string, lineId: string, index: number, now = Date.now()) =>
+  writeSetting(placeKey(productionId), JSON.stringify({ lineId, index, at: now }))
 
 export function recallPlace(productionId: string, lines: Pick<ScriptLine, 'id'>[], now = Date.now()) {
-  try {
-    const { lineId, at } = JSON.parse(localStorage.getItem(placeKey(productionId)) ?? '{}')
-    if (now - at < hoursKept * 3_600_000) return Math.max(0, lines.findIndex(({ id }) => id === lineId))
-  } catch {
-    // As above.
-  }
-  return 0
+  const { lineId, index, at } = JSON.parse(readSetting(placeKey(productionId)) ?? '{}')
+  if (!(now - at < hoursKept * 3_600_000)) return 0
+  const place = lines.findIndex(({ id }) => id === lineId)
+  return place >= 0 ? place : Math.min(index, lines.length - 1)
 }

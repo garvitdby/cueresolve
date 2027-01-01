@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
-import { canSave, deleteShow, readShow, saveShell, saveShow } from '../api/offline'
-import { fetchShow, type Show } from '../api/show'
+import { canSave, deleteShow, readShow, renewShell, saveShow } from '../api/offline'
+import { fetchShow, followPlace, recallPlace, type Show } from '../api/show'
 import { LoadError } from '../components/LoadError'
 import { ShowStage } from '../components/ShowStage'
 import { SignIn } from '../components/SignIn'
@@ -35,8 +35,11 @@ export function ShowMode() {
     retry: 10,
     retryDelay: 5000,
   })
-  const [shown, setShown] = useState<Show>()
-  const [revision, setRevision] = useState(0)
+  // Lines, cues and the place in them only change together. Every change starts the stage anew.
+  const [stage, setStage] = useState<{ show: Show; start: number; revision: number }>()
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const place = useRef(0)
+  const shown = stage?.show
   const copy = saved.data?.saved
   const now = latest.data
 
@@ -50,13 +53,12 @@ export function ShowMode() {
 
   // Nothing arrives by itself after this, except when the copy belonged to someone else.
   const first = saved.isPending ? undefined : copy && !isForeign ? copy.show : now?.state === 'ready' ? now.show : undefined
-  if (first && (!shown || (isForeign && shown === copy.show))) setShown(first)
+  if (first && (!stage || (isForeign && shown === copy.show)))
+    setStage({ show: first, start: stage ? 0 : recallPlace(productionId, first.lines), revision: (stage?.revision ?? 0) + 1 })
 
-  // A copy opens with the code it was saved with. This brings the next opening up to date, and leaves this one alone.
-  const renews = !!copy && !mustDelete && now?.state === 'ready'
-  useEffect(() => {
-    if (renews) void saveShell().catch(() => undefined)
-  }, [renews])
+  // A device with a saved show opens every show with the code it stored then. This brings the next opening up to date, and
+  // leaves this one alone. It asks nothing of the server, so that even code too old to talk to it is replaced.
+  useEffect(() => void renewShell().catch(() => undefined), [])
 
   const save = useMutation({
     networkMode: 'always',
@@ -69,11 +71,10 @@ export function ShowMode() {
       queryClient.setQueryData(latestKey, data)
       if (data.state === 'signedOut') throw new Error('You are signed out. Sign in on the site, then save it here.')
       if (data.state !== 'ready') throw new Error('There is no published script any more.')
+      // First, because the changes are wanted even when there is no room to store them.
+      if (stage && !isSame(data.show, stage.show))
+        setStage({ show: data.show, start: followPlace(stage.show.lines, place.current, data.show.lines), revision: stage.revision + 1 })
       if (canSave()) await saveShow(organizationId, productionId, { userId: data.userId, savedAt: new Date().toISOString(), show: data.show })
-      if (!isSame(data.show, shown)) {
-        setShown(data.show)
-        setRevision((number) => number + 1)
-      }
       await saved.refetch()
     },
   })
@@ -84,7 +85,7 @@ export function ShowMode() {
   }, [])
 
   const leave = `/orgs/${organizationId}/productions/${productionId}/cues`
-  if (!shown || isGone) {
+  if (!stage || !shown || isGone) {
     return (
       <main className="grid min-h-dvh content-center justify-items-start gap-4 p-6">
         <h1 className="text-2xl font-bold">Show mode</h1>
@@ -106,11 +107,17 @@ export function ShowMode() {
   }
 
   const isBehind = now?.state === 'ready' && !isSame(now.show, shown)
-  const isReady = !!copy && !!saved.data?.hasPage
+  const isCurrent = isSame(shown, copy?.show)
+  const isReady = !!copy && isCurrent && !!saved.data?.hasPage
   return (
     <ShowStage
-      // Starts over with other lines or cues, at the same line if that still exists.
-      key={revision}
+      key={stage.revision}
+      start={stage.start}
+      onPlace={(index) => {
+        place.current = index
+      }}
+      isMenuOpen={isMenuOpen}
+      setIsMenuOpen={setIsMenuOpen}
       productionId={productionId}
       show={shown}
       leave={leave}
@@ -119,7 +126,7 @@ export function ShowMode() {
     >
       <div className="grid gap-2">
         {isReady && <p className="font-semibold text-tape-green">Ready offline. Saved {time.format(new Date(copy.savedAt))}.</p>}
-        {copy && !isReady && <p>The copy on this device is not complete. Save it again.</p>}
+        {copy && !isReady && <p>{isCurrent ? 'The copy on this device is not complete.' : 'The copy on this device is older than what you see.'} Save it again.</p>}
         {!copy && canSave() && <p>Without a network, this show does not open. Save it on this device first.</p>}
         {!canSave() && <p>This browser cannot keep a show for use without a network.</p>}
         {isBehind && <p className="font-semibold">The script or its cues have changed since. Nothing changes here until you ask for it.</p>}
