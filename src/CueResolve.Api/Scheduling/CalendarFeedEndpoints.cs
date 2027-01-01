@@ -125,6 +125,8 @@ public static class CalendarFeedEndpoints
                 e.Type,
                 e.Title,
                 e.StartsAt,
+                CallOffset = db.EventCalls.Where(call => call.EventId == e.Id
+                    && db.Contacts.Any(c => c.Id == call.ContactId && c.UserId == userId)).Select(call => call.CallOffset).FirstOrDefault(),
                 e.EndsAt,
                 e.Note,
                 e.IsCancelled,
@@ -134,7 +136,7 @@ public static class CalendarFeedEndpoints
             }).Take(MaxEvents).ToListAsync(ct);
 
         var events = rows.Select(r => new CalendarFileEvent(
-            r.Id, $"{r.Production}: {Name(r.Type)}{(r.Title is null ? "" : $" ({r.Title})")}", r.StartsAt, r.EndsAt,
+            r.Id, $"{r.Production}: {Name(r.Type)}{(r.Title is null ? "" : $" ({r.Title})")}", EventCall.StartsAt(r.StartsAt, r.CallOffset), r.EndsAt,
             r.Venue is null ? null : r.Address is null ? r.Venue : $"{r.Venue}, {r.Address}", r.Note, r.IsCancelled));
         return Encoding.UTF8.GetBytes(CalendarFile.Write(name, events, now));
     }

@@ -334,7 +334,7 @@ public static class CastingEndpoints
             .Select(v => (Guid?)v.Id).SingleOrDefaultAsync(ct);
 
     /// <summary>Headings and who speaks. What they say is left out, because it is most of a script.</summary>
-    private static async Task<List<ScriptLine>> SceneLines(AppDbContext db, Guid versionId, CancellationToken ct) =>
+    internal static async Task<List<ScriptLine>> SceneLines(AppDbContext db, Guid versionId, CancellationToken ct) =>
         (await db.ScriptLines.Where(l => l.VersionId == versionId && l.Kind != ScriptLineKind.Direction).OrderBy(l => l.Position)
             .Select(l => new { l.Id, l.Position, l.Kind, Text = l.Kind == ScriptLineKind.Speech ? "" : l.Text, l.Speaker })
             .ToListAsync(ct))

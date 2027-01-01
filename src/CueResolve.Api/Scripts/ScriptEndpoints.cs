@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CueResolve.Api.Activity;
 using CueResolve.Api.Organizations;
+using CueResolve.Api.Scheduling;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Organizations;
@@ -302,6 +303,7 @@ public static class ScriptEndpoints
                 // Saved first, because the database allows only one current version at any moment.
                 await db.SaveChangesAsync(ct);
                 await CastingEndpoints.CopySilentParts(db, current.Id, comparison, ct);
+                await EventScenes.Follow(db, productionId, comparison, ct);
                 // Copies, so the replaced version keeps its own.
                 db.AddRange(cues.Select(comparison.Carry));
             }
@@ -329,6 +331,7 @@ public static class ScriptEndpoints
                 current.Status = ScriptVersionStatus.Replaced;
                 // Saved first, because the database allows only one current version at any moment.
                 await db.SaveChangesAsync(ct);
+                await EventScenes.Follow(db, productionId, await Comparison(db, current.Id, versionId, ct), ct);
             }
             version.Status = ScriptVersionStatus.Current;
             version.PublishedAt = DateTimeOffset.UtcNow;

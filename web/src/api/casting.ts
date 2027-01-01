@@ -15,6 +15,7 @@ export const castingKey = (organizationId: string, productionId: string) => [...
 export function useCasting(organizationId: string, productionId: string) {
   return useQuery({
     queryKey: castingKey(organizationId, productionId),
+    enabled: productionId !== '',
     queryFn: async () => {
       const { data, response } = await api.GET('/api/orgs/{organizationId}/productions/{productionId}/casting', {
         params: { path: { organizationId, productionId } },
