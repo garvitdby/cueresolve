@@ -51,3 +51,20 @@
 :root.show dialog::backdrop {
   background: rgb(0 0 0 / 0.7);
 }
+
+@page {
+  size: A4;
+  margin: 15mm;
+}
+@media print {
+  :root {
+    --color-floor: white;
+    --color-ink: black;
+    --color-ink-soft: #333333;
+    --color-danger: black;
+  }
+  /* Browsers repeat a table's heading on every page by themselves. */
+  tr {
+    break-inside: avoid;
+  }
+}

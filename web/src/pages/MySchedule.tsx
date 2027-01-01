@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router'
-import { canManageSchedule, groupByMonth, useMySchedule, type ScheduledEvent } from '../api/schedule'
+import { canManageSchedule, groupByMonth, latest, useMySchedule, type ScheduledEvent } from '../api/schedule'
 import { EventDialog } from '../components/EventDialog'
 import { EventList } from '../components/EventList'
 import { LoadError } from '../components/LoadError'
@@ -42,7 +42,7 @@ export function MySchedule() {
       {open && (
         <EventDialog
           organizationId={id}
-          event={open}
+          event={latest(data?.events, open)}
           canEdit={canManageSchedule(role)}
           onClose={() => setOpen(undefined)}
         />

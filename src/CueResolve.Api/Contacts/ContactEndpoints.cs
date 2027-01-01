@@ -6,6 +6,7 @@ using CueResolve.Api.Activity;
 using CueResolve.Api.Organizations;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
+using CueResolve.Domain.Scheduling;
 using CueResolve.Domain.Scripts;
 using CueResolve.Infrastructure.Persistence;
 
@@ -128,12 +129,16 @@ public static class ContactEndpoints
                 .ExecuteUpdateAsync(set => set.SetProperty(m => m.ContactId, kept.Id), ct);
 
             // Called twice to one event, they have to be there for the earlier time.
-            var otherCalls = db.EventCalls.Where(c => c.ContactId == duplicate.Id);
-            await db.EventCalls
-                .Where(c => c.ContactId == kept.Id
-                    && otherCalls.Any(o => o.EventId == c.EventId && (o.CallOffset ?? 0) < (c.CallOffset ?? 0)))
-                .ExecuteUpdateAsync(set => set.SetProperty(
-                    c => c.CallOffset, c => otherCalls.Where(o => o.EventId == c.EventId).Select(o => o.CallOffset).First()), ct);
+            var calledTwice = await (
+                from call in db.EventCalls
+                where call.ContactId == kept.Id
+                join other in db.EventCalls on call.EventId equals other.EventId
+                where other.ContactId == duplicate.Id
+                join e in db.ScheduledEvents on call.EventId equals e.Id
+                select new { Call = call, Other = other, IsOver = e.EndsAt <= DateTimeOffset.UtcNow }).ToListAsync(ct);
+            foreach (var (call, other, isOver) in calledTwice.Select(c => (c.Call, c.Other, c.IsOver)))
+                call.Absorb(other, isOver);
+            await db.SaveChangesAsync(ct);
             var keptCalls = db.EventCalls.Where(c => c.ContactId == kept.Id);
             await db.EventCalls
                 .Where(c => c.ContactId == duplicate.Id && !keptCalls.Any(k => k.EventId == c.EventId))

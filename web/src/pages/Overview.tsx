@@ -4,7 +4,7 @@ import { Link, useOutletContext } from 'react-router'
 import { api } from '../api/client'
 import { canManageContacts, canManageInvites, canViewActivity } from '../api/organizations'
 import { canManageProductions, splitProductions, useProductions } from '../api/productions'
-import { canManageSchedule, useMySchedule, wallNow, type ScheduledEvent } from '../api/schedule'
+import { canManageSchedule, latest, useMySchedule, wallNow, type ScheduledEvent } from '../api/schedule'
 import type { components } from '../api/schema'
 import { ActivityList } from '../components/ActivityList'
 import { EventDialog } from '../components/EventDialog'
@@ -67,7 +67,7 @@ function OwnEvents() {
       )}
       {/* Outside the list, so a form stays open when the list empties. */}
       {open && (
-        <EventDialog organizationId={id} event={open} canEdit={canManageSchedule(role)} onClose={() => setOpen(undefined)} />
+        <EventDialog organizationId={id} event={latest(data?.events, open)} canEdit={canManageSchedule(role)} onClose={() => setOpen(undefined)} />
       )}
     </>
   )

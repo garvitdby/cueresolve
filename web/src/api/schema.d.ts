@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/call-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OpenCallSheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/session": {
         parameters: {
             query?: never;
@@ -756,6 +772,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{organizationId}/events/{eventId}/call-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCallSheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/events/{eventId}/my-reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReplyToCall"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{organizationId}/events/{eventId}": {
         parameters: {
             query?: never;
@@ -815,6 +863,38 @@ export interface paths {
         put?: never;
         post: operations["CreateEvents"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/events/{eventId}/calls/{contactId}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetCallReply"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/events/{eventId}/call-sheet/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ShareCallSheet"];
+        delete: operations["StopSharingCallSheet"];
         options?: never;
         head?: never;
         patch?: never;
@@ -941,7 +1021,7 @@ export interface components {
             organizationId: string;
         };
         /** @enum {unknown} */
-        ActivityAction: "OrganizationCreated" | "MemberJoined" | "MemberLeft" | "MemberRemoved" | "RoleChanged" | "InviteCreated" | "InviteRevoked" | "ContactAdded" | "ContactChanged" | "ContactDeleted" | "ContactsMerged" | "ContactsImported" | "ProductionCreated" | "ProductionChanged" | "ProductionDeleted" | "TeamMemberAdded" | "TeamMemberChanged" | "TeamMemberRemoved" | "VenueAdded" | "VenueChanged" | "VenueDeleted" | "EventScheduled" | "EventsScheduled" | "EventChanged" | "EventCancelled" | "EventRestored" | "EventDeleted" | "UnavailabilityAdded" | "UnavailabilityRemoved" | "TaskAdded" | "TaskChanged" | "TaskFinished" | "TaskReopened" | "TaskDeleted" | "ScriptImported" | "ScriptPublished" | "ScriptCorrected" | "ScriptDraftDeleted" | "PersonCast" | "PersonUncast" | "CastingChanged" | "CuesChanged" | "ScriptRestored";
+        ActivityAction: "OrganizationCreated" | "MemberJoined" | "MemberLeft" | "MemberRemoved" | "RoleChanged" | "InviteCreated" | "InviteRevoked" | "ContactAdded" | "ContactChanged" | "ContactDeleted" | "ContactsMerged" | "ContactsImported" | "ProductionCreated" | "ProductionChanged" | "ProductionDeleted" | "TeamMemberAdded" | "TeamMemberChanged" | "TeamMemberRemoved" | "VenueAdded" | "VenueChanged" | "VenueDeleted" | "EventScheduled" | "EventsScheduled" | "EventChanged" | "EventCancelled" | "EventRestored" | "EventDeleted" | "UnavailabilityAdded" | "UnavailabilityRemoved" | "TaskAdded" | "TaskChanged" | "TaskFinished" | "TaskReopened" | "TaskDeleted" | "ScriptImported" | "ScriptPublished" | "ScriptCorrected" | "ScriptDraftDeleted" | "PersonCast" | "PersonUncast" | "CastingChanged" | "CuesChanged" | "ScriptRestored" | "CallSheetShared" | "CallSheetSharingStopped" | "CallAnswered";
         ActivityPageResponse: {
             entries: components["schemas"]["ActivityResponse"][];
             hasMore: boolean;
@@ -999,6 +1079,58 @@ export interface components {
             startsAt: string;
             /** Format: int32 */
             callOffset: null | number;
+            reply: null | components["schemas"]["CallReply"];
+        };
+        /** @enum {unknown} */
+        CallReply: "Confirmed" | "Declined" | null;
+        CallReplyRequest: {
+            reply: null | components["schemas"]["CallReply"];
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: uuid */
+            venueId: null | string;
+        };
+        CallSheetCharacterResponse: {
+            name: string;
+            part: components["schemas"]["CastingPart"];
+        };
+        CallSheetPersonResponse: {
+            name: string;
+            /** Format: date-time */
+            startsAt: string;
+            characters: components["schemas"]["CallSheetCharacterResponse"][];
+            departments: components["schemas"]["Department"][];
+        };
+        CallSheetResponse: {
+            /** Format: uuid */
+            organizationId: string;
+            organizationName: string;
+            /** Format: uuid */
+            eventId: string;
+            productionTitle: string;
+            type: components["schemas"]["EventType"];
+            title: null | string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            venueName: null | string;
+            venueAddress: null | string;
+            note: null | string;
+            isCancelled: boolean;
+            scenes: components["schemas"]["CallSheetSceneResponse"][];
+            people: components["schemas"]["CallSheetPersonResponse"][];
+        };
+        CallSheetSceneResponse: {
+            act: null | string;
+            title: string;
+            /** Format: date-time */
+            startsAt: null | string;
+        };
+        CallSheetTokenRequest: {
+            token: string;
         };
         CallTimeRequest: {
             /** Format: uuid */
@@ -1095,6 +1227,11 @@ export interface components {
             createdAt: string;
             token: string;
         };
+        CreatedCallSheetLinkResponse: {
+            /** Format: uuid */
+            id: string;
+            token: string;
+        };
         CreatedInviteResponse: {
             /** Format: uuid */
             id: string;
@@ -1160,6 +1297,11 @@ export interface components {
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
         /** @enum {unknown} */
         Department: "Direction" | "Production" | "StageManagement" | "Cast" | "Lights" | "Sound" | "Set" | "Props" | "CostumeAndMakeUp" | "FrontOfHouse";
+        EventCallSheetResponse: {
+            sheet: components["schemas"]["CallSheetResponse"];
+            event: components["schemas"]["EventResponse"];
+            links: null | string[];
+        };
         EventCancellationRequest: {
             isCancelled: boolean;
             overrideReason?: null | string;
@@ -1217,6 +1359,7 @@ export interface components {
             isCancelled: boolean;
             called: components["schemas"]["CalledPersonResponse"][];
             scenes: components["schemas"]["EventSceneResponse"][];
+            acceptsReplies: boolean;
             conflicts: null | components["schemas"]["ConflictResponse"][];
             overrideReason: null | string;
         };
@@ -1247,7 +1390,7 @@ export interface components {
             endsAt: string;
         };
         /** @enum {unknown} */
-        EventType: "Rehearsal" | "Performance" | "WorkCall" | null;
+        EventType: "Rehearsal" | "Performance" | "WorkCall";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -1660,6 +1803,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StatusResponse"];
                 };
+            };
+        };
+    };
+    OpenCallSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallSheetTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallSheetResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -4119,6 +4293,79 @@ export interface operations {
             };
         };
     };
+    GetCallSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventCallSheetResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReplyToCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     UpdateEvent: {
         parameters: {
             query?: never;
@@ -4337,6 +4584,121 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetCallReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                eventId: string;
+                contactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ShareCallSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCallSheetLinkResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StopSharingCallSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

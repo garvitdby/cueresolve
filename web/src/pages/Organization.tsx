@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router'
 import { canManageInvites, roleNames, useOrganizations, type Role } from '../api/organizations'
 import { useSession } from '../api/useSession'
 import { Invites } from '../components/Invites'
@@ -16,6 +16,7 @@ export interface CurrentOrganization {
 /** Tabs and access for every page inside one organization. */
 export function Organization() {
   const { orgId = '' } = useParams()
+  const { pathname } = useLocation()
   const session = useSession()
   const organizations = useOrganizations()
 
@@ -25,7 +26,7 @@ export function Organization() {
     return (
       <>
         <h1 className="mb-5 text-3xl font-bold">Sign in to see this organization</h1>
-        <SignIn returnUrl={`/orgs/${orgId}`} />
+        <SignIn returnUrl={pathname} />
       </>
     )
   }
@@ -52,9 +53,9 @@ export function Organization() {
   return (
     // The key drops half-filled forms and a shown link when switching to another organization.
     <div key={orgId}>
-      <h1 className="text-3xl font-bold break-words sm:text-4xl">{organization.name}</h1>
-      <p className="mt-2 text-ink-soft">Your role: {roleNames[organization.role]}</p>
-      <nav aria-label="Organization" className="mt-6 flex gap-4 overflow-x-auto border-b border-line sm:gap-6">
+      <h1 className="text-3xl font-bold break-words sm:text-4xl print:hidden">{organization.name}</h1>
+      <p className="mt-2 text-ink-soft print:hidden">Your role: {roleNames[organization.role]}</p>
+      <nav aria-label="Organization" className="mt-6 flex gap-4 overflow-x-auto border-b border-line sm:gap-6 print:hidden">
         {[
           { to: `/orgs/${orgId}`, label: 'Overview', end: true },
           { to: `/orgs/${orgId}/productions`, label: 'Productions', end: false },
@@ -72,7 +73,7 @@ export function Organization() {
           </NavLink>
         ))}
       </nav>
-      <div className="mt-8">
+      <div className="mt-8 print:mt-0">
         <Outlet context={organization satisfies CurrentOrganization} />
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { countReplies } from '../api/callSheets'
 import { api } from '../api/client'
 import { sceneName } from '../api/casting'
 import { failure } from '../api/organizations'
@@ -20,9 +21,11 @@ import { ConflictOverride } from './ConflictOverride'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Dialog } from './Dialog'
 import { EventForm } from './EventForm'
+import { OwnReply } from './OwnReply'
 
 interface Props {
   organizationId: string
+  /** Pass the newest copy, so that an answer is for what is shown. */
   event: ScheduledEvent
   canEdit: boolean
   onClose: () => void
@@ -30,7 +33,9 @@ interface Props {
 
 /** Everything about one event, and what editors can do with it. */
 export function EventDialog({ organizationId, event, canEdit, onClose }: Props) {
-  const [step, setStep] = useState<'details' | 'edit' | 'delete'>('details')
+  const [step, setStep] = useState<'details' | 'delete'>('details')
+  // The form keeps the event it was opened with, even when a newer one arrives.
+  const [editing, setEditing] = useState<ScheduledEvent>()
   const [reason, setReason] = useState(event.overrideReason ?? '')
   const venue = useVenues(organizationId).data?.find(({ id }) => id === event.venueId)
   const queryClient = useQueryClient()
@@ -82,7 +87,7 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
       </Dialog>
     )
   }
-  if (step === 'edit') return <EventForm organizationId={organizationId} event={event} onClose={onClose} />
+  if (editing) return <EventForm organizationId={organizationId} event={editing} onClose={onClose} />
   if (step === 'delete') {
     return (
       <ConfirmDialog
@@ -131,6 +136,12 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
           {venue?.address && <dd className="whitespace-pre-line">{venue.address}</dd>}
           {venue?.note && <dd className="whitespace-pre-line text-ink-soft">{venue.note}</dd>}
         </div>
+      </dl>
+      {/* Above the list of people, which can be long. */}
+      <div className="mt-4 empty:hidden">
+        <OwnReply organizationId={organizationId} event={event} />
+      </div>
+      <dl className="mt-4 grid gap-3 break-words [&_dt]:text-ink-soft">
         {event.scenes.length > 0 && (
           <div>
             <dt>Scenes</dt>
@@ -154,6 +165,7 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
                   })
                   .join(', ')}
           </dd>
+          {canEdit && event.called.length > 0 && <dd className="text-ink-soft">{countReplies(event.called)}</dd>}
         </div>
         {event.conflicts && event.conflicts.length > 0 && (
           <div>
@@ -180,6 +192,13 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
           </div>
         )}
       </dl>
+      <Link
+        to={`/orgs/${organizationId}/calendar/events/${event.id}`}
+        onClick={onClose}
+        className="mt-3 inline-flex min-h-11 items-center text-cue underline underline-offset-4"
+      >
+        {canEdit ? 'Call sheet, sharing and answers' : 'Call sheet'}
+      </Link>
       {toggle.isError && (
         <p role="alert" className="mt-4 font-semibold text-danger">
           {toggle.error.message}
@@ -189,7 +208,7 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
         <Button look="secondary" onClick={onClose}>
           Close
         </Button>
-        {canEdit && <Button onClick={() => setStep('edit')}>Edit</Button>}
+        {canEdit && <Button onClick={() => setEditing(event)}>Edit</Button>}
       </div>
       {canEdit && (
         <div className="mt-5 flex flex-wrap gap-x-6 border-t border-line pt-3">

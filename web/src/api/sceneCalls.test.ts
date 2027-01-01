@@ -83,7 +83,7 @@ test('scenes are kept in the order of the script', () => {
 test('your own call time is shown only when it is not the start', () => {
   const event = (callOffset: number | null, startsAt: string) => ({
     startsAt: '2027-01-12T22:00:00',
-    called: [{ name: 'Asha', isYou: true, contactId: null, callOffset, startsAt }],
+    called: [{ name: 'Asha', isYou: true, contactId: null, callOffset, startsAt, reply: null }],
   })
   expect(ownCallTime(event(null, '2027-01-12T22:00:00'))).toBeUndefined()
   expect(ownCallTime(event(150, '2027-01-13T00:30:00'))).toBe('12:30 am the next day')

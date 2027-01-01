@@ -62,6 +62,7 @@ app.MapAuthEndpoints();
 app.MapOrganizationEndpoints();
 app.MapInviteLinkEndpoints();
 app.MapCalendarFile();
+app.MapSharedCallSheet();
 
 if (!isGeneratingOpenApi)
 {

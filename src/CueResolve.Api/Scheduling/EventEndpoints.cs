@@ -16,18 +16,20 @@ namespace CueResolve.Api.Scheduling;
 
 /// <param name="StartsAt">What a clock shows in the organization's time zone, without an offset. The same goes for the end.</param>
 /// <param name="Conflicts">Null, like the override reason, for members who do not manage the schedule.</param>
+/// <param name="AcceptsReplies">Whether people can still say if they come.</param>
 /// <param name="Scenes">What is rehearsed or played, in the order of their times and then of the script.</param>
 /// <param name="OverrideReason">Only while a conflict it was given for is still there, or the event is cancelled and may be restored.</param>
 public record EventResponse(
     Guid Id, Guid ProductionId, string ProductionTitle, EventType Type, string? Title, DateTime StartsAt, DateTime EndsAt,
     Guid? VenueId, string? VenueName, string? Note, bool IsCancelled, IReadOnlyList<CalledPersonResponse> Called,
-    IReadOnlyList<EventSceneResponse> Scenes, IReadOnlyList<ConflictResponse>? Conflicts, string? OverrideReason);
+    IReadOnlyList<EventSceneResponse> Scenes, bool AcceptsReplies, IReadOnlyList<ConflictResponse>? Conflicts, string? OverrideReason);
 
 /// <summary>Every member can read this, so it must never hold contact details beyond the name.</summary>
 /// <param name="ContactId">Null for members who do not manage the schedule.</param>
 /// <param name="StartsAt">When a clock shows they are called.</param>
 /// <param name="CallOffset">The same in minutes from the event's start. Null when they are called for the start.</param>
-public record CalledPersonResponse(string Name, bool IsYou, Guid? ContactId, DateTime StartsAt, int? CallOffset);
+/// <param name="Reply">Null without an answer, and for members who do not manage the schedule also when it is someone else’s.</param>
+public record CalledPersonResponse(string Name, bool IsYou, Guid? ContactId, DateTime StartsAt, int? CallOffset, CallReply? Reply);
 
 /// <param name="CallOffset">Minutes from the event's start, and less than 0 before it. Null calls them for the start.</param>
 public record CallTimeRequest(Guid ContactId, int? CallOffset);
@@ -61,6 +63,7 @@ public static class EventEndpoints
     {
         var events = organization.MapGroup("/events");
         events.MapGet("", List).WithName("ListEvents");
+        events.MapCallSheetEndpoints();
         organization.MapGet("/my-schedule", ListOwn).WithName("GetMySchedule");
 
         var managed = events.MapGroup("").RequireAuthorization(OrganizationPolicies.ManageSchedule);
@@ -73,6 +76,7 @@ public static class EventEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound).Produces<ConflictProblem>(StatusCodes.Status409Conflict, "application/problem+json");
         managed.MapDelete("/{eventId:guid}", Delete).WithName("DeleteEvent");
         managed.MapRepeatEndpoints();
+        managed.MapCallSheetManagement();
     }
 
     /// <summary>Everything that touches the days from the first up to, but not including, the last.</summary>
@@ -107,7 +111,7 @@ public static class EventEndpoints
         return db.ScheduledEvents.Where(e => calls.Any(call => call.EventId == e.Id));
     }
 
-    private static async Task<List<EventResponse>> Read(
+    internal static async Task<List<EventResponse>> Read(
         AppDbContext db, IQueryable<ScheduledEvent> events, TimeZoneInfo zone, ClaimsPrincipal user, TenantContext tenant,
         CancellationToken ct)
     {
@@ -127,7 +131,7 @@ public static class EventEndpoints
             where ids.Contains(call.EventId)
             join c in db.Contacts on call.ContactId equals c.Id
             orderby c.Name, c.Id
-            select new { call.EventId, c.Id, c.Name, call.CallOffset, IsYou = c.UserId == userId })
+            select new { call.EventId, c.Id, c.Name, call.CallOffset, call.Reply, IsYou = c.UserId == userId })
             .ToListAsync(ct)).ToLookup(c => c.EventId);
         var scenes = await EventScenes.Read(db, rows.Select(r => r.Event).ToList(), zone, ct);
 
@@ -146,10 +150,13 @@ public static class EventEndpoints
             WallClock.FromMoment(r.Event.StartsAt, zone), WallClock.FromMoment(r.Event.EndsAt, zone),
             r.Event.VenueId, r.VenueName, r.Event.Note, r.Event.IsCancelled,
             called[r.Event.Id].Select(c => new CalledPersonResponse(c.Name, c.IsYou, manages ? c.Id : null,
-                WallClock.FromMoment(EventCall.StartsAt(r.Event.StartsAt, c.CallOffset, zone), zone), c.CallOffset)).ToList(),
-            scenes[r.Event.Id].ToList(),
+                WallClock.FromMoment(EventCall.StartsAt(r.Event.StartsAt, c.CallOffset, zone), zone), c.CallOffset,
+                manages || c.IsYou ? c.Reply : null)).ToList(),
+            scenes[r.Event.Id].ToList(), AcceptsReplies(r.Event),
             r.Conflicts, manages && (r.Event.IsCancelled || r.Conflicts!.Any(c => c.IsOverridden)) ? r.Event.OverrideReason : null)).ToList();
     }
+
+    internal static bool AcceptsReplies(ScheduledEvent scheduled) => !scheduled.IsCancelled && scheduled.EndsAt > DateTimeOffset.UtcNow;
 
     private static async Task<Results<Created<EventResponse>, ValidationProblem, ProblemHttpResult>> Create(
         EventRequest request, ClaimsPrincipal user, AppDbContext db, TenantContext tenant, CancellationToken ct)
@@ -234,13 +241,14 @@ public static class EventEndpoints
             }
             if (!request.IsCancelled)
             {
-                var called = await db.EventCalls.Where(c => c.EventId == eventId)
-                    .Select(c => new { c.ContactId, c.CallOffset }).ToListAsync(ct);
+                var called = await db.EventCalls.Where(c => c.EventId == eventId).ToListAsync(ct);
                 problem = await CheckPeople(
                     db, scheduled, scheduled.EndsAt,
                     called.Select(c => new Conflicts.Person(c.ContactId, EventCall.StartsAt(scheduled.StartsAt, c.CallOffset, zone))).ToList(),
                     request.OverrideReason, true, zone, ct);
                 if (problem is not null) return false;
+                // They were told it is not happening, so they have to say again whether they come.
+                if (scheduled.EndsAt > DateTimeOffset.UtcNow) foreach (var call in called) call.Answer(null, default);
             }
             scheduled.IsCancelled = request.IsCancelled;
             var production = await db.Productions.Where(p => p.Id == scheduled.ProductionId).Select(p => p.Title).SingleAsync(ct);
@@ -299,7 +307,6 @@ public static class EventEndpoints
         var after = request.ContactIds?.ToHashSet() ?? before;
         var added = after.Except(before).ToList();
 
-        // Someone who left the team stays on past events, but must not come back by moving one into the future.
         // Another production is another rehearsal, so nobody keeps a time from the old one.
         var times = current.Where(_ => scheduled.ProductionId == request.ProductionId).ToDictionary(c => c.ContactId, c => c.CallOffset);
         foreach (var (contactId, offset) in request.CallTimes ?? []) times[contactId] = offset == 0 ? null : offset;
@@ -313,6 +320,7 @@ public static class EventEndpoints
                 statusCode: 409);
         }
 
+        // Someone who left the team stays on past events, but must not come back by moving one into the future.
         var isMoved = scheduled.StartsAt != details.StartsAt || scheduled.EndsAt != details.EndsAt;
         var checksAll = scheduled.ProductionId != request.ProductionId || (isMoved && details.StartsAt > DateTimeOffset.UtcNow);
         var toCheck = checksAll ? after.ToList() : added;
@@ -330,7 +338,14 @@ public static class EventEndpoints
 
         db.RemoveRange(current.Where(c => !after.Contains(c.ContactId)));
         db.AddRange(added.Select(id => new EventCall { EventId = scheduled.Id, ContactId = id, CallOffset = OffsetOf(id) }));
-        foreach (var call in current) call.CallOffset = OffsetOf(call.ContactId);
+        // Nobody has agreed to what it is now. Correcting one that is over keeps the answers as a record.
+        var isOther = isMoved || scheduled.VenueId != request.VenueId || scheduled.ProductionId != request.ProductionId;
+        foreach (var call in current)
+        {
+            var isOwnTimeOther = call.CallOffset != OffsetOf(call.ContactId);
+            call.CallOffset = OffsetOf(call.ContactId);
+            if ((isOther || isOwnTimeOther) && details.EndsAt > DateTimeOffset.UtcNow) call.Answer(null, default);
+        }
         return null;
     }
 
@@ -416,7 +431,7 @@ public static class EventEndpoints
         }).ToList();
     }
 
-    private static ProblemHttpResult Gone() => TypedResults.Problem("This event no longer exists.", statusCode: 404);
+    internal static ProblemHttpResult Gone() => TypedResults.Problem("This event no longer exists.", statusCode: 404);
 
     private static string Time(DateTime time) => time.ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant();
 
@@ -427,7 +442,7 @@ public static class EventEndpoints
         scheduled.Note = ContactDetails.CleanNote(request.Note);
     }
 
-    private static void Record(
+    internal static void Record(
         AppDbContext db, ClaimsPrincipal user, ActivityAction action, ScheduledEvent scheduled, string production, TimeZoneInfo zone) =>
         db.Record(user.UserId(), action, productionTitle: production, eventType: scheduled.Type,
             eventDate: DateOnly.FromDateTime(WallClock.FromMoment(scheduled.StartsAt, zone)));

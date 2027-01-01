@@ -425,7 +425,7 @@ export function EventForm({ organizationId, event, productionId: firstProduction
               className="field mt-1 w-full py-2 font-normal"
             />
           </label>
-          <p className="text-ink-soft">Everyone in your organization can read this.</p>
+          <p className="text-ink-soft">Everyone in your organization can read this, and anyone you send the call sheet to.</p>
         </div>
         {!isRepeating && conflicts && <ConflictOverride conflicts={conflicts} reason={reason} onReason={setReason} />}
         {!isRepeating && save.isError && !(save.error instanceof ConflictError) && (

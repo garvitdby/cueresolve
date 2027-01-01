@@ -25,6 +25,39 @@
         }
       }
     },
+    "/api/call-sheet": {
+      "post": {
+        "tags": [
+          "CallSheetEndpoints"
+        ],
+        "operationId": "OpenCallSheet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallSheetTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallSheetResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/auth/session": {
       "get": {
         "tags": [
@@ -3609,6 +3642,112 @@
         }
       }
     },
+    "/api/orgs/{organizationId}/events/{eventId}/call-sheet": {
+      "get": {
+        "tags": [
+          "CallSheetEndpoints"
+        ],
+        "operationId": "GetCallSheet",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventCallSheetResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/events/{eventId}/my-reply": {
+      "put": {
+        "tags": [
+          "CallSheetEndpoints"
+        ],
+        "operationId": "ReplyToCall",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallReplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/orgs/{organizationId}/events/{eventId}": {
       "put": {
         "tags": [
@@ -3906,6 +4045,179 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/events/{eventId}/calls/{contactId}/reply": {
+      "put": {
+        "tags": [
+          "CallSheetEndpoints"
+        ],
+        "operationId": "SetCallReply",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallReplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/events/{eventId}/call-sheet/links": {
+      "post": {
+        "tags": [
+          "CallSheetEndpoints"
+        ],
+        "operationId": "ShareCallSheet",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedCallSheetLinkResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "CallSheetEndpoints"
+        ],
+        "operationId": "StopSharingCallSheet",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4432,7 +4744,10 @@
           "PersonUncast",
           "CastingChanged",
           "CuesChanged",
-          "ScriptRestored"
+          "ScriptRestored",
+          "CallSheetShared",
+          "CallSheetSharingStopped",
+          "CallAnswered"
         ]
       },
       "ActivityPageResponse": {
@@ -4642,7 +4957,8 @@
           "isYou",
           "contactId",
           "startsAt",
-          "callOffset"
+          "callOffset",
+          "reply"
         ],
         "type": "object",
         "properties": {
@@ -4669,6 +4985,226 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "reply": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CallReply"
+              }
+            ]
+          }
+        }
+      },
+      "CallReply": {
+        "enum": [
+          "Confirmed",
+          "Declined",
+          null
+        ]
+      },
+      "CallReplyRequest": {
+        "required": [
+          "reply",
+          "startsAt",
+          "endsAt",
+          "venueId"
+        ],
+        "type": "object",
+        "properties": {
+          "reply": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CallReply"
+              }
+            ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "venueId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "CallSheetCharacterResponse": {
+        "required": [
+          "name",
+          "part"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "part": {
+            "$ref": "#/components/schemas/CastingPart"
+          }
+        }
+      },
+      "CallSheetPersonResponse": {
+        "required": [
+          "name",
+          "startsAt",
+          "characters",
+          "departments"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "characters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CallSheetCharacterResponse"
+            }
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Department"
+            }
+          }
+        }
+      },
+      "CallSheetResponse": {
+        "required": [
+          "organizationId",
+          "organizationName",
+          "eventId",
+          "productionTitle",
+          "type",
+          "title",
+          "startsAt",
+          "endsAt",
+          "venueName",
+          "venueAddress",
+          "note",
+          "isCancelled",
+          "scenes",
+          "people"
+        ],
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationName": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productionTitle": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/EventType"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "venueName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "venueAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isCancelled": {
+            "type": "boolean"
+          },
+          "scenes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CallSheetSceneResponse"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CallSheetPersonResponse"
+            }
+          }
+        }
+      },
+      "CallSheetSceneResponse": {
+        "required": [
+          "act",
+          "title",
+          "startsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "act": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "CallSheetTokenRequest": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
           }
         }
       },
@@ -5076,6 +5612,22 @@
           }
         }
       },
+      "CreatedCallSheetLinkResponse": {
+        "required": [
+          "id",
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "token": {
+            "type": "string"
+          }
+        }
+      },
       "CreatedInviteResponse": {
         "required": [
           "id",
@@ -5323,6 +5875,32 @@
           "FrontOfHouse"
         ]
       },
+      "EventCallSheetResponse": {
+        "required": [
+          "sheet",
+          "event",
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "sheet": {
+            "$ref": "#/components/schemas/CallSheetResponse"
+          },
+          "event": {
+            "$ref": "#/components/schemas/EventResponse"
+          },
+          "links": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "EventCancellationRequest": {
         "required": [
           "isCancelled"
@@ -5510,6 +6088,7 @@
           "isCancelled",
           "called",
           "scenes",
+          "acceptsReplies",
           "conflicts",
           "overrideReason"
         ],
@@ -5576,6 +6155,9 @@
             "items": {
               "$ref": "#/components/schemas/EventSceneResponse"
             }
+          },
+          "acceptsReplies": {
+            "type": "boolean"
           },
           "conflicts": {
             "type": [
@@ -5693,8 +6275,7 @@
         "enum": [
           "Rehearsal",
           "Performance",
-          "WorkCall",
-          null
+          "WorkCall"
         ]
       },
       "HttpValidationProblemDetails": {
@@ -7299,6 +7880,9 @@
   "tags": [
     {
       "name": "CueResolve.Api"
+    },
+    {
+      "name": "CallSheetEndpoints"
     },
     {
       "name": "AuthEndpoints"

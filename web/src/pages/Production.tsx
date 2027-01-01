@@ -10,7 +10,7 @@ import {
   useProduction,
   type TeamEntry,
 } from '../api/productions'
-import { addDays, canManageSchedule, useEvents, wallNow, type ScheduledEvent } from '../api/schedule'
+import { addDays, canManageSchedule, latest, useEvents, wallNow, type ScheduledEvent } from '../api/schedule'
 import { Button } from '../components/Button'
 import { EventDialog } from '../components/EventDialog'
 import { EventForm } from '../components/EventForm'
@@ -183,7 +183,7 @@ function Upcoming({ productionId }: { productionId: string }) {
         <EventForm organizationId={id} productionId={productionId} day={today} onClose={() => setOpen(undefined)} />
       )}
       {typeof open === 'object' && (
-        <EventDialog organizationId={id} event={open} canEdit={canEdit} onClose={() => setOpen(undefined)} />
+        <EventDialog organizationId={id} event={latest(data, open)} canEdit={canEdit} onClose={() => setOpen(undefined)} />
       )}
     </section>
   )

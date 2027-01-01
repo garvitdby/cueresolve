@@ -2,6 +2,13 @@ using CueResolve.Domain.Organizations;
 
 namespace CueResolve.Domain.Scheduling;
 
+// Stored by name in the database, so renaming a value needs a data migration.
+public enum CallReply
+{
+    Confirmed,
+    Declined,
+}
+
 /// <summary>One person who is asked to come to an event.</summary>
 public class EventCall : ITenantOwned
 {
@@ -14,6 +21,20 @@ public class EventCall : ITenantOwned
     public required Guid ContactId { get; set; }
     /// <summary>Minutes on the clock from the event's start to when they are called, so moving the event moves it too. Null at the start.</summary>
     public int? CallOffset { get; set; }
+    /// <summary>Whether they said they come. Null until they answer, and again once what they agreed to changes.</summary>
+    public CallReply? Reply { get; private set; }
+    public DateTimeOffset? RepliedAt { get; private set; }
+
+    public void Answer(CallReply? reply, DateTimeOffset now) => (Reply, RepliedAt) = (reply, reply is null ? null : now);
+
+    /// <summary>Takes over another call of the same person to the same event: its time if that is earlier, and the answer to the time that stays.</summary>
+    /// <param name="isOver">Answers to an event that is over are a record, so none is dropped.</param>
+    public void Absorb(EventCall other, bool isOver)
+    {
+        var difference = (other.CallOffset ?? 0) - (CallOffset ?? 0);
+        if (difference < 0) CallOffset = other.CallOffset;
+        if (isOver || difference == 0 ? Reply is null : difference < 0) (Reply, RepliedAt) = (other.Reply, other.RepliedAt);
+    }
 
     public static DateTimeOffset StartsAt(DateTimeOffset eventStartsAt, int? offset, TimeZoneInfo zone) =>
         offset is { } minutes ? WallClock.Add(eventStartsAt, minutes, zone) : eventStartsAt;

@@ -135,3 +135,7 @@ export function toTimes(day: string, start: string, end: string) {
     endsAt: `${endsNextDay(start, end) ? addDays(day, 1) : day}T${end}:00`,
   }
 }
+
+/** The event as it is now, for a dialog that was opened with an older copy. */
+export const latest = (events: ScheduledEvent[] | undefined, opened: ScheduledEvent) =>
+  events?.find(({ id }) => id === opened.id) ?? opened
