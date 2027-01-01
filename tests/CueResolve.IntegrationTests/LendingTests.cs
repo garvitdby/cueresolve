@@ -33,7 +33,7 @@ public class LendingTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal(canLend ? HttpStatusCode.OK : HttpStatusCode.Forbidden, (await member.GetAsync($"{g.Items}/loans")).StatusCode);
         Assert.Equal(canLend ? HttpStatusCode.OK : HttpStatusCode.Forbidden, (await g.PostLoan(member, 1)).StatusCode);
-        Assert.Equal(canLend ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden, (await g.TakeBack(member, loan, 2, 2)).StatusCode);
+        Assert.Equal(canLend ? HttpStatusCode.OK : HttpStatusCode.Forbidden, (await g.TakeBack(member, loan, 2, 2)).StatusCode);
         Assert.Equal(canLend ? 1 : 0, (await g.Lending(member)).Past.Count);
 
         Assert.Equal(canReserve ? HttpStatusCode.OK : HttpStatusCode.Forbidden, (await g.PostReservation(member, 1, 1, 2)).StatusCode);
@@ -81,6 +81,9 @@ public class LendingTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.OK, (await g.PostLoan(g.Admin, 11, id: id)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await g.PostLoan(g.Admin, 11, id: id)).StatusCode);
         Assert.Equal(11, (await g.ReadItem()).Out);
+        // Changed since, it must not look saved.
+        Assert.Equal(HttpStatusCode.Conflict, (await g.PostLoan(g.Admin, 10, id: id)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await g.PostLoan(g.Admin, 11, due: Day(2), id: id)).StatusCode);
 
         // Two people at once, with one piece left.
         var both = await Task.WhenAll(g.PostLoan(g.Admin, 1), g.PostLoan(g.Admin, 1));
@@ -97,13 +100,13 @@ public class LendingTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, (await g.TakeBack(g.Admin, loan, 5, 4, 2)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await g.TakeBack(g.Admin, loan, 5, int.MaxValue, int.MaxValue)).StatusCode);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await g.TakeBack(g.Admin, loan, 5, 2, 1, ItemCondition.Worn, "One fell")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await g.TakeBack(g.Admin, loan, 5, 2, 1, ItemCondition.Worn, "One fell")).StatusCode);
         var item = await g.ReadItem();
         Assert.Equal((11, 2, ItemCondition.Good), (item.Count, item.Out, item.Condition));
         // Sent again, or by someone who still sees five.
         Assert.Equal(HttpStatusCode.Conflict, (await g.TakeBack(g.Admin, loan, 5, 2)).StatusCode);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await g.TakeBack(g.Admin, loan, 2, 2)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await g.TakeBack(g.Admin, loan, 2, 2)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await g.TakeBack(g.Admin, loan, 2, 2)).StatusCode);
         var lending = await g.Lending(g.Admin);
         Assert.Empty(lending.Out);
@@ -171,6 +174,47 @@ public class LendingTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await h.Lend(h.Admin, 12, contact: h.Ravi);
         var lent = Assert.Single(await Conflicts(await h.PostReservation(h.Admin, 1, 100, 101, await h.Production("Macbeth"))));
         Assert.Equal((true, "Ravi", null), (lent.IsLoan, lent.Person, lent.To));
+    }
+
+    [Fact]
+    public async Task Losing_pieces_says_which_reservations_are_short()
+    {
+        var g = await Group.Create(factory, count: 1);
+        var loan = await g.Lend(g.Admin, 1, due: Day(1));
+        await g.Reserve(1, 5, 6);
+        Assert.False(Assert.Single((await g.Lending(g.Admin)).Reservations).IsShort);
+
+        var response = await g.TakeBack(g.Admin, loan, 1, 0, 1);
+        var taken = (await response.Content.ReadFromJsonAsync<TakenBackResponse>(OrganizationHelpers.Json))!;
+        Assert.Equal(("Hamlet", true), (Assert.Single(taken.ShortReservations).Production, taken.ShortReservations[0].IsShort));
+        Assert.True(Assert.Single((await g.Lending(g.Admin)).Reservations).IsShort);
+    }
+
+    [Fact]
+    public async Task Taking_back_does_not_undo_a_condition_entered_meanwhile()
+    {
+        var g = await Group.Create(factory, count: 1);
+        var loan = await g.Lend(g.Admin, 1);
+        var details = new ItemDetails("Chair", ItemCategory.Furniture, 1, null, ItemCondition.Good, "Store", null);
+        Assert.Equal(HttpStatusCode.NoContent, (await g.Change(details, details with { Condition = ItemCondition.NeedsRepair })).StatusCode);
+        await g.TakeBack(g.Admin, loan, 1, 1);
+        Assert.Equal(ItemCondition.NeedsRepair, (await g.ReadItem()).Condition);
+    }
+
+    [Fact]
+    public async Task A_cancelled_production_needs_nothing()
+    {
+        var g = await Group.Create(factory);
+        await g.Reserve(12, 1, 5);
+        var request = new { title = "Hamlet", description = (string?)null, status = "Cancelled", opensOn = (string?)null, closesOn = (string?)null };
+        Assert.Equal(HttpStatusCode.NoContent, (await g.Admin.PutAsJsonAsync($"/api/orgs/{g.Id}/productions/{g.Hamlet}", request)).StatusCode);
+
+        Assert.Empty((await g.Lending(g.Admin)).Reservations);
+        Assert.Equal(HttpStatusCode.Conflict, (await g.PostReservation(g.Admin, 1, 1, 2)).StatusCode);
+        Assert.Empty(await Conflicts(await g.PostLoan(g.Admin, 12, production: (Guid?)null, contact: g.Ravi, due: Day(3))));
+        var loan = Assert.Single((await g.Lending(g.Admin)).Out).Id;
+        await g.TakeBack(g.Admin, loan, 12, 12);
+        Assert.Equal(HttpStatusCode.NoContent, (await g.Retire(true)).StatusCode);
     }
 
     [Fact]

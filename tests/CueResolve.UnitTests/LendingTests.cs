@@ -42,6 +42,26 @@ public class LendingTests
     }
 
     [Fact]
+    public void Keeping_things_longer_than_reserved_needs_more_from_then_on()
+    {
+        // Already overbooked on purpose, so only the days after the reservation are new.
+        Claim own = Reserved(Hamlet, 5, 1, 3), other = Reserved(Macbeth, 10, 1, 10);
+        Assert.Empty(Claim.Shortage(12, Lent(Hamlet, 5, 1, 3), [own, other]));
+        Assert.Equal([other], Claim.Shortage(12, Lent(Hamlet, 5, 1, 10), [own, other]));
+        Assert.Empty(Claim.Shortage(12, Lent(Hamlet, 1, 1, null), [new(Guid.NewGuid(), Hamlet, false, 1, Day(1), DateOnly.MaxValue)]));
+    }
+
+    [Fact]
+    public void Reservations_are_short_on_days_with_too_many()
+    {
+        Claim a = Reserved(Hamlet, 8, 1, 5), b = Reserved(Macbeth, 5, 5, 9), later = Reserved(Macbeth, 5, 10, 12);
+        Assert.Equal(new HashSet<Guid> { a.Id, b.Id }, Claim.ShortReservations(12, [a, b, later]));
+        Assert.Empty(Claim.ShortReservations(13, [a, b, later]));
+        Assert.Equal(new HashSet<Guid> { a.Id }, Claim.ShortReservations(12, [a, Lent(null, 5, 1, 2)]));
+        Assert.Empty(Claim.ShortReservations(8, [a, Lent(Hamlet, 8, 1, 5)]));
+    }
+
+    [Fact]
     public void A_loan_without_a_due_date_never_ends()
     {
         var lent = Lent(null, 10, 1, null);

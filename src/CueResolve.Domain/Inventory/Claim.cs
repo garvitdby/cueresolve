@@ -7,8 +7,7 @@ public record Claim(Guid Id, Guid? ProductionId, bool IsLoan, int Count, DateOnl
     /// <summary>The claims that, together with a new one, need more pieces than there are. Empty when there are enough.</summary>
     public static IReadOnlyList<Claim> Shortage(int owned, Claim wanted, IReadOnlyCollection<Claim> others)
     {
-        // The need only grows on a day when something begins, so no other days have to be looked at.
-        var days = others.Select(o => o.From).Where(wanted.Covers).Append(wanted.From).Distinct();
+        var days = Turns(others).Where(wanted.Covers).Append(wanted.From).Distinct();
         var found = new HashSet<Claim>();
         foreach (var day in days)
         {
@@ -18,6 +17,22 @@ public record Claim(Guid Id, Guid? ProductionId, bool IsLoan, int Count, DateOnl
         }
         return [.. found.OrderBy(c => c.From).ThenBy(c => c.Id)];
     }
+
+    /// <summary>The reservations on days when there are not enough pieces for everything.</summary>
+    public static IReadOnlySet<Guid> ShortReservations(int owned, IReadOnlyCollection<Claim> claims)
+    {
+        var found = new HashSet<Guid>();
+        foreach (var day in Turns(claims).Distinct())
+        {
+            var active = claims.Where(c => c.Covers(day)).ToList();
+            if (Needed(active) > owned) found.UnionWith(active.Where(c => !c.IsLoan).Select(c => c.Id));
+        }
+        return found;
+    }
+
+    /// <summary>The days on which something begins or is over. Between them nothing changes, so no others have to be looked at.</summary>
+    private static IEnumerable<DateOnly> Turns(IReadOnlyCollection<Claim> claims) =>
+        claims.Select(c => c.From).Concat(claims.Where(c => c.To < DateOnly.MaxValue).Select(c => c.To!.Value.AddDays(1)));
 
     private bool Covers(DateOnly day) => From <= day && (To is null || day <= To);
 

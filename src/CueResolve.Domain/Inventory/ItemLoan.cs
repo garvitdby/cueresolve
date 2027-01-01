@@ -40,8 +40,14 @@ public class ItemLoan : ITenantOwned
             Count -= count;
             part = new ItemLoan
             {
-                ItemId = ItemId, Count = count, ProductionId = ProductionId, ContactId = ContactId, LentAt = LentAt, DueOn = DueOn,
-                ConditionOut = ConditionOut, NoteOut = NoteOut,
+                ItemId = ItemId,
+                Count = count,
+                ProductionId = ProductionId,
+                ContactId = ContactId,
+                LentAt = LentAt,
+                DueOn = DueOn,
+                ConditionOut = ConditionOut,
+                NoteOut = NoteOut,
             };
         }
         var closed = part ?? this;

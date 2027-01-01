@@ -7,6 +7,7 @@ import type { components } from './schema'
 
 export type Loan = components['schemas']['LoanResponse']
 export type PastLoan = components['schemas']['PastLoanResponse']
+export type Reservation = components['schemas']['ReservationResponse']
 export type Claim = components['schemas']['ClaimResponse']
 
 export const canLendItems = (role: Role) => role === 'Admin' || role === 'ProductionManager' || role === 'StageManager' || role === 'Crew'
@@ -44,6 +45,9 @@ export function describeReturn({ dueOn, isOverdue }: Pick<Loan, 'dueOn' | 'isOve
 }
 
 export const formatDays = (from: string, to: string) => (from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`)
+
+/** Such as "8 for Hamlet, 3 Jan 2027 to 9 Jan 2027". */
+export const describeReservation = ({ count, production, fromDay, toDay }: Reservation) => `${count} for ${production}, ${formatDays(fromDay, toDay)}`
 
 export function describePast({ lentOn, closedOn, isLost, condition }: PastLoan) {
   const end = isLost ? 'lost or broken' : 'came back'

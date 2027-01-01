@@ -8,6 +8,7 @@ using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Inventory;
 using CueResolve.Domain.Organizations;
+using CueResolve.Domain.Productions;
 using CueResolve.Domain.Scheduling;
 using CueResolve.Infrastructure.Persistence;
 using CueResolve.Infrastructure.Tenancy;
@@ -25,10 +26,11 @@ public record PastLoanResponse(
     Guid Id, int Count, DateOnly LentOn, DateOnly ClosedOn, bool IsLost, string? Production, string? Person, ItemCondition? Condition,
     string? NoteOut, string? NoteBack);
 
-public record ReservationResponse(Guid Id, int Count, string Production, DateOnly FromDay, DateOnly ToDay);
+/// <param name="IsShort">Whether there are not enough pieces for everything on one of these days.</param>
+public record ReservationResponse(Guid Id, int Count, string Production, DateOnly FromDay, DateOnly ToDay, bool IsShort);
 
 /// <param name="Past">The newest first, and only for those who can lend.</param>
-/// <param name="Reservations">Those that are not over.</param>
+/// <param name="Reservations">Those that are not over, for productions that are not either.</param>
 public record ItemLendingResponse(
     IReadOnlyList<LoanResponse> Out, IReadOnlyList<PastLoanResponse> Past, IReadOnlyList<ReservationResponse> Reservations);
 
@@ -50,6 +52,9 @@ public record LendRequest(
 /// <param name="Out">How many were out when the page was loaded.</param>
 /// <param name="Lost">Lost or broken. They are taken off the item's count.</param>
 public record TakeBackRequest(int Out, int Back, int Lost, ItemCondition Condition, string? Note);
+
+/// <param name="ShortReservations">After something was lost: reservations there are not enough pieces for.</param>
+public record TakenBackResponse(IReadOnlyList<ReservationResponse> ShortReservations);
 
 /// <param name="Id">Chosen by the page, as for lending.</param>
 public record ReserveRequest(
@@ -91,19 +96,13 @@ public static class LendingEndpoints
         var past = canLend
             ? await Named(db, loans.Where(l => l.ClosedAt != null).OrderByDescending(l => l.ClosedAt).ThenBy(l => l.Id).Take(MaxPast)).ToListAsync(ct)
             : [];
-        var reservations = await (
-            from r in db.ItemReservations
-            where r.ItemId == itemId && r.ToDay >= today
-            join p in db.Productions on r.ProductionId equals p.Id
-            orderby r.FromDay, r.ToDay, r.Id
-            select new ReservationResponse(r.Id, r.Count, p.Title, r.FromDay, r.ToDay)).ToListAsync(ct);
 
         return TypedResults.Ok(new ItemLendingResponse(
             isOut.ConvertAll(l => Response(l, canLend, today, zone)),
             past.ConvertAll(l => new PastLoanResponse(
                 l.Loan.Id, l.Loan.Count, Day(l.Loan.LentAt, zone), Day(l.Loan.ClosedAt!.Value, zone), l.Loan.IsLost, l.Production, l.Person,
                 l.Loan.ConditionBack, l.Loan.NoteOut, l.Loan.NoteBack)),
-            reservations));
+            await Reservations(db, itemId, today, ct)));
     }
 
     /// <summary>What is due first comes first, so overdue things are at the top.</summary>
@@ -137,11 +136,18 @@ public static class LendingEndpoints
         var problem = await ItemEndpoints.Change(db, itemId, async item =>
         {
             conflicts = [];
-            if (await db.ItemLoans.AnyAsync(l => l.Id == request.Id, ct)) return null;
+            var (refused, contact) = await FindPerson(db, tenant, request, ct);
+            if (await db.ItemLoans.SingleOrDefaultAsync(l => l.Id == request.Id, ct) is { } saved)
+            {
+                return refused is null
+                    && (saved.ItemId, saved.Count, saved.ProductionId, saved.ContactId, saved.DueOn, saved.NoteOut)
+                        == (itemId, request.Count, request.ProductionId, contact, request.DueOn, note)
+                    ? null
+                    : AlreadySaved();
+            }
             if (item.IsRetired) return Refuse("This item is retired. Bring it back into use first.");
             if (request.ProductionId is { } production && !await db.Productions.AnyAsync(p => p.Id == production, ct))
                 return Refuse("This production no longer exists.");
-            var (refused, contact) = await FindPerson(db, tenant, request, ct);
             if (refused is not null) return refused;
 
             var here = item.Count - await Out(db, itemId, ct);
@@ -152,8 +158,15 @@ public static class LendingEndpoints
 
             db.Add(new ItemLoan
             {
-                Id = request.Id, ItemId = itemId, Count = request.Count, ProductionId = request.ProductionId, ContactId = contact,
-                LentAt = DateTimeOffset.UtcNow, DueOn = request.DueOn, ConditionOut = item.Condition, NoteOut = note,
+                Id = request.Id,
+                ItemId = itemId,
+                Count = request.Count,
+                ProductionId = request.ProductionId,
+                ContactId = contact,
+                LentAt = DateTimeOffset.UtcNow,
+                DueOn = request.DueOn,
+                ConditionOut = item.Condition,
+                NoteOut = note,
             });
             await db.RecordOncePerHour(user.UserId(), ActivityAction.ItemsLent, null, ct);
             return null;
@@ -161,7 +174,7 @@ public static class LendingEndpoints
         return problem is null ? TypedResults.Ok(new ClaimResultResponse(conflicts)) : problem;
     }
 
-    private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> TakeBack(
+    private static async Task<Results<Ok<TakenBackResponse>, ValidationProblem, ProblemHttpResult>> TakeBack(
         Guid itemId, Guid loanId, TakeBackRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
         var note = ContactDetails.CleanNote(request.Note);
@@ -179,8 +192,9 @@ public static class LendingEndpoints
                 return Refuse("Someone has taken some of this back meanwhile. Look at it again.");
 
             var now = DateTimeOffset.UtcNow;
-            // With several pieces, the condition of a few says nothing about the others.
-            if (item.Count == 1 && request.Back == 1) item.Condition = request.Condition;
+            // With several pieces, the condition of a few says nothing about the others. One that did not change
+            // must not undo what someone entered for the item while it was out.
+            if (item.Count == 1 && request.Back == 1 && request.Condition != loan.ConditionOut) item.Condition = request.Condition;
             if (request.Back > 0 && loan.Close(request.Back, request.Condition, note, now) is { } back) db.Add(back);
             if (request.Lost > 0)
             {
@@ -192,7 +206,10 @@ public static class LendingEndpoints
             if (request.Back > 0) await db.RecordOncePerHour(user.UserId(), ActivityAction.ItemsTakenBack, null, ct);
             return null;
         }, ct);
-        return problem is null ? TypedResults.NoContent() : problem;
+        if (problem is not null) return problem;
+        if (request.Lost == 0) return TypedResults.Ok(new TakenBackResponse([]));
+        var today = Day(DateTimeOffset.UtcNow, await EventEndpoints.Zone(db, ct));
+        return TypedResults.Ok(new TakenBackResponse([.. (await Reservations(db, itemId, today, ct)).Where(r => r.IsShort)]));
     }
 
     private static async Task<Results<Ok<ClaimResultResponse>, ValidationProblem, ProblemHttpResult>> Reserve(
@@ -209,10 +226,16 @@ public static class LendingEndpoints
         var problem = await ItemEndpoints.Change(db, itemId, async item =>
         {
             conflicts = [];
-            if (await db.ItemReservations.AnyAsync(r => r.Id == request.Id, ct)) return null;
+            if (await db.ItemReservations.SingleOrDefaultAsync(r => r.Id == request.Id, ct) is { } saved)
+            {
+                return (saved.ItemId, saved.Count, saved.ProductionId, saved.FromDay, saved.ToDay)
+                    == (itemId, request.Count, request.ProductionId, request.FromDay, request.ToDay)
+                    ? null
+                    : AlreadySaved();
+            }
             if (item.IsRetired) return Refuse("This item is retired. Bring it back into use first.");
-            var title = await db.Productions.Where(p => p.Id == request.ProductionId).Select(p => p.Title).SingleOrDefaultAsync(ct);
-            if (title is null) return Refuse("This production no longer exists.");
+            var title = await Current(db).Where(p => p.Id == request.ProductionId).Select(p => p.Title).SingleOrDefaultAsync(ct);
+            if (title is null) return Refuse("This production is finished, cancelled or deleted.");
             if (request.Count > item.Count) return Refuse($"There {(item.Count == 1 ? "is" : "are")} only {item.Count} of this item.");
             if (await db.ItemReservations.CountAsync(r => r.ItemId == itemId && r.ToDay >= today, ct) >= MaxReservations)
                 return Refuse($"An item can have up to {MaxReservations} reservations at a time.");
@@ -224,7 +247,11 @@ public static class LendingEndpoints
 
             db.Add(new ItemReservation
             {
-                Id = request.Id, ItemId = itemId, ProductionId = request.ProductionId, Count = request.Count, FromDay = request.FromDay,
+                Id = request.Id,
+                ItemId = itemId,
+                ProductionId = request.ProductionId,
+                Count = request.Count,
+                FromDay = request.FromDay,
                 ToDay = request.ToDay,
             });
             await db.RecordOncePerHour(user.UserId(), ActivityAction.ReservationsChanged, title, ct);
@@ -256,7 +283,8 @@ public static class LendingEndpoints
     {
         if (await Out(db, itemId, ct) is > 0 and var count) return Refuse($"{count} {(count == 1 ? "is" : "are")} still out. Take everything back first.");
         var today = Day(DateTimeOffset.UtcNow, await EventEndpoints.Zone(db, ct));
-        return await db.ItemReservations.AnyAsync(r => r.ItemId == itemId && r.ToDay >= today, ct)
+        return await db.ItemReservations.AnyAsync(
+                r => r.ItemId == itemId && r.ToDay >= today && Current(db).Any(p => p.Id == r.ProductionId), ct)
             ? Refuse("It is still reserved. Remove the reservations first.")
             : null;
     }
@@ -294,28 +322,52 @@ public static class LendingEndpoints
     private static async Task<IReadOnlyList<ClaimResponse>> Conflicts(
         AppDbContext db, InventoryItem item, Claim wanted, IReadOnlyList<Guid> accepted, DateOnly today, CancellationToken ct)
     {
-        var loans = await Named(db, db.ItemLoans.Where(l => l.ItemId == item.Id && l.ClosedAt == null)).ToListAsync(ct);
-        var reservations = await (
-            from r in db.ItemReservations
-            where r.ItemId == item.Id && r.ToDay >= today
-            join p in db.Productions on r.ProductionId equals p.Id
-            select new { Reservation = r, p.Title }).ToListAsync(ct);
-
-        // Overdue things may come back any time, so they only count for today.
-        var claims = loans.Select(l => new Claim(
-                l.Loan.Id, l.Loan.ProductionId, true, l.Loan.Count, today, l.Loan.DueOn < today ? today : l.Loan.DueOn))
-            .Concat(reservations.Select(r => new Claim(
-                r.Reservation.Id, r.Reservation.ProductionId, false, r.Reservation.Count,
-                r.Reservation.FromDay < today ? today : r.Reservation.FromDay, r.Reservation.ToDay)))
-            .ToList();
-        var shortage = Claim.Shortage(item.Count, wanted, claims);
+        var claims = await Claims(db, item.Id, today, ct);
+        var shortage = Claim.Shortage(item.Count, wanted, [.. claims.Select(c => c.Claim)]);
         if (shortage.All(c => accepted.Contains(c.Id))) return [];
         return
         [
-            .. shortage.Select(c => new ClaimResponse(
-                c.Id, c.IsLoan, c.Count,
-                c.IsLoan ? loans.Single(l => l.Loan.Id == c.Id).Production : reservations.Single(r => r.Reservation.Id == c.Id).Title,
-                c.IsLoan ? loans.Single(l => l.Loan.Id == c.Id).Person : null, c.From, c.To)),
+            .. from c in shortage
+               let named = claims.Single(n => n.Claim.Id == c.Id)
+               select new ClaimResponse(c.Id, c.IsLoan, c.Count, named.Production, named.Person, c.From, c.To),
+        ];
+    }
+
+    private static async Task<List<ReservationResponse>> Reservations(AppDbContext db, Guid itemId, DateOnly today, CancellationToken ct)
+    {
+        var owned = await db.InventoryItems.Where(i => i.Id == itemId).Select(i => i.Count).SingleOrDefaultAsync(ct);
+        var isShort = Claim.ShortReservations(owned, [.. (await Claims(db, itemId, today, ct)).Select(c => c.Claim)]);
+        var reservations = await (
+            from r in db.ItemReservations
+            where r.ItemId == itemId && r.ToDay >= today
+            join p in Current(db) on r.ProductionId equals p.Id
+            orderby r.FromDay, r.ToDay, r.Id
+            select new { Reservation = r, p.Title }).AsNoTracking().ToListAsync(ct);
+        return reservations.ConvertAll(r => new ReservationResponse(
+            r.Reservation.Id, r.Reservation.Count, r.Title, r.Reservation.FromDay, r.Reservation.ToDay, isShort.Contains(r.Reservation.Id)));
+    }
+
+    private record NamedClaim(Claim Claim, string? Production, string? Person);
+
+    /// <summary>Everything that needs pieces of the item from today on.</summary>
+    private static async Task<List<NamedClaim>> Claims(AppDbContext db, Guid itemId, DateOnly today, CancellationToken ct)
+    {
+        var loans = await Named(db, db.ItemLoans.Where(l => l.ItemId == itemId && l.ClosedAt == null)).ToListAsync(ct);
+        var reservations = await (
+            from r in db.ItemReservations
+            where r.ItemId == itemId && r.ToDay >= today
+            join p in Current(db) on r.ProductionId equals p.Id
+            select new { Reservation = r, p.Title }).AsNoTracking().ToListAsync(ct);
+        return
+        [
+            // Overdue things may come back any time, so they only count for today.
+            .. loans.Select(l => new NamedClaim(
+                new Claim(l.Loan.Id, l.Loan.ProductionId, true, l.Loan.Count, today, l.Loan.DueOn < today ? today : l.Loan.DueOn),
+                l.Production, l.Person)),
+            .. reservations.Select(r => new NamedClaim(
+                new Claim(r.Reservation.Id, r.Reservation.ProductionId, false, r.Reservation.Count,
+                    r.Reservation.FromDay < today ? today : r.Reservation.FromDay, r.Reservation.ToDay),
+                r.Title, null)),
         ];
     }
 
@@ -336,6 +388,13 @@ public static class LendingEndpoints
     }
 
     private static DateOnly Day(DateTimeOffset moment, TimeZoneInfo zone) => DateOnly.FromDateTime(WallClock.FromMoment(moment, zone));
+
+    private static ProblemHttpResult AlreadySaved() =>
+        Refuse("This was already saved, but not as it says here now. Close this and look at what was saved.");
+
+    /// <summary>A production that is finished or cancelled needs nothing any more, whatever it once reserved.</summary>
+    private static IQueryable<Production> Current(AppDbContext db) =>
+        db.Productions.Where(p => p.Status != ProductionStatus.Finished && p.Status != ProductionStatus.Cancelled);
 
     private static ProblemHttpResult Refuse(string reason) => TypedResults.Problem(reason, statusCode: 409);
 }

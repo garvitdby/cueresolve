@@ -2164,6 +2164,7 @@ export interface components {
             fromDay: string;
             /** Format: date */
             toDay: string;
+            isShort: boolean;
         };
         ReserveRequest: {
             /** Format: uuid */
@@ -2297,6 +2298,9 @@ export interface components {
             lost: number;
             condition: components["schemas"]["ItemCondition"];
             note: null | string;
+        };
+        TakenBackResponse: {
+            shortReservations: components["schemas"]["ReservationResponse"][];
         };
         TaskChangeRequest: {
             from: components["schemas"]["TaskRequest"];
@@ -6609,12 +6613,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TakenBackResponse"];
+                };
             };
             /** @description Bad Request */
             400: {

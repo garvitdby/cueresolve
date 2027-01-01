@@ -20,16 +20,13 @@ export function ReserveForm({ organization: { id: organizationId, timeZone }, it
   const [to, setTo] = useState({ count: 1, productionId: '', fromDay: '', toDay: '' })
   const productions = useProductions(organizationId)
   const today = wallNow(timeZone).slice(0, 10)
-  const { save, conflicts, forget } = useClaim(organizationId, onClose, (id, acceptedConflicts) =>
+  const { save, conflicts, edit } = useClaim(organizationId, onClose, (id, acceptedConflicts) =>
     api.POST('/api/orgs/{organizationId}/inventory/{itemId}/reservations', {
       params: { path: { organizationId, itemId: item.id } },
       body: { id, ...to, acceptedConflicts },
     }),
   )
-  const change = (changes: Partial<typeof to>) => {
-    setTo((now) => ({ ...now, ...changes }))
-    forget()
-  }
+  const change = (changes: Partial<typeof to>) => edit(() => setTo((now) => ({ ...now, ...changes })))
 
   return (
     <SavingForm title={`Reserve ${item.name}`} save={save} action={conflicts.length > 0 ? 'Reserve anyway' : 'Reserve'}>

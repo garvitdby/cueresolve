@@ -6122,8 +6122,15 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakenBackResponse"
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad Request",
@@ -9567,7 +9574,8 @@
           "count",
           "production",
           "fromDay",
-          "toDay"
+          "toDay",
+          "isShort"
         ],
         "type": "object",
         "properties": {
@@ -9589,6 +9597,9 @@
           "toDay": {
             "type": "string",
             "format": "date"
+          },
+          "isShort": {
+            "type": "boolean"
           }
         }
       },
@@ -10136,6 +10147,20 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "TakenBackResponse": {
+        "required": [
+          "shortReservations"
+        ],
+        "type": "object",
+        "properties": {
+          "shortReservations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReservationResponse"
+            }
           }
         }
       },

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 import { canManageInventory, inventoryKey, type Item } from '../api/inventory'
-import { canLendItems, describeBorrower, describePast, formatDays, useItemLending, type Loan } from '../api/lending'
+import { canLendItems, describeBorrower, describePast, describeReservation, useItemLending, type Loan } from '../api/lending'
 import type { CurrentOrganization } from '../pages/Organization'
 import { Button } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -65,10 +65,13 @@ export function ItemLending({ organization, item }: { organization: CurrentOrgan
           <h4 className="mt-5 font-bold">Reserved</h4>
           <ul className="mt-1 divide-y divide-line border-y border-line">
             {data.reservations.map((reservation) => {
-              const text = `${reservation.count} for ${reservation.production}, ${formatDays(reservation.fromDay, reservation.toDay)}`
+              const text = describeReservation(reservation)
               return (
                 <li key={reservation.id} className="flex items-center justify-between gap-4 py-2">
-                  <p className="min-w-0 break-words">{text}</p>
+                  <div className="min-w-0 break-words">
+                    <p>{text}</p>
+                    {reservation.isShort && <p className="font-semibold text-danger">Not enough for everyone on these days</p>}
+                  </div>
                   {canReserve && (
                     <button
                       type="button"

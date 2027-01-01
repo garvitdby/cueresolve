@@ -21,10 +21,13 @@ export function useClaim(organizationId: string, onClose: () => void, send: (id:
     if (found.length > 0) throw new Error('Not saved yet. Change the count or the dates, or save anyway.')
     return answer
   })
-  // What was seen for other days or counts is no answer to the new ones.
-  const forget = () => {
+  const edit = (apply: () => void) => {
+    // What is on its way can no longer be changed, and resetting it would let the form be sent twice.
+    if (save.isPending) return
+    apply()
+    // What was seen for other days or counts is no answer to the new ones.
     setConflicts([])
     save.reset()
   }
-  return { save, conflicts, forget }
+  return { save, conflicts, edit }
 }

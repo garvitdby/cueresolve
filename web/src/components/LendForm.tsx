@@ -23,7 +23,7 @@ export function LendForm({ organization: { id: organizationId, role, timeZone },
   const [note, setNote] = useState('')
   const picksAnyone = canViewContacts(role)
   const productions = useProductions(organizationId)
-  const { save, conflicts, forget } = useClaim(organizationId, onClose, (id, acceptedConflicts) =>
+  const { save, conflicts, edit } = useClaim(organizationId, onClose, (id, acceptedConflicts) =>
     api.POST('/api/orgs/{organizationId}/inventory/{itemId}/loans', {
       params: { path: { organizationId, itemId: item.id } },
       body: {
@@ -38,10 +38,7 @@ export function LendForm({ organization: { id: organizationId, role, timeZone },
       },
     }),
   )
-  const change = (changes: Partial<typeof to>) => {
-    setTo((now) => ({ ...now, ...changes }))
-    forget()
-  }
+  const change = (changes: Partial<typeof to>) => edit(() => setTo((now) => ({ ...now, ...changes })))
   const People = picksAnyone ? AnyPerson : TeamPerson
 
   return (
@@ -74,6 +71,7 @@ export function LendForm({ organization: { id: organizationId, role, timeZone },
           Note (optional)
           <textarea
             value={note}
+            readOnly={save.isPending}
             onChange={(event) => setNote(event.target.value)}
             maxLength={500}
             rows={2}
