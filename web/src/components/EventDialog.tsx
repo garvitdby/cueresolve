@@ -100,6 +100,7 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
         onClose={onClose}
       >
         <p>It disappears from the calendar for good.</p>
+        {event.hasReport && <p className="mt-3 font-semibold">Its attendance and report are deleted with it.</p>}
         {!event.isCancelled && (
           <p className="mt-3">If it was called off, cancel the event instead, so people can see it is not happening.</p>
         )}
@@ -192,13 +193,24 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
           </div>
         )}
       </dl>
-      <Link
-        to={`/orgs/${organizationId}/calendar/events/${event.id}`}
-        onClick={onClose}
-        className="mt-3 inline-flex min-h-11 items-center text-cue underline underline-offset-4"
-      >
-        {canEdit ? 'Call sheet, sharing and answers' : 'Call sheet'}
-      </Link>
+      <div className="mt-3 flex flex-wrap gap-x-6">
+        <Link
+          to={`/orgs/${organizationId}/calendar/events/${event.id}`}
+          onClick={onClose}
+          className="inline-flex min-h-11 items-center text-cue underline underline-offset-4"
+        >
+          {canEdit ? 'Call sheet, sharing and answers' : 'Call sheet'}
+        </Link>
+        {event.hasReport !== null && (
+          <Link
+            to={`/orgs/${organizationId}/calendar/events/${event.id}/report`}
+            onClick={onClose}
+            className="inline-flex min-h-11 items-center text-cue underline underline-offset-4"
+          >
+            Attendance and report
+          </Link>
+        )}
+      </div>
       {toggle.isError && (
         <p role="alert" className="mt-4 font-semibold text-danger">
           {toggle.error.message}

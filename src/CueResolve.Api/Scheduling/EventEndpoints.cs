@@ -18,11 +18,13 @@ namespace CueResolve.Api.Scheduling;
 /// <param name="Conflicts">Null, like the override reason, for members who do not manage the schedule.</param>
 /// <param name="AcceptsReplies">Whether people can still say if they come.</param>
 /// <param name="Scenes">What is rehearsed or played, in the order of their times and then of the script.</param>
+/// <param name="HasReport">Whether it has attendance or a report. Null for members who do not manage reports.</param>
 /// <param name="OverrideReason">Only while a conflict it was given for is still there, or the event is cancelled and may be restored.</param>
 public record EventResponse(
     Guid Id, Guid ProductionId, string ProductionTitle, EventType Type, string? Title, DateTime StartsAt, DateTime EndsAt,
     Guid? VenueId, string? VenueName, string? Note, bool IsCancelled, IReadOnlyList<CalledPersonResponse> Called,
-    IReadOnlyList<EventSceneResponse> Scenes, bool AcceptsReplies, IReadOnlyList<ConflictResponse>? Conflicts, string? OverrideReason);
+    IReadOnlyList<EventSceneResponse> Scenes, bool AcceptsReplies, IReadOnlyList<ConflictResponse>? Conflicts, string? OverrideReason,
+    bool? HasReport);
 
 /// <summary>Every member can read this, so it must never hold contact details beyond the name.</summary>
 /// <param name="ContactId">Null for members who do not manage the schedule.</param>
@@ -64,6 +66,7 @@ public static class EventEndpoints
         var events = organization.MapGroup("/events");
         events.MapGet("", List).WithName("ListEvents");
         events.MapCallSheetEndpoints();
+        events.MapReportEndpoints();
         organization.MapGet("/my-schedule", ListOwn).WithName("GetMySchedule");
 
         var managed = events.MapGroup("").RequireAuthorization(OrganizationPolicies.ManageSchedule);
@@ -136,6 +139,8 @@ public static class EventEndpoints
         var scenes = await EventScenes.Read(db, rows.Select(r => r.Event).ToList(), zone, ct);
 
         var manages = tenant.Role?.CanManageSchedule() == true;
+        var reported = tenant.Role?.CanManageReports() != true ? null : (await db.ScheduledEvents
+            .Where(e => ids.Contains(e.Id)).Where(ReportEndpoints.HasReport(db)).Select(e => e.Id).ToListAsync(ct)).ToHashSet();
         var conflicts = !manages ? null : await Conflicts.Find(db, rows.Where(r => !r.Event.IsCancelled)
             .Select(r => new Conflicts.Slot(
                 r.Event.Id, r.Event.EndsAt,
@@ -153,7 +158,8 @@ public static class EventEndpoints
                 WallClock.FromMoment(EventCall.StartsAt(r.Event.StartsAt, c.CallOffset, zone), zone), c.CallOffset,
                 manages || c.IsYou ? c.Reply : null)).ToList(),
             scenes[r.Event.Id].ToList(), AcceptsReplies(r.Event),
-            r.Conflicts, manages && (r.Event.IsCancelled || r.Conflicts!.Any(c => c.IsOverridden)) ? r.Event.OverrideReason : null)).ToList();
+            r.Conflicts, manages && (r.Event.IsCancelled || r.Conflicts!.Any(c => c.IsOverridden)) ? r.Event.OverrideReason : null,
+            reported?.Contains(r.Event.Id))).ToList();
     }
 
     internal static bool AcceptsReplies(ScheduledEvent scheduled) => !scheduled.IsCancelled && scheduled.EndsAt > DateTimeOffset.UtcNow;
@@ -307,6 +313,12 @@ public static class EventEndpoints
         var after = request.ContactIds?.ToHashSet() ?? before;
         var added = after.Except(before).ToList();
 
+        if (current.Where(c => c.Attendance is not null && !after.Contains(c.ContactId)).Select(c => c.ContactId).ToList() is { Count: > 0 } attended)
+        {
+            var name = await db.Contacts.Where(c => attended.Contains(c.Id)).OrderBy(c => c.Name).Select(c => c.Name).FirstAsync(ct);
+            return TypedResults.Problem($"{name} has attendance in the report. Clear it there before you take them off.", statusCode: 409);
+        }
+
         // Another production is another rehearsal, so nobody keeps a time from the old one.
         var times = current.Where(_ => scheduled.ProductionId == request.ProductionId).ToDictionary(c => c.ContactId, c => c.CallOffset);
         foreach (var (contactId, offset) in request.CallTimes ?? []) times[contactId] = offset == 0 ? null : offset;
@@ -319,6 +331,12 @@ public static class EventEndpoints
                 $"{name ?? "Someone"} must be called before the event ends, and at most {EventCall.MaxMinutesEarly / 60} hours before it starts.",
                 statusCode: 409);
         }
+
+        var opensAt = after.Select(id => EventCall.StartsAt(details.StartsAt, OffsetOf(id), zone)).Append(details.StartsAt).Min();
+        if ((scheduled.ProductionId != request.ProductionId || (scheduled.StartsAt != details.StartsAt && opensAt > DateTimeOffset.UtcNow))
+            && await db.ScheduledEvents.Where(e => e.Id == scheduled.Id).AnyAsync(ReportEndpoints.HasReport(db), ct))
+            return TypedResults.Problem(
+                "This event has attendance or a report, so it took place. Schedule a new event instead of moving this one.", statusCode: 409);
 
         // Someone who left the team stays on past events, but must not come back by moving one into the future.
         var isMoved = scheduled.StartsAt != details.StartsAt || scheduled.EndsAt != details.EndsAt;

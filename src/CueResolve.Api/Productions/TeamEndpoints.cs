@@ -131,7 +131,7 @@ public static class TeamEndpoints
             m => m.ProductionId == entry.ProductionId && m.ContactId == entry.ContactId && m.Id != entry.Id, ct)) return;
         var now = DateTimeOffset.UtcNow;
         var future = db.ScheduledEvents.Where(e => e.ProductionId == entry.ProductionId && e.StartsAt > now);
-        await db.EventCalls.Where(c => c.ContactId == entry.ContactId && future.Any(e => e.Id == c.EventId))
+        await db.EventCalls.Where(c => c.ContactId == entry.ContactId && c.Attendance == null && future.Any(e => e.Id == c.EventId))
             .ExecuteDeleteAsync(ct);
         await db.TaskItems
             .Where(t => t.ProductionId == entry.ProductionId && t.ContactId == entry.ContactId && t.Status != TaskItemStatus.Done)

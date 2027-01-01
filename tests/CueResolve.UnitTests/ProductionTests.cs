@@ -18,6 +18,7 @@ public class ProductionTests
         Assert.Equal(productions, role.CanManageProductions());
         Assert.Equal(teams, role.CanManageTeams());
         Assert.Equal(teams, role.CanManageSchedule());
+        Assert.Equal(teams, role.CanManageReports());
         // Choosing someone for a team shows the contact list.
         Assert.True(!role.CanManageTeams() || role.CanViewContacts());
     }

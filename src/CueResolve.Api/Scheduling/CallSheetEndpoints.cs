@@ -225,7 +225,7 @@ public static class CallSheetEndpoints
     }
 
     /// <param name="work">Gets the event, the production's title and the time zone.</param>
-    private static async Task<ProblemHttpResult?> Change(
+    internal static async Task<ProblemHttpResult?> Change(
         AppDbContext db, Guid eventId, Func<ScheduledEvent, string, TimeZoneInfo, Task<ProblemHttpResult?>> work, CancellationToken ct)
     {
         var zone = await EventEndpoints.Zone(db, ct);

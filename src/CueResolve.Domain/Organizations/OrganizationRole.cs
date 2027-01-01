@@ -36,6 +36,10 @@ public static class OrganizationRoleRules
     public static bool CanManageSchedule(this OrganizationRole role) =>
         role.CanManageProductions() || role == OrganizationRole.StageManager;
 
+    /// <summary>Attendance and rehearsal reports, which can mention injuries. Nobody else may learn anything from them.</summary>
+    public static bool CanManageReports(this OrganizationRole role) =>
+        role.CanManageProductions() || role == OrganizationRole.StageManager;
+
     /// <summary>Everything about tasks. The person a task is assigned to can also change its status.</summary>
     public static bool CanManageTasks(this OrganizationRole role) =>
         role.CanManageProductions() || role == OrganizationRole.StageManager;

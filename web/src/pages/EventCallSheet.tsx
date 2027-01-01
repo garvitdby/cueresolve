@@ -1,5 +1,6 @@
 import { Link, useOutletContext, useParams } from 'react-router'
 import { useCallSheet } from '../api/callSheets'
+import { canManageReports } from '../api/reports'
 import { canManageSchedule } from '../api/schedule'
 import { Button } from '../components/Button'
 import { CallSheet } from '../components/CallSheet'
@@ -35,6 +36,11 @@ export function EventCallSheet() {
           <Button look="secondary" onClick={() => window.print()} className="mt-4 print:hidden">
             Print
           </Button>
+          {canManageReports(role) && (
+            <Link to="report" className="ml-5 inline-flex min-h-11 items-center text-cue underline underline-offset-4 print:hidden">
+              Attendance and report
+            </Link>
+          )}
           {canManageSchedule(role) && (
             <>
               <ShareCallSheet organizationId={id} sheet={data.sheet} links={data.links ?? []} />
