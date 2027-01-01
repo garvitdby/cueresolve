@@ -26,6 +26,7 @@ public class Cue : ITenantOwned
 {
     public const int WordMaxLength = 60;
     public const int NoteMaxLength = 500;
+    public const int LostLineMaxLength = 300;
     public const decimal MaxNumber = 9999.99m;
 
     public Guid Id { get; init; } = Guid.CreateVersion7();
@@ -41,6 +42,11 @@ public class Cue : ITenantOwned
     public string? Word { get; set; }
     public string? StandbyNote { get; set; }
     public string? GoNote { get; set; }
+    /// <summary>
+    /// Set when a new version no longer has the cue's line: what that line was. Until someone gives the cue a place,
+    /// <see cref="LineId"/> is only a line near where it was.
+    /// </summary>
+    public string? LostLine { get; set; }
 
     public static bool IsPossible(decimal number) => number is > 0 and <= MaxNumber && decimal.Round(number, 2) == number;
 
@@ -55,6 +61,20 @@ public class Cue : ITenantOwned
                     if (Has(parts[i], Word, isWhole)) return i;
         }
         return Place == CuePlace.Before ? 0 : parts.Count - 1;
+    }
+
+    /// <summary>Whether the word it goes on was in its line, and no longer is.</summary>
+    public bool LosesWord(string before, string after) =>
+        Word is not null && (Has(before, Word, isWhole: true) ? !Has(after, Word, isWhole: true) : Has(before, Word, isWhole: false) && !Has(after, Word, isWhole: false));
+
+    /// <summary>A line as people recognize it, shortened when it is very long.</summary>
+    public static string Describe(ScriptLine line)
+    {
+        var text = line.Speaker is null ? line.Text : $"{line.Speaker}: {line.Text}";
+        if (text.Length <= LostLineMaxLength) return text;
+        // An emoji takes two places, and the database refuses half of one.
+        var end = LostLineMaxLength - 1;
+        return $"{text[..(char.IsHighSurrogate(text[end - 1]) ? end - 1 : end)]}…";
     }
 
     private static bool Has(string text, string word, bool isWhole)

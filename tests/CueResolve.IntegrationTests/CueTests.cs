@@ -22,7 +22,7 @@ public class CueTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var lines = await g.Lines();
         Assert.Equal(HttpStatusCode.NoContent, await g.Add(new(lines[1].Id, Light, 12.5m, After, "  there ", " Ready ", "")));
         var cue = Assert.Single(await g.Cues());
-        Assert.Equal(new CueResponse(cue.Id, lines[1].Id, Light, 12.5m, After, "there", "Ready", null), cue);
+        Assert.Equal(new CueResponse(cue.Id, lines[1].Id, Light, 12.5m, After, "there", "Ready", null, null), cue);
 
         Assert.Equal(HttpStatusCode.NoContent, await g.Change(cue, Of(cue) with { LineId = lines[2].Id, Number = 13, Word = null, GoNote = "Slow fade" }));
         cue = Assert.Single(await g.Cues());
@@ -102,24 +102,98 @@ public class CueTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task A_new_version_waits_while_there_are_cues()
+    public async Task Cues_follow_the_script_to_a_new_version()
+    {
+        var g = await NewGroup();
+        var old = await g.Lines();
+        var first = (await g.Script()).Version!.Id;
+        await g.Add(new(old[1].Id, Light, 1, Before, "there", "Ready", null));
+        await g.Add(new(old[2].Id, Light, 2, After, null, null, null));
+        await g.Add(new(old[3].Id, Sound, 1, Before, null, null, "Loud"));
+
+        var draft = await g.Import("Scene 1\n\nRam: Who is there tonight?\nSita: Me.\nRavi: And I.");
+        // Cues belong to the published script only.
+        var next = (await g.Admin.Read<ScriptVersionDetailResponse>($"{g.ProductionUrl}/script/versions/{draft}")).Lines;
+        Assert.Equal(HttpStatusCode.NotFound, await g.Add(new(next[1].Id, Light, 3, Before, null, null, null)));
+        var cue = (await g.Cues())[0];
+        Assert.Equal(HttpStatusCode.NotFound, await g.Change(cue, Of(cue) with { LineId = next[1].Id }));
+
+        // What will happen is told first, and looking changes nothing.
+        var comparison = await g.Admin.Read<ScriptComparisonResponse>($"{g.ProductionUrl}/script/versions/{draft}/comparison");
+        Assert.Equal((first, 1, 1, 1, 3, null),
+            (comparison.Current!.Id, comparison.Added, comparison.Changed, comparison.Removed, comparison.Cues, comparison.Deleted));
+        Assert.Equal([("Who is there?", "Who is there tonight?"), ("Speak!", null), (null, "And I.")],
+            comparison.Changes.Select(c => (c.Before?.Text, c.After?.Text)));
+        Assert.Equal(new CueNameResponse(Light, 1), Assert.Single(comparison.Changes[0].Cues));
+        Assert.Equal(new LostCueResponse(Light, 2, "Ram: Speak!"), Assert.Single(comparison.LostCues));
+        Assert.All(await g.Cues(), c => Assert.Null(c.LostLine));
+
+        // Refused when something changed since the person looked.
+        await g.Change(cue, Of(cue) with { GoNote = "Now" });
+        Assert.Equal(HttpStatusCode.Conflict, await g.Publish(draft, comparison.State));
+        await g.Change((await g.Cues()).Single(c => c.Id == cue.Id), Of(cue));
+        comparison = await g.Admin.Read<ScriptComparisonResponse>($"{g.ProductionUrl}/script/versions/{draft}/comparison");
+        Assert.Equal(HttpStatusCode.NoContent, await g.Publish(draft, comparison.State));
+        var cues = await g.Cues();
+        Assert.Equal(
+            [(Light, 1m, next[1].Id, "there", "Ready", null, null), (Light, 2m, next[1].Id, null, null, null, "Ram: Speak!"),
+                (Sound, 1m, next[2].Id, null, null, "Loud", null)],
+            cues.OrderBy(c => c.Type).ThenBy(c => c.Number).Select(c => (c.Type, c.Number, c.LineId, c.Word, c.StandbyNote, c.GoNote, c.LostLine)));
+        // The replaced version keeps its own.
+        var kept = await g.Admin.Read<List<CueResponse>>($"{g.ProductionUrl}/script/versions/{first}/cues");
+        Assert.Equal(old.Skip(1).Select(l => l.Id).Order(), kept.Select(c => c.LineId).Order());
+        Assert.Equal(HttpStatusCode.NotFound, (await g.Admin.GetAsync($"{g.ProductionUrl}/script/versions/{draft}/comparison")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await g.Admin.DeleteAsync(g.ProductionUrl)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_cue_that_needs_a_place_waits_until_it_gets_one()
+    {
+        var g = await NewGroup();
+        await g.Add(new((await g.Lines())[2].Id, Light, 1, After, null, null, null));
+        await g.Publish(await g.Import("Scene 1\n\nRam: Who is there?\nRam: Hello again\nSita: Me."));
+        var lines = await g.Lines();
+        var cue = Assert.Single(await g.Cues());
+        Assert.Equal((lines[1].Id, "Ram: Speak!"), (cue.LineId, cue.LostLine));
+
+        // Other changes, also from a page that does not know it has no place, do not give it one.
+        Assert.Equal(HttpStatusCode.NoContent, await g.Change(cue, Of(cue) with { GoNote = "Slow" }));
+        Assert.Equal("Ram: Speak!", Assert.Single(await g.Cues()).LostLine);
+        // It is not really on this line, so the line can be joined, but not deleted.
+        Assert.Equal(HttpStatusCode.OK, await g.Join(lines[1].Id));
+        Assert.Equal(HttpStatusCode.Conflict, await g.DeleteLine(lines[1].Id));
+
+        // It still waits after another version.
+        await g.Publish(await g.Import(Play.Replace("Ram: Speak!\n", "")));
+        lines = await g.Lines();
+        cue = Assert.Single(await g.Cues());
+        Assert.Equal("Ram: Speak!", cue.LostLine);
+
+        Assert.Equal(HttpStatusCode.NoContent, await g.Change(cue, Of(cue) with { LineId = lines[2].Id }, givesPlace: true));
+        Assert.Equal(HttpStatusCode.Conflict, await g.Change(cue, Of(cue) with { LineId = lines[1].Id }, givesPlace: true));
+        cue = Assert.Single(await g.Cues());
+        Assert.Equal((lines[2].Id, null, "Slow"), (cue.LineId, cue.LostLine, cue.GoNote));
+    }
+
+    [Fact]
+    public async Task A_replaced_version_can_be_restored_with_its_cues()
     {
         var g = await NewGroup();
         await g.Add(new((await g.Lines())[1].Id, Light, 1, Before, null, null, null));
-        var draft = await g.Import(Play);
-        // Cues belong to the published script only.
-        var draftLine = (await g.Admin.Read<ScriptVersionDetailResponse>($"{g.ProductionUrl}/script/versions/{draft}")).Lines[1].Id;
-        Assert.Equal(HttpStatusCode.NotFound, await g.Add(new(draftLine, Light, 2, Before, null, null, null)));
-        var cue = Assert.Single(await g.Cues());
-        Assert.Equal(HttpStatusCode.NotFound, await g.Change(cue, Of(cue) with { LineId = draftLine }));
+        var first = (await g.Script()).Version!.Id;
+        var second = await g.Import("Ravi: Something else");
+        Assert.Equal(HttpStatusCode.NotFound, await g.Restore(second));
+        await g.Publish(second);
+        await g.Delete(Assert.Single(await g.Cues()).Id);
 
-        Assert.Equal(HttpStatusCode.Conflict, await g.Publish(draft));
-        Assert.Single(await g.Cues());
-        await g.Delete(cue.Id);
-        Assert.Equal(HttpStatusCode.NoContent, await g.Publish(draft));
-
-        await g.Add(new(draftLine, Light, 1, Before, null, null, null));
-        Assert.Equal(HttpStatusCode.NoContent, (await g.Admin.DeleteAsync(g.ProductionUrl)).StatusCode);
+        // Both at once: one restores it, the other finds it published.
+        var answers = await Task.WhenAll(g.Restore(first), g.Restore(first));
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NotFound], answers.Order());
+        Assert.Equal(first, (await g.Script()).Version!.Id);
+        Assert.Equal((await g.Lines())[1].Id, Assert.Single(await g.Cues()).LineId);
+        var versions = await g.Admin.Read<List<ScriptVersionResponse>>($"{g.ProductionUrl}/script/versions");
+        Assert.Equal([(first, ScriptVersionStatus.Current), (second, ScriptVersionStatus.Replaced)], versions.Select(v => (v.Id, v.Status)));
+        Assert.Contains("ScriptRestored", await g.Admin.GetStringAsync($"/api/orgs/{g.Id}/activity"));
     }
 
     [Theory]
@@ -202,10 +276,15 @@ public class CueTests(ApiFactory factory) : IClassFixture<ApiFactory>
             return (await response.Content.ReadFromJsonAsync<CreatedScriptResponse>(OrganizationHelpers.Json))!.VersionId;
         }
 
-        public async Task<HttpStatusCode> Publish(Guid version) =>
-            (await admin.PostAsync($"{ProductionUrl}/script/versions/{version}/publish", null)).StatusCode;
+        public async Task<HttpStatusCode> Publish(Guid version, string? reviewed = null) =>
+            (await admin.PostAsync($"{ProductionUrl}/script/versions/{version}/publish{(reviewed is null ? "" : $"?reviewed={reviewed}")}", null)).StatusCode;
 
         public async Task<IReadOnlyList<ScriptLineResponse>> Lines() => (await admin.Read<ScriptResponse>($"{ProductionUrl}/script")).Lines;
+
+        public Task<ScriptResponse> Script() => admin.Read<ScriptResponse>($"{ProductionUrl}/script");
+
+        public async Task<HttpStatusCode> Restore(Guid version) =>
+            (await admin.PostAsync($"{ProductionUrl}/script/versions/{version}/restore", null)).StatusCode;
 
         public async Task<string> VersionUrl() =>
             $"{ProductionUrl}/script/versions/{(await admin.Read<ScriptResponse>($"{ProductionUrl}/script")).Version!.Id}";
@@ -220,8 +299,8 @@ public class CueTests(ApiFactory factory) : IClassFixture<ApiFactory>
             (await (client ?? admin).PostAsJsonAsync(Url, cue, OrganizationHelpers.Json)).StatusCode;
 
         /// <summary>Saves a form that was opened when the cue looked like this.</summary>
-        public async Task<HttpStatusCode> Change(CueResponse opened, CueRequest to, HttpClient? client = null) =>
-            (await (client ?? admin).PutAsJsonAsync($"{Url}/{opened.Id}", new CueChangeRequest(Of(opened), to), OrganizationHelpers.Json)).StatusCode;
+        public async Task<HttpStatusCode> Change(CueResponse opened, CueRequest to, HttpClient? client = null, bool givesPlace = false) =>
+            (await (client ?? admin).PutAsJsonAsync($"{Url}/{opened.Id}", new CueChangeRequest(Of(opened), to, givesPlace), OrganizationHelpers.Json)).StatusCode;
 
         public async Task<HttpStatusCode> Delete(Guid cue, HttpClient? client = null) =>
             (await (client ?? admin).DeleteAsync($"{Url}/{cue}")).StatusCode;

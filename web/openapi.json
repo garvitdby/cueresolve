@@ -1839,6 +1839,50 @@
             }
           }
         }
+      },
+      "get": {
+        "tags": [
+          "ScriptEndpoints"
+        ],
+        "operationId": "ListScriptVersions",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScriptVersionResponse"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
       }
     },
     "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}": {
@@ -1936,6 +1980,165 @@
         }
       }
     },
+    "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/cues": {
+      "get": {
+        "tags": [
+          "ScriptEndpoints"
+        ],
+        "operationId": "ListScriptVersionCues",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CueResponse"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/comparison": {
+      "get": {
+        "tags": [
+          "ScriptEndpoints"
+        ],
+        "operationId": "CompareScriptDraft",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptComparisonResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/restore": {
+      "post": {
+        "tags": [
+          "ScriptEndpoints"
+        ],
+        "operationId": "RestoreScriptVersion",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/publish": {
       "post": {
         "tags": [
@@ -1968,6 +2171,13 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "reviewed",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -4221,7 +4431,8 @@
           "PersonCast",
           "PersonUncast",
           "CastingChanged",
-          "CuesChanged"
+          "CuesChanged",
+          "ScriptRestored"
         ]
       },
       "ActivityPageResponse": {
@@ -4911,6 +5122,26 @@
           },
           "to": {
             "$ref": "#/components/schemas/CueRequest"
+          },
+          "givesPlace": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "CueNameResponse": {
+        "required": [
+          "type",
+          "number"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/CueType"
+          },
+          "number": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -4975,7 +5206,8 @@
           "place",
           "word",
           "standbyNote",
-          "goNote"
+          "goNote",
+          "lostLine"
         ],
         "type": "object",
         "properties": {
@@ -5010,6 +5242,12 @@
             ]
           },
           "goNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lostLine": {
             "type": [
               "null",
               "string"
@@ -5564,6 +5802,26 @@
           }
         }
       },
+      "LostCueResponse": {
+        "required": [
+          "type",
+          "number",
+          "line"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/CueType"
+          },
+          "number": {
+            "type": "number",
+            "format": "double"
+          },
+          "line": {
+            "type": "string"
+          }
+        }
+      },
       "MemberResponse": {
         "required": [
           "id",
@@ -6083,6 +6341,112 @@
             "format": "date-time"
           },
           "conflictsSeen": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ScriptChangeResponse": {
+        "required": [
+          "before",
+          "after",
+          "cues"
+        ],
+        "type": "object",
+        "properties": {
+          "before": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ScriptLinePreview"
+              }
+            ]
+          },
+          "after": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ScriptLinePreview"
+              }
+            ]
+          },
+          "cues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CueNameResponse"
+            }
+          }
+        }
+      },
+      "ScriptComparisonResponse": {
+        "required": [
+          "current",
+          "added",
+          "changed",
+          "removed",
+          "changes",
+          "cues",
+          "lostCues",
+          "deleted",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ScriptVersionResponse"
+              }
+            ]
+          },
+          "added": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "changed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "removed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScriptChangeResponse"
+            }
+          },
+          "cues": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lostCues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LostCueResponse"
+            }
+          },
+          "deleted": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ScriptVersionResponse"
+              }
+            ]
+          },
+          "state": {
             "type": [
               "null",
               "string"

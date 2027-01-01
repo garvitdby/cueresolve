@@ -459,7 +459,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["ListScriptVersions"];
         put?: never;
         post: operations["ImportScript"];
         delete?: never;
@@ -479,6 +479,54 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["DeleteScriptDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/cues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListScriptVersionCues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CompareScriptDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RestoreScriptVersion"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -893,7 +941,7 @@ export interface components {
             organizationId: string;
         };
         /** @enum {unknown} */
-        ActivityAction: "OrganizationCreated" | "MemberJoined" | "MemberLeft" | "MemberRemoved" | "RoleChanged" | "InviteCreated" | "InviteRevoked" | "ContactAdded" | "ContactChanged" | "ContactDeleted" | "ContactsMerged" | "ContactsImported" | "ProductionCreated" | "ProductionChanged" | "ProductionDeleted" | "TeamMemberAdded" | "TeamMemberChanged" | "TeamMemberRemoved" | "VenueAdded" | "VenueChanged" | "VenueDeleted" | "EventScheduled" | "EventsScheduled" | "EventChanged" | "EventCancelled" | "EventRestored" | "EventDeleted" | "UnavailabilityAdded" | "UnavailabilityRemoved" | "TaskAdded" | "TaskChanged" | "TaskFinished" | "TaskReopened" | "TaskDeleted" | "ScriptImported" | "ScriptPublished" | "ScriptCorrected" | "ScriptDraftDeleted" | "PersonCast" | "PersonUncast" | "CastingChanged" | "CuesChanged";
+        ActivityAction: "OrganizationCreated" | "MemberJoined" | "MemberLeft" | "MemberRemoved" | "RoleChanged" | "InviteCreated" | "InviteRevoked" | "ContactAdded" | "ContactChanged" | "ContactDeleted" | "ContactsMerged" | "ContactsImported" | "ProductionCreated" | "ProductionChanged" | "ProductionDeleted" | "TeamMemberAdded" | "TeamMemberChanged" | "TeamMemberRemoved" | "VenueAdded" | "VenueChanged" | "VenueDeleted" | "EventScheduled" | "EventsScheduled" | "EventChanged" | "EventCancelled" | "EventRestored" | "EventDeleted" | "UnavailabilityAdded" | "UnavailabilityRemoved" | "TaskAdded" | "TaskChanged" | "TaskFinished" | "TaskReopened" | "TaskDeleted" | "ScriptImported" | "ScriptPublished" | "ScriptCorrected" | "ScriptDraftDeleted" | "PersonCast" | "PersonUncast" | "CastingChanged" | "CuesChanged" | "ScriptRestored";
         ActivityPageResponse: {
             entries: components["schemas"]["ActivityResponse"][];
             hasMore: boolean;
@@ -1061,6 +1109,13 @@ export interface components {
         CueChangeRequest: {
             from: components["schemas"]["CueRequest"];
             to: components["schemas"]["CueRequest"];
+            /** @default false */
+            givesPlace: boolean;
+        };
+        CueNameResponse: {
+            type: components["schemas"]["CueType"];
+            /** Format: double */
+            number: number;
         };
         /** @enum {unknown} */
         CuePlace: "Before" | "After";
@@ -1087,6 +1142,7 @@ export interface components {
             word: null | string;
             standbyNote: null | string;
             goNote: null | string;
+            lostLine: null | string;
         };
         /** @enum {unknown} */
         CueType: "Light" | "Sound" | "Prop" | "Entrance" | "Exit" | "Other";
@@ -1219,6 +1275,12 @@ export interface components {
         InviteTokenRequest: {
             token: string;
         };
+        LostCueResponse: {
+            type: components["schemas"]["CueType"];
+            /** Format: double */
+            number: number;
+            line: string;
+        };
         MemberResponse: {
             /** Format: uuid */
             id: string;
@@ -1346,6 +1408,26 @@ export interface components {
             /** Format: date-time */
             endsAt: string;
             conflictsSeen: null | string;
+        };
+        ScriptChangeResponse: {
+            before: null | components["schemas"]["ScriptLinePreview"];
+            after: null | components["schemas"]["ScriptLinePreview"];
+            cues: components["schemas"]["CueNameResponse"][];
+        };
+        ScriptComparisonResponse: {
+            current: null | components["schemas"]["ScriptVersionResponse"];
+            /** Format: int32 */
+            added: number;
+            /** Format: int32 */
+            changed: number;
+            /** Format: int32 */
+            removed: number;
+            changes: components["schemas"]["ScriptChangeResponse"][];
+            /** Format: int32 */
+            cues: number;
+            lostCues: components["schemas"]["LostCueResponse"][];
+            deleted: null | components["schemas"]["ScriptVersionResponse"];
+            state: null | string;
         };
         ScriptEditResponse: {
             lines: components["schemas"]["ScriptLineResponse"][];
@@ -2812,6 +2894,36 @@ export interface operations {
             };
         };
     };
+    ListScriptVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptVersionResponse"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ImportScript: {
         parameters: {
             query?: never;
@@ -2926,9 +3038,104 @@ export interface operations {
             };
         };
     };
-    PublishScript: {
+    ListScriptVersionCues: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CueResponse"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CompareScriptDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptComparisonResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RestoreScriptVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                productionId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PublishScript: {
+        parameters: {
+            query?: {
+                reviewed?: string;
+            };
             header?: never;
             path: {
                 organizationId: string;

@@ -13,7 +13,7 @@ import { ScriptText } from '../components/ScriptText'
 import { useFocusAfterMove } from '../components/useFocusAfterMove'
 import type { CurrentOrganization } from './Organization'
 
-type Open = 'publish' | 'delete' | 'rename' | { line: ScriptLine; isNew: boolean }
+type Open = 'delete' | 'rename' | { line: ScriptLine; isNew: boolean }
 
 /** One scene at a time, so a long script stays quick to work on. */
 export function CorrectScript() {
@@ -29,12 +29,11 @@ export function CorrectScript() {
 
   const script = `/orgs/${organizationId}/productions/${productionId}/script`
   const params = { path: { organizationId, productionId, versionId } }
-  const finish = useMutation({
-    mutationFn: async (action: 'publish' | 'delete') => {
-      const { response, error } =
-        action === 'publish'
-          ? await api.POST('/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/publish', { params })
-          : await api.DELETE('/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}', { params })
+  const remove = useMutation({
+    mutationFn: async () => {
+      const { response, error } = await api.DELETE('/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}', {
+        params,
+      })
       if (response.status === 404) throw new Error('This draft was already published or deleted.')
       if (!response.ok) throw failure(error, 'This did not work. Please try again.')
     },
@@ -52,7 +51,7 @@ export function CorrectScript() {
   if (!canManageScripts(role)) return <p>Only admins, production managers and stage managers can correct scripts. {back}</p>
   if (isError && !data) return <LoadError message="The script did not load." onRetry={refetch} />
   if (data === undefined) return <p role="status">Loading script…</p>
-  if (data === null) return <p>This version was replaced or deleted. {back}</p>
+  if (data === null || data.version.status === 'Replaced') return <p>This version was replaced or deleted. {back}</p>
 
   const { version, lines } = data
   const isDraft = version.status === 'Draft'
@@ -83,10 +82,10 @@ export function CorrectScript() {
           : 'Everyone reads this script. Each correction is visible to them at once.'}
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
-        {isDraft && (
-          <Button onClick={() => setOpen('publish')} disabled={lines.length === 0}>
-            Publish
-          </Button>
+        {isDraft && lines.length > 0 && (
+          <Link to="publish" className="inline-flex min-h-11 items-center rounded bg-cue px-4 font-semibold text-white">
+            Review and publish
+          </Link>
         )}
         {speakers.length > 0 && (
           <Button look="secondary" onClick={() => setOpen('rename')}>
@@ -152,29 +151,14 @@ export function CorrectScript() {
         </>
       )}
 
-      {open === 'publish' && (
-        <ConfirmDialog
-          title="Publish this script?"
-          action="Publish"
-          isPending={finish.isPending}
-          error={finish.error?.message}
-          onConfirm={() => finish.mutate('publish')}
-          onClose={close}
-        >
-          <p>Every member of your organization can read it from now on. It takes the place of the script they see now, if there is one.</p>
-          <p className="mt-2">
-            You can still correct lines afterwards. Who plays whom stays. Silent characters stay in the scenes whose headings are the same.
-          </p>
-        </ConfirmDialog>
-      )}
       {open === 'delete' && (
         <ConfirmDialog
           title="Delete this draft?"
           action="Delete"
           isDanger
-          isPending={finish.isPending}
-          error={finish.error?.message}
-          onConfirm={() => finish.mutate('delete')}
+          isPending={remove.isPending}
+          error={remove.error?.message}
+          onConfirm={() => remove.mutate()}
           onClose={close}
         >
           <p>The draft and all corrections made in it are lost. A published script stays as it is.</p>

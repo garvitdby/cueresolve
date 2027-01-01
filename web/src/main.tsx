@@ -17,10 +17,13 @@ import { LazyCalendar } from './pages/LazyCalendar'
 import { MySchedule } from './pages/MySchedule'
 import { NotFound } from './pages/NotFound'
 import { Organization, People } from './pages/Organization'
+import { OldScript } from './pages/OldScript'
 import { Overview } from './pages/Overview'
 import { Production } from './pages/Production'
 import { Productions } from './pages/Productions'
+import { PublishScript } from './pages/PublishScript'
 import { Script } from './pages/Script'
+import { ScriptVersions } from './pages/ScriptVersions'
 import { Tasks } from './pages/Tasks'
 import { Venues } from './pages/Venues'
 
@@ -43,6 +46,9 @@ createRoot(document.getElementById('root')!).render(
               <Route path="productions/:productionId/script" element={<Script />} />
               <Route path="productions/:productionId/script/import" element={<ImportScript />} />
               <Route path="productions/:productionId/script/versions/:versionId" element={<CorrectScript />} />
+              <Route path="productions/:productionId/script/versions/:versionId/publish" element={<PublishScript />} />
+              <Route path="productions/:productionId/script/versions" element={<ScriptVersions />} />
+              <Route path="productions/:productionId/script/versions/:versionId/read" element={<OldScript />} />
               <Route path="calendar" element={<LazyCalendar />} />
               <Route path="calendar/mine" element={<MySchedule />} />
               <Route path="calendar/venues" element={<Venues />} />

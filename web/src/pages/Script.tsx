@@ -51,6 +51,11 @@ export function Script() {
               Correct this script
             </Link>
           )}
+          {version && (
+            <Link to="versions" className={link}>
+              See all versions
+            </Link>
+          )}
         </div>
       )}
       {!version && (
