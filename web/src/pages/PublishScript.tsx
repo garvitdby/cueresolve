@@ -21,10 +21,12 @@ export function PublishScript() {
   const publish = useMutation({
     mutationFn: async () => {
       const { response, error } = await api.POST('/api/orgs/{organizationId}/productions/{productionId}/script/versions/{versionId}/publish', {
-        params: { path: { organizationId, productionId, versionId } },
+        params: { path: { organizationId, productionId, versionId }, query: { reviewed: data?.state ?? undefined } },
       })
       if (!response.ok) throw failure(error, 'This did not work. Please try again.')
     },
+    // It may be refused because something changed, which is then shown.
+    onError: () => refetch(),
     onSuccess: async () => {
       // Cues without a place are the next thing to do.
       await navigate(data?.lostCues.length ? `/orgs/${organizationId}/productions/${productionId}/cues` : script, { replace: true })
@@ -33,7 +35,7 @@ export function PublishScript() {
   })
 
   // Once it is published there is no draft to compare, and asking again would say so for a moment.
-  const { data, isError, refetch } = useComparison(organizationId, productionId, versionId, publish.isIdle || publish.isError)
+  const { data, isError, isFetching, refetch } = useComparison(organizationId, productionId, versionId, publish.isIdle || publish.isError)
 
   const back = (
     <Link to=".." relative="path" className="inline-flex min-h-11 items-center text-cue underline underline-offset-4">
@@ -82,7 +84,7 @@ export function PublishScript() {
           {publish.error.message}
         </p>
       )}
-      <Button className="mt-4" onClick={() => publish.mutate()} disabled={publish.isPending}>
+      <Button className="mt-4" onClick={() => publish.mutate()} disabled={publish.isPending || isFetching}>
         Publish
       </Button>
 

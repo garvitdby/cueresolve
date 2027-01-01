@@ -40,8 +40,9 @@ public class PlayScenesTests
     [Fact]
     public void A_scene_is_found_again_in_a_new_version()
     {
-        var oldLines = Lines((Act, "ACT I"), (Scene, "Scene 1"), (Scene, "Dream"), (Scene, "Dream"), (Act, "ACT II"), (Scene, "Scene 1"));
-        var nextLines = Lines((Act, "Act I"), (Scene, "Opening"), (Scene, "SCENE 1"), (Scene, "Dream"), (Act, "Act II"), (Scene, "Scene 1"));
+        var oldLines = Lines((Act, "ACT I"), (Scene, "Scene 1"), (Scene, "Dream"), (Speech, "Ram"), (Scene, "Dream"), (Speech, "Sita"),
+            (Act, "ACT II"), (Scene, "Scene 1"));
+        var nextLines = Lines((Act, "Act I"), (Scene, "Opening"), (Scene, "SCENE 1"), (Scene, "Dream"), (Speech, "Ram"), (Act, "Act II"), (Scene, "Scene 1"));
         var (old, next) = (PlayScenes.Read(oldLines), PlayScenes.Read(nextLines));
         Assert.Equal(
             new Dictionary<Guid, Guid>
@@ -61,5 +62,15 @@ public class PlayScenesTests
         var (old, next) = (PlayScenes.Read(oldLines), PlayScenes.Read(nextLines));
         var matches = PlayScenes.Match(old, next, new(oldLines, nextLines));
         Assert.Equal(next.Select(s => s.HeadingId!.Value), old.Select(s => matches[s.HeadingId!.Value]));
+    }
+
+    [Fact]
+    public void A_scene_that_moved_is_found_by_its_heading()
+    {
+        var oldLines = Lines((Scene, "Garden"), (Speech, "Ram"), (Speech, "Sita"), (Scene, "Palace"), (Speech, "Ravi"));
+        var nextLines = Lines((Scene, "Palace"), (Speech, "Ravi"), (Scene, "Garden"), (Speech, "Ram"), (Speech, "Sita"));
+        var (old, next) = (PlayScenes.Read(oldLines), PlayScenes.Read(nextLines));
+        var matches = PlayScenes.Match(old, next, new(oldLines, nextLines));
+        Assert.Equal([next[1].HeadingId!.Value, next[0].HeadingId!.Value], old.Select(s => matches[s.HeadingId!.Value]));
     }
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { describePlace, inShowOrder, suggestNumber, type Cue } from './cues'
+import { describePlace, hasWord, inShowOrder, suggestNumber, type Cue } from './cues'
 
 const lines = ['a', 'b', 'c'].map((id) => ({ id, text: 'My heart: the castle of art' }))
 const cue = (lineId: string, number: number, details: Partial<Cue> = {}): Cue => ({
@@ -33,6 +33,12 @@ test('cues on words come in the order of the line', () => {
   expect(inShowOrder([art, castle], lines).map(({ word }) => word)).toEqual(['castle', 'Art'])
   expect(suggestNumber([castle], lines, { type: 'Light', lineId: 'a', place: 'Before', word: 'my' })).toBe(1)
   expect(suggestNumber([castle], lines, { type: 'Light', lineId: 'a', place: 'Before', word: 'art' })).toBe(6)
+})
+
+test('a word to go on is found in its line', () => {
+  expect(hasWord('Open the Castle gate', ' castle ')).toBe(true)
+  expect(hasWord('Open the palace gate', 'castle')).toBe(false)
+  expect(hasWord('बेटा, आओ।', 'आओ')).toBe(true)
 })
 
 test('the next number fits between its neighbours', () => {

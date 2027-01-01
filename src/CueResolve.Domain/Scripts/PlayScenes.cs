@@ -45,20 +45,19 @@ public static class PlayScenes
         }
     }
 
-    /// <summary>The same scenes in a new version, by heading. Where a heading comes several times, the first is the first.</summary>
-    /// <param name="comparison">Finds scenes whose heading was changed a little.</param>
+    /// <summary>The same scenes in a new version, by their lines, and otherwise by heading, which also finds scenes that moved.</summary>
     public static Dictionary<Guid, Guid> Match(IReadOnlyList<PlayScene> from, IReadOnlyList<PlayScene> to, ScriptComparison comparison)
     {
-        var next = to.Where(s => s.HeadingId is not null).GroupBy(Key)
-            .ToDictionary(g => g.Key, g => new Queue<Guid>(g.Select(s => s.HeadingId!.Value)));
+        var left = to.Select(s => s.HeadingId).OfType<Guid>().ToHashSet();
         var matches = new Dictionary<Guid, Guid>();
         foreach (var scene in from)
-            if (scene.HeadingId is { } id && next.TryGetValue(Key(scene), out var found) && found.TryDequeue(out var match))
-                matches[id] = match;
-        var left = to.Select(s => s.HeadingId).OfType<Guid>().Except(matches.Values).ToHashSet();
+            if (scene.HeadingId is { } id && comparison.Find(id) is { } line && left.Remove(line.Id)) matches[id] = line.Id;
+
+        var next = to.Where(s => s.HeadingId is { } id && left.Contains(id)).GroupBy(Key)
+            .ToDictionary(g => g.Key, g => new Queue<Guid>(g.Select(s => s.HeadingId!.Value)));
         foreach (var scene in from)
-            if (scene.HeadingId is { } id && !matches.ContainsKey(id) && comparison.Find(id) is { } line && left.Remove(line.Id))
-                matches[id] = line.Id;
+            if (scene.HeadingId is { } id && !matches.ContainsKey(id) && next.TryGetValue(Key(scene), out var found) && found.TryDequeue(out var match))
+                matches[id] = match;
         return matches;
 
         static (string?, string?) Key(PlayScene scene) => (scene.Act?.ToUpperInvariant(), scene.Title?.ToUpperInvariant());

@@ -71,7 +71,10 @@ public class Cue : ITenantOwned
     public static string Describe(ScriptLine line)
     {
         var text = line.Speaker is null ? line.Text : $"{line.Speaker}: {line.Text}";
-        return text.Length <= LostLineMaxLength ? text : $"{text[..(LostLineMaxLength - 1)]}…";
+        if (text.Length <= LostLineMaxLength) return text;
+        // An emoji takes two places, and the database refuses half of one.
+        var end = LostLineMaxLength - 1;
+        return $"{text[..(char.IsHighSurrogate(text[end - 1]) ? end - 1 : end)]}…";
     }
 
     private static bool Has(string text, string word, bool isWhole)

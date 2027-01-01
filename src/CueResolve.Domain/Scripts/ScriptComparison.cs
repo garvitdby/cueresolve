@@ -22,6 +22,9 @@ public class ScriptComparison
     private readonly Dictionary<Guid, int> indexes;
     /// <summary>For every old line its index in the new version, or -1. Always rising, because the order is kept.</summary>
     private readonly int[] places;
+    private readonly bool[] isTaken;
+    private readonly List<string[]> oldWords;
+    private readonly List<string[]> newWords;
 
     /// <param name="from">In order.</param>
     /// <param name="to">In order.</param>
@@ -32,11 +35,20 @@ public class ScriptComparison
         places = new int[from.Count];
         Array.Fill(places, -1);
 
-        var (old, next) = (from.Select(l => Words(l.Text)).ToList(), to.Select(l => Words(l.Text)).ToList());
-        MatchEqual(from.Select(Key).ToArray(), to.Select(Key).ToArray());
+        oldWords = from.Select(l => Words(l.Text)).ToList();
+        newWords = to.Select(l => Words(l.Text)).ToList();
+        // Headings come after the lines below them, because a new scene gives all later ones another number.
+        MatchEqual(l => IsHeading(l) ? null : Key(l));
         // The same words from someone else, such as a speaker whose name is now spelled differently.
-        MatchEqual(old.Select(w => string.Join(' ', w)).ToArray(), next.Select(w => string.Join(' ', w)).ToArray());
-        MatchClose(old, next);
+        MatchEqual(l => IsHeading(l) ? null : string.Join(' ', Words(l.Text)));
+        MatchHeadings();
+        MatchClose();
+        MatchHeadings();
+        // Scenes without lines, or with none that stayed.
+        MatchEqual(l => IsHeading(l) ? Key(l) : null);
+
+        isTaken = new bool[to.Count];
+        foreach (var place in places) if (place >= 0) isTaken[place] = true;
     }
 
     public IReadOnlyList<ScriptLine> From => from;
@@ -50,8 +62,8 @@ public class ScriptComparison
     public Cue Carry(Cue cue)
     {
         var index = indexes[cue.LineId];
-        var line = Find(cue.LineId);
-        var isLost = line is null || cue.LosesWord(from[index].Text, line.Text);
+        var line = FollowSplit(cue, index);
+        var isLost = line is null || cue.LosesWord(from[index].Text, line.Text) || IsInsideJoined(cue, index);
         line ??= Near(index);
         return new()
         {
@@ -87,6 +99,107 @@ public class ScriptComparison
         }
     }
 
+    /// <summary>Where the cue's line is now. When it was split, the part that the cue belongs to.</summary>
+    private ScriptLine? FollowSplit(Cue cue, int index)
+    {
+        var place = places[index];
+        if (place < 0) return null;
+        var (start, end) = Parts(oldWords[index], newWords, place, i => !isTaken[i] && IsAlike(to[i], to[place]));
+        return to[start + cue.PartAfterSplit(to.Skip(start).Take(end - start + 1).Select(l => l.Text).ToList())];
+    }
+
+    /// <summary>Whether its line was joined with others on the side where the cue stands, which puts it in the middle of the new line.</summary>
+    private bool IsInsideJoined(Cue cue, int index)
+    {
+        if (cue.Word is not null || places[index] < 0) return false;
+        var (start, end) = Parts(newWords[places[index]], oldWords, index, i => places[i] < 0 && IsAlike(from[i], from[index]));
+        return cue.Place == CuePlace.Before ? start < index : end > index;
+    }
+
+    private static bool IsAlike(ScriptLine a, ScriptLine b) => a.Kind == b.Kind && Character.Names.Equals(a.Speaker, b.Speaker);
+
+    /// <summary>The lines around one, itself included, that together make up a longer line.</summary>
+    /// <param name="whole">The words of the longer line.</param>
+    private static (int Start, int End) Parts(string[] whole, List<string[]> lines, int index, Func<int, bool> isFree)
+    {
+        var left = whole.GroupBy(w => w).ToDictionary(g => g.Key, g => g.Count());
+        Use(lines[index]);
+        var (start, end) = (index, index);
+        while (end + 1 < lines.Count && isFree(end + 1) && Use(lines[end + 1])) end++;
+        while (start > 0 && isFree(start - 1) && Use(lines[start - 1])) start--;
+        return (start, end);
+
+        // Each word counts once, so a line that only repeats words is not a part.
+        bool Use(string[] words)
+        {
+            var used = new List<string>();
+            foreach (var word in words)
+            {
+                if (left.GetValueOrDefault(word) == 0) continue;
+                left[word]--;
+                used.Add(word);
+            }
+            if (used.Count * 2 > words.Length) return true;
+            foreach (var word in used) left[word]++;
+            return false;
+        }
+    }
+
+    private static bool IsHeading(ScriptLine line) => line.Kind is ScriptLineKind.Act or ScriptLineKind.Scene;
+
+    /// <summary>
+    /// Matches headings by where the lines below them went. When a scene was split, its heading is that of the first part.
+    /// A few stray lines are not enough, because another scene can have those too.
+    /// </summary>
+    private void MatchHeadings()
+    {
+        for (var i = 0; i < from.Count; i++)
+        {
+            if (!IsHeading(from[i]) || places[i] >= 0) continue;
+            var (lines, found) = (0, new SortedDictionary<int, int>());
+            var heading = -1;
+            var read = -1; // Places only rise, so the new lines are read once.
+            for (var j = i + 1; j < from.Count && !Ends(from[i].Kind, from[j].Kind); j++)
+            {
+                if (IsHeading(from[j])) continue;
+                lines++;
+                if (places[j] < 0) continue;
+                if (read < 0) read = HeadingAbove(places[j], from[i].Kind);
+                for (; read <= places[j]; read++) if (Ends(from[i].Kind, to[read].Kind)) heading = to[read].Kind == from[i].Kind ? read : -1;
+                if (heading >= 0) found[heading] = found.GetValueOrDefault(heading) + 1;
+            }
+            foreach (var (place, count) in found)
+            {
+                if (count * 4 < lines) continue;
+                if (IsFree(i, place)) places[i] = place;
+                break;
+            }
+        }
+
+        // An act goes on through its scenes, and a scene ends at either.
+        static bool Ends(ScriptLineKind heading, ScriptLineKind other) =>
+            other == ScriptLineKind.Act || (heading == ScriptLineKind.Scene && other == ScriptLineKind.Scene);
+
+        int HeadingAbove(int place, ScriptLineKind kind)
+        {
+            while (place > 0 && !Ends(kind, to[place].Kind)) place--;
+            return place;
+        }
+    }
+
+    /// <summary>Whether a match here keeps the order.</summary>
+    private bool IsFree(int index, int place)
+    {
+        for (var i = index - 1; i >= 0; i--)
+        {
+            if (places[i] < 0) continue;
+            if (places[i] >= place) return false;
+            break;
+        }
+        for (var i = index + 1; i < places.Length; i++) if (places[i] >= 0) return places[i] > place;
+        return true;
+    }
+
     private ScriptLine Near(int index)
     {
         for (var i = index; i >= 0; i--) if (places[i] >= 0) return to[places[i]];
@@ -115,8 +228,12 @@ public class ScriptComparison
     /// Matches equal lines at both ends of a gap, then those that come only once in it, and goes on between them.
     /// Lines that come often, such as "Yes.", thereby stay with their neighbours.
     /// </summary>
-    private void MatchEqual(string[] old, string[] next)
+    /// <param name="key">Null for lines to leave out.</param>
+    private void MatchEqual(Func<ScriptLine, string?> key)
     {
+        // Two that are left out must not be equal either.
+        var old = from.Select((line, index) => key(line) ?? $"\0old {index}").ToArray();
+        var next = to.Select((line, index) => key(line) ?? $"\0new {index}").ToArray();
         var gaps = new Stack<Gap>(Gaps());
         while (gaps.TryPop(out var gap))
         {
@@ -171,20 +288,22 @@ public class ScriptComparison
     }
 
     /// <summary>Matches what is left by how many words two lines share, the closest first.</summary>
-    private void MatchClose(List<string[]> old, List<string[]> next)
+    private void MatchClose()
     {
         var ids = new Dictionary<string, int>();
-        var (oldWords, newWords) = (old.Select(Ids).ToList(), next.Select(Ids).ToList());
+        var (old, next) = (oldWords.Select(Ids).ToList(), newWords.Select(Ids).ToList());
         foreach (var gap in Gaps())
         {
             var pairs = new List<(int Old, int New, double Score, int Distance)>();
             var reach = Math.Clamp(MaxSearches / (gap.End - gap.Start), 1, MaxReach);
             for (var i = gap.Start; i < gap.End; i++)
             {
+                if (IsHeading(from[i])) continue;
                 var expected = gap.ToStart + (int)((long)(i - gap.Start) * (gap.ToEnd - gap.ToStart) / (gap.End - gap.Start));
                 for (var j = Math.Max(gap.ToStart, expected - reach); j < Math.Min(gap.ToEnd, expected + reach + 1); j++)
                 {
-                    var score = Shared(oldWords[i], newWords[j]);
+                    if (IsHeading(to[j])) continue;
+                    var score = Shared(old[i], next[j]);
                     if (score < CloseEnough) continue;
                     if (from[i].Kind != to[j].Kind) score -= 0.1;
                     if (!Character.Names.Equals(from[i].Speaker, to[j].Speaker)) score -= 0.1;

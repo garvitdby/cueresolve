@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -77,9 +79,10 @@ public record LostCueResponse(CueType Type, decimal Number, string Line);
 /// <param name="Cues">How many the published script has.</param>
 /// <param name="LostCues">Those that will need a place.</param>
 /// <param name="Deleted">The oldest version, when there are too many to keep it.</param>
+/// <param name="State">To be sent when publishing, which is refused if any of this changed meanwhile.</param>
 public record ScriptComparisonResponse(
     ScriptVersionResponse? Current, int Added, int Changed, int Removed, IReadOnlyList<ScriptChangeResponse> Changes, int Cues,
-    IReadOnlyList<LostCueResponse> LostCues, ScriptVersionResponse? Deleted);
+    IReadOnlyList<LostCueResponse> LostCues, ScriptVersionResponse? Deleted, string? State);
 
 public static class ScriptEndpoints
 {
@@ -165,10 +168,10 @@ public static class ScriptEndpoints
         var versions = await db.ScriptVersions.AsNoTracking().Where(v => v.ProductionId == productionId).ToListAsync(ct);
         if (!versions.Any(v => v.Id == versionId && v.Status == ScriptVersionStatus.Draft)) return TypedResults.NotFound();
         var current = versions.SingleOrDefault(v => v.Status == ScriptVersionStatus.Current);
-        if (current is null) return TypedResults.Ok(new ScriptComparisonResponse(null, 0, 0, 0, [], 0, [], null));
+        if (current is null) return TypedResults.Ok(new ScriptComparisonResponse(null, 0, 0, 0, [], 0, [], null, null));
 
         var comparison = await Comparison(db, current.Id, versionId, ct);
-        var cues = await db.Cues.AsNoTracking().Where(c => c.VersionId == current.Id).OrderBy(c => c.Type).ThenBy(c => c.Number).ToListAsync(ct);
+        var cues = await CuesOf(db, current.Id, ct);
         // An empty draft cannot be published, so nothing has to be said about its cues.
         var carried = comparison.To.Count == 0 ? [] : cues.Select(comparison.Carry).ToList();
         var staying = carried.Where(c => c.LostLine is null).ToLookup(c => c.LineId, c => new CueNameResponse(c.Type, c.Number));
@@ -180,7 +183,8 @@ public static class ScriptEndpoints
                 ToPreview(c.Before), ToPreview(c.After), c.Before is null || c.After is null ? [] : staying[c.After.Id].ToList())).ToList(),
             cues.Count,
             carried.Where(c => c.LostLine is not null).Select(c => new LostCueResponse(c.Type, c.Number, c.LostLine!)).ToList(),
-            BeyondLimit(versions).Select(ToResponse).FirstOrDefault()));
+            BeyondLimit(versions).Select(ToResponse).FirstOrDefault(),
+            State(comparison, cues)));
     }
 
     private static async Task<Results<Ok<ScriptVersionDetailResponse>, NotFound>> GetVersion(
@@ -262,8 +266,9 @@ public static class ScriptEndpoints
         return deleted ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
+    /// <param name="reviewed">The state of the comparison the person saw.</param>
     private static async Task<Results<NoContent, ProblemHttpResult>> Publish(
-        Guid productionId, Guid versionId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
+        Guid productionId, Guid versionId, string? reviewed, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
         ProblemHttpResult? problem = null;
         await db.InTransaction(async () =>
@@ -284,14 +289,21 @@ public static class ScriptEndpoints
             }
             if (versions.SingleOrDefault(v => v.Status == ScriptVersionStatus.Current) is { } current)
             {
+                var comparison = await Comparison(db, current.Id, versionId, ct);
+                var cues = await CuesOf(db, current.Id, ct);
+                if (reviewed is not null && reviewed != State(comparison, cues))
+                {
+                    problem = TypedResults.Problem(
+                        "The draft, the published script or its cues changed since you opened this page. Look at the changes again.", statusCode: 409);
+                    return false;
+                }
                 db.RemoveRange(BeyondLimit(versions));
                 current.Status = ScriptVersionStatus.Replaced;
                 // Saved first, because the database allows only one current version at any moment.
                 await db.SaveChangesAsync(ct);
-                var comparison = await Comparison(db, current.Id, versionId, ct);
                 await CastingEndpoints.CopySilentParts(db, current.Id, comparison, ct);
                 // Copies, so the replaced version keeps its own.
-                db.AddRange((await db.Cues.AsNoTracking().Where(c => c.VersionId == current.Id).ToListAsync(ct)).Select(comparison.Carry));
+                db.AddRange(cues.Select(comparison.Carry));
             }
             version.Status = ScriptVersionStatus.Current;
             version.PublishedAt = DateTimeOffset.UtcNow;
@@ -545,6 +557,13 @@ public static class ScriptEndpoints
         Task<List<ScriptLine>> InOrder(Guid versionId) =>
             db.ScriptLines.AsNoTracking().Where(l => l.VersionId == versionId).OrderBy(l => l.Position).ToListAsync(ct);
     }
+
+    private static Task<List<Cue>> CuesOf(AppDbContext db, Guid versionId, CancellationToken ct) =>
+        db.Cues.AsNoTracking().Where(c => c.VersionId == versionId).OrderBy(c => c.Type).ThenBy(c => c.Number).ToListAsync(ct);
+
+    /// <summary>Differs as soon as a line of either version or a cue does.</summary>
+    private static string State(ScriptComparison comparison, List<Cue> cues) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { comparison.From, comparison.To, cues })));
 
     private static Task<ScriptVersion?> FindEditable(AppDbContext db, Guid productionId, Guid versionId, CancellationToken ct) =>
         db.ScriptVersions.SingleOrDefaultAsync(

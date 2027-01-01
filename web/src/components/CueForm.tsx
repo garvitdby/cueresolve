@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from '../api/client'
-import { cueTypeNames, cueTypes, cuesKey, suggestNumber, type Cue, type CuePlace, type CueType } from '../api/cues'
+import { cueTypeNames, cueTypes, cuesKey, hasWord, suggestNumber, type Cue, type CuePlace, type CueType } from '../api/cues'
 import { scriptKey, type ScriptSection } from '../api/scripts'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SavingForm } from './SavingForm'
@@ -39,6 +39,9 @@ export function CueForm({ organizationId, productionId, sections, cues, cue: giv
   // Follows the type and place until the person enters their own.
   const number = typed ?? String(suggestNumber(cues, lines, { type, lineId, place, word }))
   const section = sections.find((other) => other.lines.some(({ id }) => id === lineId)) ?? sections[0]
+  const text = lines.find(({ id }) => id === lineId)?.text ?? ''
+  // Giving it a place ends the warning, so the word must not be wrong then.
+  const isWordGone = !!cue?.lostLine && !!word.trim() && !hasWord(text, word)
   const key = cuesKey(organizationId, productionId)
   const path = { organizationId, productionId }
 
@@ -76,6 +79,7 @@ export function CueForm({ organizationId, productionId, sections, cues, cue: giv
     <SavingForm
       title={cue ? `${cue.lostLine ? 'Give a place to' : 'Edit'} ${cueTypeNames[cue.type].toLowerCase()} cue ${cue.number}` : 'Add a cue'}
       save={save}
+      canSave={!isWordGone}
       footer={
         cue && (
           <div className="mt-5 border-t border-line pt-3">
@@ -93,7 +97,7 @@ export function CueForm({ organizationId, productionId, sections, cues, cue: giv
     >
       {cue?.lostLine && (
         <p className="break-words">
-          It was at “{cue.lostLine}”. The line chosen below is only one near there. Choose the right one, then save.
+          It was at “{cue.lostLine}”, which is gone or has changed. The line chosen below is the closest one. Check it, then save.
         </p>
       )}
       <div className="grid grid-cols-2 gap-3">
@@ -157,6 +161,11 @@ export function CueForm({ organizationId, productionId, sections, cues, cue: giv
         <input value={word} onChange={(event) => setWord(event.target.value)} maxLength={60} autoComplete="off" className={field} />
         <span className="font-normal text-ink-soft">For a cue in the middle of the line.</span>
       </label>
+      {isWordGone && (
+        <p role="status" className="font-semibold break-words text-danger">
+          “{word.trim()}” is not in the chosen line. Choose another line or word, or leave the word empty.
+        </p>
+      )}
       <label className="font-semibold">
         Standby note (optional)
         <textarea

@@ -2172,6 +2172,13 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "reviewed",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6386,7 +6393,8 @@
           "changes",
           "cues",
           "lostCues",
-          "deleted"
+          "deleted",
+          "state"
         ],
         "type": "object",
         "properties": {
@@ -6436,6 +6444,12 @@
               {
                 "$ref": "#/components/schemas/ScriptVersionResponse"
               }
+            ]
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

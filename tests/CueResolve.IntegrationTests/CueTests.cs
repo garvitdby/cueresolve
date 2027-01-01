@@ -128,7 +128,12 @@ public class CueTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(new LostCueResponse(Light, 2, "Ram: Speak!"), Assert.Single(comparison.LostCues));
         Assert.All(await g.Cues(), c => Assert.Null(c.LostLine));
 
-        Assert.Equal(HttpStatusCode.NoContent, await g.Publish(draft));
+        // Refused when something changed since the person looked.
+        await g.Change(cue, Of(cue) with { GoNote = "Now" });
+        Assert.Equal(HttpStatusCode.Conflict, await g.Publish(draft, comparison.State));
+        await g.Change((await g.Cues()).Single(c => c.Id == cue.Id), Of(cue));
+        comparison = await g.Admin.Read<ScriptComparisonResponse>($"{g.ProductionUrl}/script/versions/{draft}/comparison");
+        Assert.Equal(HttpStatusCode.NoContent, await g.Publish(draft, comparison.State));
         var cues = await g.Cues();
         Assert.Equal(
             [(Light, 1m, next[1].Id, "there", "Ready", null, null), (Light, 2m, next[1].Id, null, null, null, "Ram: Speak!"),
@@ -271,8 +276,8 @@ public class CueTests(ApiFactory factory) : IClassFixture<ApiFactory>
             return (await response.Content.ReadFromJsonAsync<CreatedScriptResponse>(OrganizationHelpers.Json))!.VersionId;
         }
 
-        public async Task<HttpStatusCode> Publish(Guid version) =>
-            (await admin.PostAsync($"{ProductionUrl}/script/versions/{version}/publish", null)).StatusCode;
+        public async Task<HttpStatusCode> Publish(Guid version, string? reviewed = null) =>
+            (await admin.PostAsync($"{ProductionUrl}/script/versions/{version}/publish{(reviewed is null ? "" : $"?reviewed={reviewed}")}", null)).StatusCode;
 
         public async Task<IReadOnlyList<ScriptLineResponse>> Lines() => (await admin.Read<ScriptResponse>($"{ProductionUrl}/script")).Lines;
 

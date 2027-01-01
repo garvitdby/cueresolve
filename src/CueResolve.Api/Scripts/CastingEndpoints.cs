@@ -253,7 +253,7 @@ public static class CastingEndpoints
         db.Remove(character);
     }
 
-    /// <summary>Gives a new version the silent parts of the one it replaces, in the scenes with the same heading or else the closest one.</summary>
+    /// <summary>Gives a new version the silent parts of the one it replaces, in the scenes that are found again.</summary>
     public static async Task CopySilentParts(AppDbContext db, Guid fromVersion, ScriptComparison comparison, CancellationToken ct)
     {
         var headings = db.ScriptLines.Where(l => l.VersionId == fromVersion).Select(l => l.Id);

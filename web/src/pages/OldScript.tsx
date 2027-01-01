@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router'
+import { useCasting } from '../api/casting'
 import { api } from '../api/client'
 import { inShowOrder, type Cue } from '../api/cues'
 import { failure } from '../api/organizations'
-import { canManageScripts, formatPublished, reloadScript, splitSections, useScriptVersion, useVersionCues } from '../api/scripts'
+import { canManageScripts, formatPublished, reloadScript, speakersOf, splitSections, useScriptVersion, useVersionCues } from '../api/scripts'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { CueItem } from '../components/CueItem'
@@ -20,6 +21,7 @@ export function OldScript() {
   const navigate = useNavigate()
   const script = useScriptVersion(organizationId, productionId, versionId)
   const cues = useVersionCues(organizationId, productionId, versionId)
+  const casting = useCasting(organizationId, productionId)
   const [isRestoring, setIsRestoring] = useState(false)
 
   const restore = useMutation({
@@ -62,6 +64,11 @@ export function OldScript() {
   const isOld = version.status === 'Replaced'
   const all = inShowOrder(cues.data, lines)
   const lost = all.filter(({ lostLine }) => lostLine)
+  // Characters follow a speaker who is renamed, so they can have names this version does not know.
+  const speakers = new Set(speakersOf(lines).map(({ name }) => name.toLowerCase()))
+  const unknown = (casting.data?.characters ?? [])
+    .filter(({ name, lines, people }) => lines > 0 && people.length > 0 && !speakers.has(name.toLowerCase()))
+    .map(({ name }) => name)
   const byLine = new Map<string, Cue[]>()
   for (const cue of all) if (!cue.lostLine) byLine.set(cue.lineId, [...(byLine.get(cue.lineId) ?? []), cue])
 
@@ -112,12 +119,18 @@ export function OldScript() {
         <ConfirmDialog
           title="Go back to this version?"
           action="Go back"
-          isPending={restore.isPending}
+          isPending={restore.isPending || casting.isPending}
           error={restore.error?.message}
           onConfirm={() => restore.mutate()}
           onClose={() => setIsRestoring(false)}
         >
-          <p>Everyone reads it from then on, with the cues and silent characters it had. Who plays whom stays, by the characters’ names.</p>
+          <p>Everyone reads it from then on, with the cues and silent characters it had.</p>
+          {unknown.length > 0 && (
+            <p className="mt-2 font-semibold">
+              Nobody with these names speaks in this version: {unknown.join(', ')}. The people cast for them stay with these names. If a
+              character was called something else then, rename it on the cast page afterwards.
+            </p>
+          )}
           <p className="mt-2">The script they read now is kept with its own cues, so you can go back to it too. Cues are not copied between the two.</p>
         </ConfirmDialog>
       )}

@@ -5,14 +5,14 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 ## Done
 - Phases 0, 1 and 2, and Phase 3 parts 3a (scripts) and 3b (casting), PRs #1 to #17: live; each slice confirmed by the user, the last on 2027-01-01. 3a was confirmed with short test scripts, not a full real one.
 - Phase 3 part 3c, cues: PR #18 (890f5bf), live 2027-01-01, website version 6dd3c9d9; not yet confirmed by the user. Migration `AddCues` adds one table. Tried in local headless Edge (1200 px and 375 px, partly by keyboard, and with 3,000 lines and 429 cues), before the four code review findings were fixed; the fix that refreshes an out-of-date page after a refusal has no test and has not been seen in a browser.
-- Phase 3 part 3d, new versions keep the cues: built 2027-01-01 on the local branch `phase-3-new-versions`; committed there, but not pushed or live. Migration `AddLostCues` adds one nullable column. Passed locally: unit 182/182, API integration 280/280, web 91/91, lint, build and format. Tried in local headless Edge (1200 px and 375 px, placing a cue by keyboard, and with 3,000 lines).
+- Phase 3 part 3d, new versions keep the cues: built 2027-01-01 on the local branch `phase-3-new-versions`; committed there, but not pushed or live. Migration `AddLostCues` adds one nullable column. Passed locally: unit 184/185 (only `Harmful_files_are_read_quickly` failed, on battery; see Rules), API integration 280/280, web 92/92, lint, build and format, all after the seven code review findings were fixed. Tried in local headless Edge (1200 px and 375 px, placing a cue by keyboard, and with 3,000 lines).
 - Last tests, 2027-01-01, on 3c: unit 174/174, API integration 277/277, web 90/90, lint, build and format passed locally; CI passed on PR #18 and on `main` at 890f5bf.
 - Last live checks, 2027-01-01: `/api/status` reports 890f5bf and schema `AddCues`; every live website file matched the build; signed-out calls to the casting and cue endpoints get 401, cross-site and direct API calls 403. On 2026-12-31: the same for the script endpoints, `/my-tasks` and the five task endpoints. On 2026-12-30: the same refusals for the calendar link endpoints, a made-up link 404, and the Worker's logs leave out the query string (`cf o11y telemetry query`).
 - Not verified: staying signed in after an API restart on the live site (checked locally only, with a stand-in for Google); the event form's link to Productions when none is in progress (PR #8) has not been seen in a browser.
 
 ## Next
 1. Wait for the user to confirm 3c after trying it signed in, on desktop and phone. Fix what they report first.
-2. 3d: finish the `/code-review`, then ask before the push, the merge and the deploy. Then the user tries it.
+2. 3d: ask before the push, the merge and the deploy. Then the user tries it.
 3. 3e (show mode) follows the Phase 3 plan.
 4. Around 2027-01-07: the user checks Neon's compute hours in its dashboard (asked 2026-12-30). If phone calendars use too much, lengthen the hour in `CalendarFeedCache`.
 
@@ -77,7 +77,8 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 - A silent part hangs on the scene's heading line. Publishing copies them to the scenes with the same act and heading, and otherwise to the heading that `ScriptComparison` finds (`PlayScenes.Match`).
 - The warning about one person in two parts of a scene counts only main parts, not understudies.
 - Cues hang on a line of the published script and are always reached through it. Whatever changes lines must keep them in place: a split moves them (`CueEndpoints.FollowSplit`), and deleting or joining is refused where a cue would be lost or shifted. The database would delete them with the line, so the check comes first.
-- New versions: `ScriptComparison` (Domain) matches lines by equal words in order, then by shared words (at least half). Publishing copies every cue (`Carry`). A cue whose line is gone, or whose word to go on is gone from it, gets `LostLine` (the old line's text); its `LineId` is then only a line nearby, so never show it there. Only a change with `GivesPlace` clears it, so a page that does not know about it cannot.
+- New versions: `ScriptComparison` (Domain) matches lines by equal words in order, then by shared words (at least half). Headings are matched by the lines below them, because a new scene renumbers the later ones. A cue on a line that was split goes to its part; one in the middle of joined lines needs a place. Publishing copies every cue (`Carry`). A cue whose line is gone, or whose word to go on is gone from it, gets `LostLine` (the old line's text); its `LineId` is then only a line nearby, so never show it there. Only a change with `GivesPlace` clears it, so a page that does not know about it cannot.
+- The review page sends the comparison's `State` when publishing; the API answers 409 when a line or cue changed since. Without it nothing is checked.
 - Restoring an old version brings back the cues and silent parts it had; nothing is copied between the two. Only people who manage scripts can read old versions.
 - The server sends cues by number; only the web app knows the show order (`inShowOrder`), because it already has the script.
 - `Dialog` closes in a layout effect, or the focus does not go back to what opened it. It also reopens itself when the browser forces it shut (Edge does on a second Escape), so a form that is saving is never hidden.
@@ -135,7 +136,7 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 - Migrations run when the API starts, so merging into `main` changes the production database.
 - New required production settings must be saved in Render before the merge, or the API will not start.
 - Run suites that don't depend on each other side by side (unit, integration, web tests, lint, build) after one `dotnet build`; stop a locally running API first, because it locks the build files.
-- `Harmful_files_are_read_quickly` has a 5-second limit and failed with about 7 on this laptop on battery on 2026-12-31, but passed later and in CI. Run the unit tests on their own before suspecting the importer.
+- `Harmful_files_are_read_quickly` has a 5-second limit and fails now and then with about 7 on this laptop on battery (2026-12-31, and 2027-01-01 also when run alone), but passed later and in CI. Run the unit tests on their own before suspecting the importer.
 - CI runs only on pull requests and pushes to `main`, so open a PR to test a branch. It starts with `dotnet format --verify-no-changes`, which failed PRs #9 and #13 at first; run it before pushing. On Windows it also reports every file with LF line endings, and filtering that noise hid the real errors on PR #13: commit, then run it in a fresh `git clone -c core.autocrlf=false -c core.eol=lf` outside the repo with `end_of_line = lf` set, or let CI decide.
 
 ## Known bugs

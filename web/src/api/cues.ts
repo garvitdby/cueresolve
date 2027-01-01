@@ -51,6 +51,9 @@ function findWord(text: string, word: string) {
   return line.indexOf(wanted)
 }
 
+/** Whether someone says the word a cue goes on. */
+export const hasWord = (text: string, word: string) => findWord(text, word) >= 0
+
 /** Compares two places in the script. One on a word comes between those before its line and those after it. */
 function byPlace(lines: Line[]) {
   const places = new Map(lines.map(({ id }, index) => [id, index]))

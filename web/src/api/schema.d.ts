@@ -1427,6 +1427,7 @@ export interface components {
             cues: number;
             lostCues: components["schemas"]["LostCueResponse"][];
             deleted: null | components["schemas"]["ScriptVersionResponse"];
+            state: null | string;
         };
         ScriptEditResponse: {
             lines: components["schemas"]["ScriptLineResponse"][];
@@ -3132,7 +3133,9 @@ export interface operations {
     };
     PublishScript: {
         parameters: {
-            query?: never;
+            query?: {
+                reviewed?: string;
+            };
             header?: never;
             path: {
                 organizationId: string;
