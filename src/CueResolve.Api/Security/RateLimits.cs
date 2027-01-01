@@ -10,6 +10,7 @@ public static class RateLimits
     public const string Invites = "invites";
     // Generous because a whole cast may join from one venue's Wi-Fi, and tokens are far too long to guess.
     private const int InvitesPerMinute = 60;
+    public const string CallSheets = "call-sheets";
     private const int AllPerMinute = 300;
 
     public static IServiceCollection AddRateLimits(this IServiceCollection services) =>
@@ -22,6 +23,7 @@ public static class RateLimits
                     : PerMinute(context, AllPerMinute));
             options.AddPolicy(SignIn, context => PerMinute(context, SignInPerMinute));
             options.AddPolicy(Invites, context => PerMinute(context, InvitesPerMinute));
+            options.AddPolicy(CallSheets, context => PerMinute(context, InvitesPerMinute));
         });
 
     // The Worker always overwrites this header, so it can be trusted once the proxy secret has matched.

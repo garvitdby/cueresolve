@@ -6,6 +6,7 @@ using CueResolve.Api.Activity;
 using CueResolve.Api.Organizations;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
+using CueResolve.Domain.Scheduling;
 using CueResolve.Domain.Scripts;
 using CueResolve.Infrastructure.Persistence;
 
@@ -132,8 +133,10 @@ public static class ContactEndpoints
             await db.EventCalls
                 .Where(c => c.ContactId == kept.Id
                     && otherCalls.Any(o => o.EventId == c.EventId && (o.CallOffset ?? 0) < (c.CallOffset ?? 0)))
-                .ExecuteUpdateAsync(set => set.SetProperty(
-                    c => c.CallOffset, c => otherCalls.Where(o => o.EventId == c.EventId).Select(o => o.CallOffset).First()), ct);
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(c => c.CallOffset, c => otherCalls.Where(o => o.EventId == c.EventId).Select(o => o.CallOffset).First())
+                    .SetProperty(c => c.Reply, (CallReply?)null) // They agreed to another time.
+                    .SetProperty(c => c.RepliedAt, (DateTimeOffset?)null), ct);
             var keptCalls = db.EventCalls.Where(c => c.ContactId == kept.Id);
             await db.EventCalls
                 .Where(c => c.ContactId == duplicate.Id && !keptCalls.Any(k => k.EventId == c.EventId))

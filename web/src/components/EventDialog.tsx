@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { countReplies } from '../api/callSheets'
 import { api } from '../api/client'
 import { sceneName } from '../api/casting'
 import { failure } from '../api/organizations'
@@ -20,6 +21,7 @@ import { ConflictOverride } from './ConflictOverride'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Dialog } from './Dialog'
 import { EventForm } from './EventForm'
+import { OwnReply } from './OwnReply'
 
 interface Props {
   organizationId: string
@@ -131,6 +133,12 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
           {venue?.address && <dd className="whitespace-pre-line">{venue.address}</dd>}
           {venue?.note && <dd className="whitespace-pre-line text-ink-soft">{venue.note}</dd>}
         </div>
+      </dl>
+      {/* Above the list of people, which can be long. */}
+      <div className="mt-4 empty:hidden">
+        <OwnReply organizationId={organizationId} event={event} />
+      </div>
+      <dl className="mt-4 grid gap-3 break-words [&_dt]:text-ink-soft">
         {event.scenes.length > 0 && (
           <div>
             <dt>Scenes</dt>
@@ -154,6 +162,7 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
                   })
                   .join(', ')}
           </dd>
+          {canEdit && event.called.length > 0 && <dd className="text-ink-soft">{countReplies(event.called)}</dd>}
         </div>
         {event.conflicts && event.conflicts.length > 0 && (
           <div>
@@ -180,6 +189,13 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
           </div>
         )}
       </dl>
+      <Link
+        to={`/orgs/${organizationId}/calendar/events/${event.id}`}
+        onClick={onClose}
+        className="mt-3 inline-flex min-h-11 items-center text-cue underline underline-offset-4"
+      >
+        {canEdit ? 'Call sheet, sharing and answers' : 'Call sheet'}
+      </Link>
       {toggle.isError && (
         <p role="alert" className="mt-4 font-semibold text-danger">
           {toggle.error.message}

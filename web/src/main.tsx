@@ -10,6 +10,7 @@ import { Casting } from './pages/Casting'
 import { Contacts } from './pages/Contacts'
 import { CorrectScript } from './pages/CorrectScript'
 import { Cues } from './pages/Cues'
+import { EventCallSheet } from './pages/EventCallSheet'
 import { Home } from './pages/Home'
 import { ImportContacts } from './pages/ImportContacts'
 import { ImportScript } from './pages/ImportScript'
@@ -25,6 +26,7 @@ import { Productions } from './pages/Productions'
 import { PublishScript } from './pages/PublishScript'
 import { Script } from './pages/Script'
 import { ScriptVersions } from './pages/ScriptVersions'
+import { SharedCallSheet } from './pages/SharedCallSheet'
 import { ShowMode } from './pages/ShowMode'
 import { Tasks } from './pages/Tasks'
 import { Venues } from './pages/Venues'
@@ -54,6 +56,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="productions/:productionId/script/versions" element={<ScriptVersions />} />
               <Route path="productions/:productionId/script/versions/:versionId/read" element={<OldScript />} />
               <Route path="calendar" element={<LazyCalendar />} />
+              <Route path="calendar/events/:eventId" element={<EventCallSheet />} />
               <Route path="calendar/mine" element={<MySchedule />} />
               <Route path="calendar/venues" element={<Venues />} />
               <Route path="calendar/availability" element={<Availability />} />
@@ -61,6 +64,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="contacts" element={<Contacts />} />
               <Route path="contacts/import" element={<ImportContacts />} />
             </Route>
+            <Route path="call-sheet" element={<SharedCallSheet />} />
             <Route path="invite" element={<Invite />} />
             <Route path="*" element={<NotFound />} />
           </Route>
