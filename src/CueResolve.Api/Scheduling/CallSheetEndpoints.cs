@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using CueResolve.Api.Activity;
 using CueResolve.Api.Organizations;
 using CueResolve.Api.Security;
 using CueResolve.Domain.Activity;
@@ -33,19 +34,17 @@ public record CallSheetPersonResponse(
 
 public record CallSheetCharacterResponse(string Name, CastingPart Part);
 
-/// <param name="Links">How many links work now. Null for members who do not manage the schedule.</param>
-public record EventCallSheetResponse(CallSheetResponse Sheet, EventResponse Event, int? Links);
+/// <param name="Links">The ids of the links that work now. Null for members who do not manage the schedule.</param>
+public record EventCallSheetResponse(CallSheetResponse Sheet, EventResponse Event, IReadOnlyList<Guid>? Links);
 
 public record CallSheetTokenRequest([Required, MaxLength(100)] string Token);
 
 /// <param name="Token">Shown this once; only its hash is stored.</param>
-public record CreatedCallSheetLinkResponse(string Token);
+public record CreatedCallSheetLinkResponse(Guid Id, string Token);
 
 /// <param name="Reply">Null takes the answer back.</param>
-/// <param name="StartsAt">When the page said they are called. Like the end and the venue, it shows what they agree to.</param>
-public record OwnReplyRequest(CallReply? Reply, DateTime StartsAt, DateTime EndsAt, Guid? VenueId);
-
-public record CallReplyRequest(CallReply? Reply);
+/// <param name="StartsAt">When the page said the person is called. Like the end and the venue, it shows what was agreed to.</param>
+public record CallReplyRequest(CallReply? Reply, DateTime StartsAt, DateTime EndsAt, Guid? VenueId);
 
 public static class CallSheetEndpoints
 {
@@ -80,8 +79,8 @@ public static class CallSheetEndpoints
         var zone = await EventEndpoints.Zone(db, ct);
         var found = (await EventEndpoints.Read(db, db.ScheduledEvents.Where(e => e.Id == eventId), zone, user, tenant, ct)).SingleOrDefault();
         if (found is null || await Read(db, eventId, zone, ct) is not { } sheet) return TypedResults.NotFound();
-        int? links = tenant.Role?.CanManageSchedule() == true
-            ? await Working(db).CountAsync(l => l.EventId == eventId, ct) : null;
+        var links = tenant.Role?.CanManageSchedule() == true
+            ? await Working(db).Where(l => l.EventId == eventId).Select(l => l.Id).ToListAsync(ct) : null;
         return TypedResults.Ok(new EventCallSheetResponse(sheet, found, links));
     }
 
@@ -153,38 +152,39 @@ public static class CallSheetEndpoints
     }
 
     private static Task<Results<NoContent, ProblemHttpResult>> ReplyOwn(
-        Guid eventId, OwnReplyRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
+        Guid eventId, CallReplyRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
         var userId = user.UserId();
-        return Reply(db, user, eventId, request.Reply, c => c.UserId == userId, "You are not called to this event any more.", request, ct);
+        return Reply(db, user, eventId, request, c => c.UserId == userId, true, ct);
     }
 
     /// <summary>For people without an account, or who answered in another way.</summary>
     private static Task<Results<NoContent, ProblemHttpResult>> ReplyFor(
         Guid eventId, Guid contactId, CallReplyRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
-        Reply(db, user, eventId, request.Reply, c => c.Id == contactId, "This person is not called to this event any more.", null, ct);
+        Reply(db, user, eventId, request, c => c.Id == contactId, false, ct);
 
-    /// <param name="seen">What the person agrees to, when they answer themselves.</param>
     private static async Task<Results<NoContent, ProblemHttpResult>> Reply(
-        AppDbContext db, ClaimsPrincipal user, Guid eventId, CallReply? reply,
-        System.Linq.Expressions.Expression<Func<Domain.Contacts.Contact, bool>> who, string notCalled, OwnReplyRequest? seen, CancellationToken ct)
+        AppDbContext db, ClaimsPrincipal user, Guid eventId, CallReplyRequest request,
+        System.Linq.Expressions.Expression<Func<Domain.Contacts.Contact, bool>> who, bool isOwn, CancellationToken ct)
     {
         var problem = await Change(db, eventId, async (scheduled, production, zone) =>
         {
             var person = await db.Contacts.Where(who).Select(c => new { c.Id, c.Name }).SingleOrDefaultAsync(ct);
             var call = person is null ? null
                 : await db.EventCalls.SingleOrDefaultAsync(c => c.EventId == eventId && c.ContactId == person.Id, ct);
-            if (call is null) return TypedResults.Problem(notCalled, statusCode: 404);
+            if (call is null)
+                return TypedResults.Problem($"{(isOwn ? "You are" : "This person is")} not called to this event any more.", statusCode: 404);
             if (!EventEndpoints.AcceptsReplies(scheduled))
                 return TypedResults.Problem(
                     scheduled.IsCancelled ? "This event was cancelled." : "This event is over.", statusCode: 409);
-            if (seen is not null && (seen.VenueId != scheduled.VenueId || seen.EndsAt != WallClock.FromMoment(scheduled.EndsAt, zone)
-                || seen.StartsAt != WallClock.FromMoment(EventCall.StartsAt(scheduled.StartsAt, call.CallOffset, zone), zone)))
+            if (request.VenueId != scheduled.VenueId || request.EndsAt != WallClock.FromMoment(scheduled.EndsAt, zone)
+                || request.StartsAt != WallClock.FromMoment(EventCall.StartsAt(scheduled.StartsAt, call.CallOffset, zone), zone))
                 return TypedResults.Problem("The time or place changed since you opened this. Look at it again, then answer.", statusCode: 409);
-            if (call.Reply == reply) return null;
+            if (call.Reply == request.Reply) return null;
 
-            call.Answer(reply, DateTimeOffset.UtcNow);
-            EventEndpoints.Record(db, user, ActivityAction.CallAnswered, scheduled, production, zone, seen is null ? person!.Name : null);
+            call.Answer(request.Reply, DateTimeOffset.UtcNow);
+            // A whole cast answering would push everything else out of the log, and the sheet shows the answers.
+            if (!isOwn) await db.RecordOncePerHour(user.UserId(), ActivityAction.CallAnswered, production, ct);
             return null;
         }, ct);
         return problem is null ? TypedResults.NoContent() : problem;
@@ -194,6 +194,7 @@ public static class CallSheetEndpoints
         Guid eventId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
         var token = LinkToken.New();
+        var id = Guid.CreateVersion7();
         var problem = await Change(db, eventId, async (scheduled, production, zone) =>
         {
             if (scheduled.EndsAt + CallSheetLink.WorksAfterEnd <= DateTimeOffset.UtcNow)
@@ -201,11 +202,11 @@ public static class CallSheetEndpoints
             if (await db.CallSheetLinks.CountAsync(l => l.EventId == eventId, ct) >= MaxLinks)
                 return TypedResults.Problem(
                     $"An event can have up to {MaxLinks} links. Use one you already sent, or stop sharing first.", statusCode: 409);
-            db.Add(new CallSheetLink { EventId = eventId, TokenHash = LinkToken.Hash(token), CreatedAt = DateTimeOffset.UtcNow });
+            db.Add(new CallSheetLink { Id = id, EventId = eventId, TokenHash = LinkToken.Hash(token), CreatedAt = DateTimeOffset.UtcNow });
             EventEndpoints.Record(db, user, ActivityAction.CallSheetShared, scheduled, production, zone);
             return null;
         }, ct);
-        return problem is null ? TypedResults.Ok(new CreatedCallSheetLinkResponse(token)) : problem;
+        return problem is null ? TypedResults.Ok(new CreatedCallSheetLinkResponse(id, token)) : problem;
     }
 
     /// <summary>Ends every link to the event's call sheet.</summary>

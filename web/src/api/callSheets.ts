@@ -5,14 +5,17 @@ import { eventTypeNames, formatDay, formatTimes, type ScheduledEvent } from './s
 import type { components } from './schema'
 
 export type CallSheet = components['schemas']['CallSheetResponse']
+export type EventCallSheet = components['schemas']['EventCallSheetResponse']
 export type CallReply = components['schemas']['CallReply']
 
 export const replyNames: Record<CallReply, string> = { Confirmed: 'Coming', Declined: 'Not coming' }
 
+export const callSheetKey = (organizationId: string, eventId: string) => ['organizations', organizationId, 'call-sheet', eventId]
+
 /** Null when the event does not exist. */
 export function useCallSheet(organizationId: string, eventId: string) {
   return useQuery({
-    queryKey: ['organizations', organizationId, 'call-sheet', eventId],
+    queryKey: callSheetKey(organizationId, eventId),
     queryFn: async () => {
       const { data, response } = await api.GET('/api/orgs/{organizationId}/events/{eventId}/call-sheet', {
         params: { path: { organizationId, eventId } },

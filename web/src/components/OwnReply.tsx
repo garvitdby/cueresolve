@@ -24,7 +24,7 @@ export function OwnReply({ organizationId, event }: { organizationId: string; ev
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['organizations', organizationId] }),
   })
   if (!you) return null
-  // A dialog keeps showing the event it was opened with. Once there is a newer one, that is right.
+  // Until the event itself has arrived again.
   const reply = answered?.event === event ? answered.reply : you.reply
 
   if (!event.acceptsReplies) return reply ? <p>You answered: {replyNames[reply].toLowerCase()}.</p> : null

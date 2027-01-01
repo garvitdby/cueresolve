@@ -61,7 +61,7 @@ const sentences: Record<Activity['action'], (entry: Activity) => string> = {
   ScriptRestored: (entry) => `went back to an older script of ${entry.productionTitle}`,
   CallSheetShared: (entry) => `shared the call sheet of the ${event(entry)}`,
   CallSheetSharingStopped: (entry) => `stopped sharing the call sheet of the ${event(entry)}`,
-  CallAnswered: (entry) => `answered the call${entry.subject ? ` of ${entry.subject}` : ''} to the ${event(entry)}`,
+  CallAnswered: (entry) => `entered who is coming to events for ${entry.productionTitle}`,
 }
 
 /**

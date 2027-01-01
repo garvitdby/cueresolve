@@ -27,6 +27,15 @@ public class EventCall : ITenantOwned
 
     public void Answer(CallReply? reply, DateTimeOffset now) => (Reply, RepliedAt) = (reply, reply is null ? null : now);
 
+    /// <summary>Takes over another call of the same person to the same event: its time if that is earlier, and the answer to the time that stays.</summary>
+    /// <param name="isOver">Answers to an event that is over are a record, so none is dropped.</param>
+    public void Absorb(EventCall other, bool isOver)
+    {
+        var difference = (other.CallOffset ?? 0) - (CallOffset ?? 0);
+        if (difference < 0) CallOffset = other.CallOffset;
+        if (isOver || difference == 0 ? Reply is null : difference < 0) (Reply, RepliedAt) = (other.Reply, other.RepliedAt);
+    }
+
     public static DateTimeOffset StartsAt(DateTimeOffset eventStartsAt, int? offset, TimeZoneInfo zone) =>
         offset is { } minutes ? WallClock.Add(eventStartsAt, minutes, zone) : eventStartsAt;
 }

@@ -37,7 +37,7 @@ export function EventCallSheet() {
           </Button>
           {canManageSchedule(role) && (
             <>
-              <ShareCallSheet organizationId={id} sheet={data.sheet} links={data.links ?? 0} />
+              <ShareCallSheet organizationId={id} sheet={data.sheet} links={data.links ?? []} />
               {data.event.called.length > 0 && <Replies organizationId={id} event={data.event} />}
             </>
           )}

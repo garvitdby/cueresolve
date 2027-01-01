@@ -3715,7 +3715,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OwnReplyRequest"
+                "$ref": "#/components/schemas/CallReplyRequest"
               }
             }
           },
@@ -5007,7 +5007,10 @@
       },
       "CallReplyRequest": {
         "required": [
-          "reply"
+          "reply",
+          "startsAt",
+          "endsAt",
+          "venueId"
         ],
         "type": "object",
         "properties": {
@@ -5020,6 +5023,21 @@
                 "$ref": "#/components/schemas/CallReply"
               }
             ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "venueId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -5596,10 +5614,15 @@
       },
       "CreatedCallSheetLinkResponse": {
         "required": [
+          "id",
           "token"
         ],
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
           "token": {
             "type": "string"
           }
@@ -5869,9 +5892,12 @@
           "links": {
             "type": [
               "null",
-              "integer"
+              "array"
             ],
-            "format": "int32"
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -6686,42 +6712,6 @@
             "items": {
               "type": "string"
             }
-          }
-        }
-      },
-      "OwnReplyRequest": {
-        "required": [
-          "reply",
-          "startsAt",
-          "endsAt",
-          "venueId"
-        ],
-        "type": "object",
-        "properties": {
-          "reply": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/CallReply"
-              }
-            ]
-          },
-          "startsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "endsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "venueId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
           }
         }
       },

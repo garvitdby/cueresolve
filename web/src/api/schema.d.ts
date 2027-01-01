@@ -1085,6 +1085,12 @@ export interface components {
         CallReply: "Confirmed" | "Declined" | null;
         CallReplyRequest: {
             reply: null | components["schemas"]["CallReply"];
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: uuid */
+            venueId: null | string;
         };
         CallSheetCharacterResponse: {
             name: string;
@@ -1222,6 +1228,8 @@ export interface components {
             token: string;
         };
         CreatedCallSheetLinkResponse: {
+            /** Format: uuid */
+            id: string;
             token: string;
         };
         CreatedInviteResponse: {
@@ -1292,8 +1300,7 @@ export interface components {
         EventCallSheetResponse: {
             sheet: components["schemas"]["CallSheetResponse"];
             event: components["schemas"]["EventResponse"];
-            /** Format: int32 */
-            links: null | number;
+            links: null | string[];
         };
         EventCancellationRequest: {
             isCancelled: boolean;
@@ -1494,15 +1501,6 @@ export interface components {
             phone: null | string;
             email: null | string;
             tags: string[];
-        };
-        OwnReplyRequest: {
-            reply: null | components["schemas"]["CallReply"];
-            /** Format: date-time */
-            startsAt: string;
-            /** Format: date-time */
-            endsAt: string;
-            /** Format: uuid */
-            venueId: null | string;
         };
         OwnTaskResponse: {
             /** Format: uuid */
@@ -4337,7 +4335,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OwnReplyRequest"];
+                "application/json": components["schemas"]["CallReplyRequest"];
             };
         };
         responses: {

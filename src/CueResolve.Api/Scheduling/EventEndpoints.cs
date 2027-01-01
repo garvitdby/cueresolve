@@ -443,9 +443,8 @@ public static class EventEndpoints
     }
 
     internal static void Record(
-        AppDbContext db, ClaimsPrincipal user, ActivityAction action, ScheduledEvent scheduled, string production, TimeZoneInfo zone,
-        string? subject = null) =>
-        db.Record(user.UserId(), action, subject, productionTitle: production, eventType: scheduled.Type,
+        AppDbContext db, ClaimsPrincipal user, ActivityAction action, ScheduledEvent scheduled, string production, TimeZoneInfo zone) =>
+        db.Record(user.UserId(), action, productionTitle: production, eventType: scheduled.Type,
             eventDate: DateOnly.FromDateTime(WallClock.FromMoment(scheduled.StartsAt, zone)));
 
     internal static async Task<TimeZoneInfo> Zone(AppDbContext db, CancellationToken ct) =>

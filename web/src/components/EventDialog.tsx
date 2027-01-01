@@ -25,6 +25,7 @@ import { OwnReply } from './OwnReply'
 
 interface Props {
   organizationId: string
+  /** Pass the newest copy, so that an answer is for what is shown. */
   event: ScheduledEvent
   canEdit: boolean
   onClose: () => void
@@ -32,7 +33,9 @@ interface Props {
 
 /** Everything about one event, and what editors can do with it. */
 export function EventDialog({ organizationId, event, canEdit, onClose }: Props) {
-  const [step, setStep] = useState<'details' | 'edit' | 'delete'>('details')
+  const [step, setStep] = useState<'details' | 'delete'>('details')
+  // The form keeps the event it was opened with, even when a newer one arrives.
+  const [editing, setEditing] = useState<ScheduledEvent>()
   const [reason, setReason] = useState(event.overrideReason ?? '')
   const venue = useVenues(organizationId).data?.find(({ id }) => id === event.venueId)
   const queryClient = useQueryClient()
@@ -84,7 +87,7 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
       </Dialog>
     )
   }
-  if (step === 'edit') return <EventForm organizationId={organizationId} event={event} onClose={onClose} />
+  if (editing) return <EventForm organizationId={organizationId} event={editing} onClose={onClose} />
   if (step === 'delete') {
     return (
       <ConfirmDialog
@@ -205,7 +208,7 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
         <Button look="secondary" onClick={onClose}>
           Close
         </Button>
-        {canEdit && <Button onClick={() => setStep('edit')}>Edit</Button>}
+        {canEdit && <Button onClick={() => setEditing(event)}>Edit</Button>}
       </div>
       {canEdit && (
         <div className="mt-5 flex flex-wrap gap-x-6 border-t border-line pt-3">

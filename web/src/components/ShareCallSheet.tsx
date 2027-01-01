@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { shareText, sheetLink, type CallSheet } from '../api/callSheets'
+import { callSheetKey, shareText, sheetLink, type CallSheet, type EventCallSheet } from '../api/callSheets'
 import { api } from '../api/client'
 import { failure } from '../api/organizations'
 import { Button } from './Button'
@@ -10,8 +10,8 @@ import { CopyLink } from './CopyLink'
 interface Props {
   organizationId: string
   sheet: CallSheet
-  /** How many work now. */
-  links: number
+  /** The ids of those that work now. */
+  links: string[]
 }
 
 /** Makes links that open the sheet without an account. */
@@ -19,14 +19,20 @@ export function ShareCallSheet({ organizationId, sheet, links }: Props) {
   const queryClient = useQueryClient()
   const [asking, setAsking] = useState(false)
   const params = { path: { organizationId, eventId: sheet.eventId } }
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['organizations', organizationId, 'call-sheet', sheet.eventId] })
+  const queryKey = callSheetKey(organizationId, sheet.eventId)
+  const refresh = () => queryClient.invalidateQueries({ queryKey })
   const share = useMutation({
     mutationFn: async () => {
       const { data, error } = await api.POST('/api/orgs/{organizationId}/events/{eventId}/call-sheet/links', { params })
       if (!data) throw failure(error, 'The link did not arrive. Please try again.')
-      return data.token
+      return data
     },
-    onSettled: refresh,
+    // Uses the answer itself, so the link also shows if the connection drops right after.
+    onSuccess: async ({ id }) => {
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData<EventCallSheet | null>(queryKey, (old) => old && { ...old, links: [...(old.links ?? []), id] })
+    },
+    onError: refresh,
   })
   const stop = useMutation({
     mutationFn: async () => {
@@ -39,7 +45,8 @@ export function ShareCallSheet({ organizationId, sheet, links }: Props) {
     },
     onSettled: refresh,
   })
-  const link = share.data && sheetLink(share.data)
+  // Hidden once sharing stopped, which can also happen on another device.
+  const link = share.data && links.includes(share.data.id) && sheetLink(share.data.token)
 
   return (
     <section aria-labelledby="share" className="mt-8 max-w-prose print:hidden">
@@ -73,14 +80,14 @@ export function ShareCallSheet({ organizationId, sheet, links }: Props) {
             {share.isPending ? 'Making a link…' : 'Make a link'}
           </Button>
         )}
-        {links > 0 && (
+        {links.length > 0 && (
           <Button look="secondary" onClick={() => setAsking(true)}>
             Stop sharing
           </Button>
         )}
         <span role="status" className="text-ink-soft">
-          {links > 0
-            ? `${links === 1 ? '1 link works' : `${links} links work`} now.`
+          {links.length > 0
+            ? `${links.length === 1 ? '1 link works' : `${links.length} links work`} now.`
             : stop.isSuccess && 'The links no longer work.'}
         </span>
       </div>

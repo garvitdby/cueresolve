@@ -69,7 +69,7 @@ public class CallSheetTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var g = await NewGroup();
         var (first, second) = (await g.Share(), await g.Share());
-        Assert.Equal(2, (await g.Sheet()).Links);
+        Assert.Equal(2, (await g.Sheet()).Links!.Count);
         foreach (var wrong in new[] { "", "x", LinkToken.New() })
             Assert.NotEqual(HttpStatusCode.OK, (await Open(wrong)).StatusCode);
 
@@ -78,7 +78,7 @@ public class CallSheetTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.OK, (await Open(first)).StatusCode);
         await g.Ok(g.Put($"{now.AddHours(-28):yyyy-MM-ddTHH:mm}", $"{now.AddHours(-25):yyyy-MM-ddTHH:mm}"));
         Assert.Equal(HttpStatusCode.NotFound, (await Open(first)).StatusCode);
-        Assert.Equal(0, (await g.Sheet()).Links);
+        Assert.Empty((await g.Sheet()).Links!);
         Assert.Equal(HttpStatusCode.Conflict, (await g.Admin.PostAsync($"{g.EventUrl}/call-sheet/links", null)).StatusCode);
 
         await g.Ok(g.Put());
@@ -117,8 +117,8 @@ public class CallSheetTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await g.Ok(g.ReplyFor(g.Ravi, CallReply.Declined));
         var client = await factory.Join(g.Admin, g.Id, role, "Someone");
         var seen = await client.Read<EventCallSheetResponse>($"{g.EventUrl}/call-sheet");
-        Assert.Equal((manages ? 0 : null, manages ? CallReply.Declined : null),
-            (seen.Links, seen.Event.Called.Single(c => c.Name == "Ravi").Reply));
+        Assert.Equal((manages ? 0 : (int?)null, manages ? CallReply.Declined : null),
+            (seen.Links?.Count, seen.Event.Called.Single(c => c.Name == "Ravi").Reply));
         Assert.Equal(manages ? HttpStatusCode.OK : HttpStatusCode.Forbidden, (await client.PostAsync($"{g.EventUrl}/call-sheet/links", null)).StatusCode);
         Assert.Equal(manages ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden, (await client.DeleteAsync($"{g.EventUrl}/call-sheet/links")).StatusCode);
         Assert.Equal(manages ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden, (await g.ReplyFor(g.Ravi, null, client)).StatusCode);
@@ -142,7 +142,14 @@ public class CallSheetTests(ApiFactory factory) : IClassFixture<ApiFactory>
         // They would agree to something they have not seen.
         Assert.Equal(HttpStatusCode.Conflict, (await g.ReplyOwn(g.Member, CallReply.Confirmed, "2030-01-12T17:00")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await g.ReplyOwn(g.Member, CallReply.Confirmed, endsAt: "2030-01-12T20:00")).StatusCode);
-        Assert.Contains("CallAnswered", await g.Admin.GetStringAsync($"/api/orgs/{g.Id}/activity"));
+        Assert.Equal(HttpStatusCode.Conflict, (await g.ReplyFor(g.Asha, CallReply.Confirmed, startsAt: "2030-01-12T17:00")).StatusCode);
+
+        // Answers of a whole cast would fill the log. What a manager enters is there once.
+        Task<string> Log() => g.Admin.GetStringAsync($"/api/orgs/{g.Id}/activity");
+        Assert.DoesNotContain("CallAnswered", await Log());
+        await g.Ok(g.ReplyFor(g.Asha, CallReply.Confirmed));
+        await g.Ok(g.ReplyFor(g.Ravi, CallReply.Confirmed));
+        Assert.Equal(2, (await Log()).Split("CallAnswered").Length);
     }
 
     [Fact]
@@ -151,8 +158,8 @@ public class CallSheetTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var g = await NewGroup();
         async Task Answer()
         {
-            await g.Ok(g.ReplyFor(g.Asha, CallReply.Confirmed));
-            await g.Ok(g.ReplyFor(g.Ravi, CallReply.Confirmed));
+            foreach (var call in (await g.Sheet()).Event.Called)
+                await g.Ok(g.ReplyFor(call.ContactId!.Value, CallReply.Confirmed));
         }
         async Task<(CallReply?, CallReply?)> Answers() => (await g.ReplyOf("Asha"), await g.ReplyOf("Ravi"));
         var (both, none) = (((CallReply?)CallReply.Confirmed, (CallReply?)CallReply.Confirmed), ((CallReply?)null, (CallReply?)null));
@@ -187,15 +194,16 @@ public class CallSheetTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Merging_to_an_earlier_time_asks_again()
+    public async Task Merging_keeps_the_answer_to_the_time_that_stays()
     {
         var g = await NewGroup();
         var twin = await g.AddPerson("Ravi K", "Lights");
         await g.Ok(g.Put(calls: [g.Ravi, twin], callTimes: [new(g.Ravi, 60)]));
         await g.Ok(g.ReplyFor(g.Ravi, CallReply.Confirmed));
+        await g.Ok(g.ReplyFor(twin, CallReply.Declined));
         await g.Ok(g.Admin.PostAsJsonAsync($"/api/orgs/{g.Id}/contacts/{g.Ravi}/merge", new { duplicateId = twin }));
         var call = Assert.Single((await g.Sheet()).Event.Called);
-        Assert.Equal(("Ravi", null, null), (call.Name, call.CallOffset, call.Reply));
+        Assert.Equal(("Ravi", null, CallReply.Declined), (call.Name, call.CallOffset, call.Reply));
     }
 
     private Task<HttpResponseMessage> Open(string token) =>
@@ -294,8 +302,14 @@ public class CallSheetTests(ApiFactory factory) : IClassFixture<ApiFactory>
             return (await response.Content.ReadFromJsonAsync<CreatedCallSheetLinkResponse>(OrganizationHelpers.Json))!.Token;
         }
 
-        public Task<HttpResponseMessage> ReplyFor(Guid contact, CallReply? reply, HttpClient? client = null) =>
-            (client ?? admin).PutAsJsonAsync($"{EventUrl}/calls/{contact}/reply", new CallReplyRequest(reply), OrganizationHelpers.Json);
+        /// <summary>From a page that shows the event as it is now, unless it is given another time.</summary>
+        public async Task<HttpResponseMessage> ReplyFor(Guid contact, CallReply? reply, HttpClient? client = null, string? startsAt = null)
+        {
+            var now = (await Sheet()).Event;
+            var starts = startsAt is null ? now.Called.Single(c => c.ContactId == contact).StartsAt : DateTime.Parse(startsAt);
+            return await (client ?? admin).PutAsJsonAsync($"{EventUrl}/calls/{contact}/reply",
+                new CallReplyRequest(reply, starts, now.EndsAt, now.VenueId), OrganizationHelpers.Json);
+        }
 
         public Task<HttpResponseMessage> ReplyOwn(HttpClient client, CallReply? reply, string startsAt = Start, string endsAt = End) =>
             client.PutAsJsonAsync($"{EventUrl}/my-reply", new { reply = reply?.ToString(), startsAt = $"{startsAt}:00", endsAt = $"{endsAt}:00", venueId = venue });

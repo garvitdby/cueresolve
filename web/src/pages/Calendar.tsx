@@ -16,6 +16,7 @@ import {
   eventTypeNames,
   eventTypes,
   isCalled,
+  latest,
   useEvents,
   useVenues,
   wallNow,
@@ -215,7 +216,7 @@ export function Calendar() {
         <EventForm organizationId={id} productionId={production} day={today} onClose={() => setOpen(undefined)} />
       )}
       {typeof open === 'object' && (
-        <EventDialog organizationId={id} event={open} canEdit={canEdit} onClose={() => setOpen(undefined)} />
+        <EventDialog organizationId={id} event={latest(events.data, open)} canEdit={canEdit} onClose={() => setOpen(undefined)} />
       )}
     </section>
   )

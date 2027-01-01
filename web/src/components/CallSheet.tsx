@@ -15,6 +15,7 @@ export function CallSheet({ sheet }: { sheet: Sheet }) {
     }
   }, [title])
 
+  const hasTimes = sheet.scenes.some(({ startsAt }) => startsAt)
   return (
     <article className="border border-line bg-sheet p-5 break-words sm:p-8 print:border-0 print:p-0 print:text-sm">
       <p className="text-ink-soft">{sheet.organizationName}</p>
@@ -49,9 +50,11 @@ export function CallSheet({ sheet }: { sheet: Sheet }) {
           <caption className="text-left text-lg font-bold">Scenes</caption>
           <thead>
             <tr className="border-b-2 border-ink">
-              <th scope="col" className="w-28 py-1 pr-3 align-bottom">
-                Time
-              </th>
+              {hasTimes && (
+                <th scope="col" className="w-28 py-1 pr-3 align-bottom">
+                  Time
+                </th>
+              )}
               <th scope="col" className="py-1 align-bottom">
                 Scene
               </th>
@@ -60,7 +63,9 @@ export function CallSheet({ sheet }: { sheet: Sheet }) {
           <tbody className="divide-y divide-line">
             {sheet.scenes.map((scene, index) => (
               <tr key={index}>
-                <td className="py-2 print:py-0.5 pr-3 align-top">{formatTimeOn(scene.startsAt ?? sheet.startsAt, sheet.startsAt)}</td>
+                {hasTimes && (
+                  <td className="py-2 print:py-0.5 pr-3 align-top">{scene.startsAt && formatTimeOn(scene.startsAt, sheet.startsAt)}</td>
+                )}
                 <td className="py-2 print:py-0.5 align-top">{sceneName(scene)}</td>
               </tr>
             ))}
