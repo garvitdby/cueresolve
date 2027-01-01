@@ -104,28 +104,37 @@ public static class TaskEndpoints
         await db.InTransaction(async () =>
         {
             await db.LockOrganization(ct);
-            var production = await ProductionTitle(db, productionId, ct);
-            if (production is null) problem = TypedResults.Problem("This production no longer exists.", statusCode: 404);
-            else if (await db.TaskItems.CountAsync(t => t.ProductionId == productionId, ct) >= MaxTasks)
-                problem = TypedResults.Problem($"A production can have up to {MaxTasks} tasks.", statusCode: 409);
-            else problem = await CheckAssignee(db, productionId, request.ContactId, ct);
+            (problem, _) = await Add(db, productionId, request, title, user, ct);
             if (problem is not null) return false;
-
-            db.Add(new TaskItem
-            {
-                ProductionId = productionId,
-                Title = title,
-                Department = request.Department,
-                ContactId = request.ContactId,
-                DueOn = request.DueOn,
-                Note = ContactDetails.CleanNote(request.Note),
-                CreatedAt = DateTimeOffset.UtcNow,
-            });
-            db.Record(user.UserId(), ActivityAction.TaskAdded, title, productionTitle: production);
             await db.SaveChangesAsync(ct);
             return true;
         }, ct);
         return problem is null ? TypedResults.NoContent() : problem;
+    }
+
+    /// <summary>Adds a task to the caller's own save. Needs the organization lock and a cleaned title.</summary>
+    internal static async Task<(ProblemHttpResult? Problem, TaskItem? Task)> Add(
+        AppDbContext db, Guid productionId, TaskRequest request, string title, ClaimsPrincipal user, CancellationToken ct)
+    {
+        var production = await ProductionTitle(db, productionId, ct);
+        if (production is null) return (TypedResults.Problem("This production no longer exists.", statusCode: 404), null);
+        if (await db.TaskItems.CountAsync(t => t.ProductionId == productionId, ct) >= MaxTasks)
+            return (TypedResults.Problem($"A production can have up to {MaxTasks} tasks.", statusCode: 409), null);
+        if (await CheckAssignee(db, productionId, request.ContactId, ct) is { } problem) return (problem, null);
+
+        var task = new TaskItem
+        {
+            ProductionId = productionId,
+            Title = title,
+            Department = request.Department,
+            ContactId = request.ContactId,
+            DueOn = request.DueOn,
+            Note = ContactDetails.CleanNote(request.Note),
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        db.Add(task);
+        db.Record(user.UserId(), ActivityAction.TaskAdded, title, productionTitle: production);
+        return (null, task);
     }
 
     private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> Update(
@@ -221,13 +230,13 @@ public static class TaskEndpoints
             ? null
             : TypedResults.Problem("This person is not in the production's team any more. Choose someone else.", statusCode: 409);
 
-    private static bool TryCleanTitle(string input, out string title)
+    internal static bool TryCleanTitle(string input, out string title)
     {
         title = ContactDetails.CleanName(input);
         return title.Length is > 0 and <= TaskItem.TitleMaxLength;
     }
 
-    private static ValidationProblem InvalidTitle() => TypedResults.ValidationProblem(new Dictionary<string, string[]>
+    internal static ValidationProblem InvalidTitle() => TypedResults.ValidationProblem(new Dictionary<string, string[]>
     {
         ["title"] = [$"Enter a title of up to {TaskItem.TitleMaxLength} characters."],
     });

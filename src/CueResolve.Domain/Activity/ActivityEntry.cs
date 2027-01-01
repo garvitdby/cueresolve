@@ -52,10 +52,11 @@ public enum ActivityAction
     CallSheetShared,
     CallSheetSharingStopped,
     CallAnswered,
+    ReportChanged,
 }
 
 /// <summary>One thing a member did. It must never hold a phone number, email, private note or invite token,
-/// nor when or why someone is unavailable, nor text from a script or its cues.</summary>
+/// nor when or why someone is unavailable or was absent, nor text from a report, a script or its cues.</summary>
 public class ActivityEntry : ITenantOwned
 {
     public const int YearsKept = 1;

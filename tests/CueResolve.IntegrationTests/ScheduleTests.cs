@@ -56,7 +56,7 @@ public class ScheduleTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var created = (await response.Content.ReadFromJsonAsync<EventResponse>(OrganizationHelpers.Json))!;
         Assert.Equivalent(new EventResponse(created.Id, production, "Hamlet", EventType.Rehearsal, "Act 1",
-            new(2027, 1, 12, 18, 0, 0), new(2027, 1, 12, 21, 0, 0), hall, "Main Hall", "Bring scripts", false, [], [], created.AcceptsReplies, [], null), created, strict: true);
+            new(2027, 1, 12, 18, 0, 0), new(2027, 1, 12, 21, 0, 0), hall, "Main Hall", "Bring scripts", false, [], [], created.AcceptsReplies, [], null, false), created, strict: true);
         Assert.Equivalent(created, Assert.Single(await Events(admin, id)), strict: true);
         // The page shows these as they are, so they must not carry an offset.
         Assert.Contains("\"startsAt\":\"2027-01-12T18:00:00\"", await admin.GetStringAsync($"/api/orgs/{id}/events?from=2027-01-01&to=2027-02-01"));

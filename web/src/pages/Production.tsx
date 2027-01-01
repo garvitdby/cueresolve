@@ -10,7 +10,17 @@ import {
   useProduction,
   type TeamEntry,
 } from '../api/productions'
-import { addDays, canManageSchedule, latest, useEvents, wallNow, type ScheduledEvent } from '../api/schedule'
+import { canManageReports, describeAttendance, useReports } from '../api/reports'
+import {
+  addDays,
+  canManageSchedule,
+  eventTypeNames,
+  formatDay,
+  latest,
+  useEvents,
+  wallNow,
+  type ScheduledEvent,
+} from '../api/schedule'
 import { Button } from '../components/Button'
 import { EventDialog } from '../components/EventDialog'
 import { EventForm } from '../components/EventForm'
@@ -57,6 +67,7 @@ export function Production() {
       </section>
 
       <Upcoming productionId={production.id} />
+      {canManageReports(role) && <Reports productionId={production.id} />}
 
       <section aria-labelledby="script">
         <h3 id="script" className="text-xl font-bold">
@@ -146,6 +157,48 @@ export function Production() {
         <EditTeamEntry organizationId={id} productionId={production.id} entry={open} onClose={close} />
       )}
     </div>
+  )
+}
+
+function Reports({ productionId }: { productionId: string }) {
+  const { id } = useOutletContext<CurrentOrganization>()
+  const { data, isError, refetch } = useReports(id, productionId)
+  const [showsAll, setShowsAll] = useState(false)
+  const shown = showsAll ? data?.reports : data?.reports.slice(0, 5)
+  return (
+    <section aria-labelledby="reports">
+      <h3 id="reports" className="text-xl font-bold">
+        Reports
+      </h3>
+      {isError && !data && <LoadError message="The reports did not load." onRetry={refetch} />}
+      {data?.reports.length === 0 && (
+        <p className="mt-3">None yet. Once an event begins, open it and choose Attendance and report.</p>
+      )}
+      {!!shown?.length && (
+        <ul className="mt-3 divide-y divide-line border-y border-line">
+          {shown.map((report) => (
+            <li key={report.eventId} className="py-2">
+              <Link
+                to={`/orgs/${id}/calendar/events/${report.eventId}/report`}
+                className="inline-flex min-h-11 items-center font-semibold break-words text-cue underline underline-offset-4"
+              >
+                {formatDay(report.startsAt)}: {report.title ?? eventTypeNames[report.type]}
+              </Link>
+              <p className="text-ink-soft">
+                {describeAttendance(report)}
+                {report.hasIncidents && '. Has injuries or incidents.'}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data && !showsAll && data.reports.length > 5 && (
+        <Button look="secondary" onClick={() => setShowsAll(true)} className="mt-3">
+          Show more
+        </Button>
+      )}
+      {showsAll && data?.hasMore && <p className="mt-3">Older reports open from their events in the calendar.</p>}
+    </section>
   )
 }
 

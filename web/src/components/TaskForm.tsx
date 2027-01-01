@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import { failure } from '../api/organizations'
 import type { Department, TeamEntry } from '../api/productions'
+import { taskFromNote } from '../api/reports'
 import type { Task } from '../api/tasks'
 import { Button } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -16,15 +17,18 @@ interface Props {
   /** As it was when the form was opened. Left out when adding one. */
   task?: Task
   department?: Department
+  /** The note of a report that the new task is made from. */
+  fromNote?: { id: string; eventId: string; department: Department; text: string }
   onClose: () => void
 }
 
-export function TaskForm({ organizationId, productionId, team, task, department: suggested, onClose }: Props) {
-  const [title, setTitle] = useState(task?.title ?? '')
-  const [department, setDepartment] = useState<Department>(task?.department ?? suggested ?? 'Production')
+export function TaskForm({ organizationId, productionId, team, task, department: suggested, fromNote, onClose }: Props) {
+  const suggestion = fromNote && taskFromNote(fromNote.text)
+  const [title, setTitle] = useState(task?.title ?? suggestion?.title ?? '')
+  const [department, setDepartment] = useState<Department>(task?.department ?? fromNote?.department ?? suggested ?? 'Production')
   const [contactId, setContactId] = useState(task?.contactId ?? '')
   const [dueOn, setDueOn] = useState(task?.dueOn ?? '')
-  const [note, setNote] = useState(task?.note ?? '')
+  const [note, setNote] = useState(task?.note ?? suggestion?.note ?? '')
   const [isDeleting, setIsDeleting] = useState(false)
   const queryClient = useQueryClient()
   const onSuccess = async () => {
@@ -45,10 +49,15 @@ export function TaskForm({ organizationId, productionId, team, task, department:
             // Only what differs is changed, so this cannot undo what someone else changed meanwhile.
             body: { from: task, to: body },
           })
-        : await api.POST('/api/orgs/{organizationId}/productions/{productionId}/tasks', {
-            params: { path: { organizationId, productionId } },
-            body,
-          })
+        : fromNote
+          ? await api.POST('/api/orgs/{organizationId}/events/{eventId}/report/notes/{noteId}/task', {
+              params: { path: { organizationId, eventId: fromNote.eventId, noteId: fromNote.id } },
+              body,
+            })
+          : await api.POST('/api/orgs/{organizationId}/productions/{productionId}/tasks', {
+              params: { path: { organizationId, productionId } },
+              body,
+            })
       if (!response.ok) throw failure(error, 'The task was not saved. Please try again.')
     },
     onSuccess,
@@ -82,6 +91,9 @@ export function TaskForm({ organizationId, productionId, team, task, department:
 
   return (
     <Dialog title={task ? 'Edit task' : 'Add task'} onClose={onClose}>
+      {fromNote && (
+        <p className="mt-3 font-semibold">Every member can read tasks, unlike the report. Leave out anything private.</p>
+      )}
       <form
         className="mt-4 grid gap-4"
         onSubmit={(event) => {

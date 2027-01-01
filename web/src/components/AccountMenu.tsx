@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
+import { forgetDrafts } from '../api/drafts'
 import { deleteAllShows } from '../api/offline'
 import { useSession } from '../api/useSession'
 
@@ -13,6 +14,7 @@ export function AccountMenu() {
     },
     // Drop everything the last person could see, not just their session.
     onSuccess: async () => {
+      forgetDrafts()
       await deleteAllShows().catch(() => undefined)
       await queryClient.resetQueries()
     },

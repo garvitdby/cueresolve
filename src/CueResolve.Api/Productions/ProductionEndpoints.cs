@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using CueResolve.Api.Activity;
 using CueResolve.Api.Organizations;
+using CueResolve.Api.Scheduling;
 using CueResolve.Api.Scripts;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
@@ -50,6 +51,7 @@ public static class ProductionEndpoints
         productions.MapScriptEndpoints();
         productions.MapCastingEndpoints();
         productions.MapCueEndpoints();
+        productions.MapReportListEndpoint();
         organization.MapOwnTaskEndpoint();
     }
 

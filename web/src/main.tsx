@@ -11,6 +11,7 @@ import { Contacts } from './pages/Contacts'
 import { CorrectScript } from './pages/CorrectScript'
 import { Cues } from './pages/Cues'
 import { EventCallSheet } from './pages/EventCallSheet'
+import { EventReport } from './pages/EventReport'
 import { Home } from './pages/Home'
 import { ImportContacts } from './pages/ImportContacts'
 import { ImportScript } from './pages/ImportScript'
@@ -57,6 +58,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="productions/:productionId/script/versions/:versionId/read" element={<OldScript />} />
               <Route path="calendar" element={<LazyCalendar />} />
               <Route path="calendar/events/:eventId" element={<EventCallSheet />} />
+              <Route path="calendar/events/:eventId/report" element={<EventReport />} />
               <Route path="calendar/mine" element={<MySchedule />} />
               <Route path="calendar/venues" element={<Venues />} />
               <Route path="calendar/availability" element={<Availability />} />
