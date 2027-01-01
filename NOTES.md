@@ -4,18 +4,16 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 
 ## Done
 - Phases 0, 1 and 2, and Phase 3 parts 3a (scripts), 3b (casting), 3c (cues) and 3d (new versions keep the cues), PRs #1 to #19: live, each confirmed by the user, the last on 2027-01-01. 3a was confirmed with short test scripts, not a full real one.
-- Phase 3 part 3e, show mode: built, reviewed and committed 2027-01-01 on the branch `phase-3-show-mode` (894c99c, 8da2663); pushed with a pull request into `main` the same day, not merged, not live. Only the website changed. The eleven code review findings were fixed; the fixes were not reviewed again.
-- Last tests, 2027-01-01, on 3e: web 97/97, lint, types and build passed locally; see the pull request for CI. Last full run, on 3d: unit 184/185 (only `Harmful_files_are_read_quickly`, see Rules), API integration 280/280; CI passed on PR #19 and on `main` at 5345e68.
+- Phase 3 part 3e, show mode: PR #20 (b907950), live 2027-01-01, website version 1edf16ec; the user tried it and reported on 2027-01-01 that it worked, which ends Phase 3. Only the website changed. The eleven code review findings were fixed; the fixes were not reviewed again.
+- Last tests, 2027-01-01, on 3e: web 97/97, lint, types and build passed locally; CI passed on PR #20 and on `main` at b907950. Last full local run, on 3d: unit 184/185 (only `Harmful_files_are_read_quickly`, see Rules), API integration 280/280; CI passed on PR #19 and on `main` at 5345e68.
 - Show mode was tried in local headless Edge with the web server switched off (reload and new tab), at 1200 px and 375 px, with 3,000 lines, a new version arriving mid-show, a turned screen, a second person on the device, and after signing out.
-- Last live check, 2027-01-01: `/api/status` reports 5345e68 and schema `AddLostCues`. The live website is version 4a6d2188 (3d).
+- Last live check, 2027-01-01: `/api/status` reports b907950 and schema `AddLostCues`; every live website file matched the build; signed-out calls get 401, direct API calls 403.
 - Not verified, show mode: a real phone, a clicker, the screen staying on, a browser that blocks storage, two saves at once.
 - Not verified, older: staying signed in after an API restart on the live site (checked locally only, with a stand-in for Google); the event form's link to Productions when none is in progress (PR #8) and the fix that refreshes an out-of-date cues page after a refusal (PR #18, no test either) have not been seen in a browser.
 
 ## Next
-1. 3e: wait for CI on the pull request (`gh pr checks`); ask before the merge; check that `/api/status` reports the merge commit; run `npm run build` in `web/`; ask before the website deploy; compare the live files with the build.
-2. The user then tries show mode on the live site, on a real phone and with a clicker if they have one: save for offline, turn the network off, reload. Phase 3 ends when one English and one Hindi script import correctly and show mode works with the network off.
-3. Then Phase 4 (scene-based calls, call sheets, attendance, rehearsal reports): write a plan and get it approved first.
-4. Around 2027-01-07: the user checks Neon's compute hours in its dashboard (asked 2026-12-30). If phone calendars use too much, lengthen the hour in `CalendarFeedCache`.
+1. Phase 4, slice 4a (scene-based calls) on the branch `phase-4-scene-calls`; then 4b (call sheet, sharing, answers) and 4c (attendance, reports). The plan is under Sources.
+2. Around 2027-01-07: the user checks Neon's compute hours in its dashboard (asked 2026-12-30). If phone calendars use too much, lengthen the hour in `CalendarFeedCache`.
 
 ## Open decisions
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
@@ -36,6 +34,7 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 - Slice 4 (2026-12-30, plan approved): the phone calendar link shows only the member's own calls, from 30 days back; one link per person per organization, shown once. Left out: reminders, confirming attendance, one feed across organizations.
 - Slice 5 (2026-12-30, plan approved): every member sees all tasks; admins, production managers and stage managers edit them; the assigned person changes only the status. Only people in the production's team can be assigned. Left out: dragging cards, reminders, comments, attachments. Released as 5a and 5b.
 - Phase 3 (2026-12-31, plan approved): every member reads the published script; admins, production managers and stage managers import, correct, cast and add cues, and only they see drafts. Word and PDF files are not read (people paste the text). Old Hindi fonts get a warning, no conversion. Show mode runs on one device at a time. Never commit a user's own script: the repository is public.
+- Phase 4 (2027-01-01, plan approved): a chosen scene may have a start time; people are called for their first scene, and any time can be changed by hand. Only signed-in people confirm or decline; managers can answer for others. Attendance and reports are for the three manager roles only. The shared call sheet shows full names, never phone numbers, and its link expires after the event.
 - Activity log: only admins and production managers see it, and entries are kept for one year.
 
 ## Technical decisions
@@ -97,7 +96,7 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 
 ## Hosting settings
 - **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. On 2026-12-29 the site answered 502 several times before the first good reply, most likely while the API was waking; wait a minute and retry before suspecting the code. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
-- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #19 switched over normally.
+- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #20 switched over normally.
 - For a minute or two after a website deploy, some requests still get the previous version, and new asset paths return the old index.html. Check again before suspecting the deploy.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
 - **Postgres extension:** the calendar needs `btree_gist`; it is installed in production by the `AddSchedule` migration.
@@ -113,6 +112,7 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 - Plan for Phase 2 slice 4: `~/.claude/plans/cueresolve-phase-2-slice-4-my-schedule.md` (outside the repo).
 - Plan for Phase 2 slice 5: `~/.claude/plans/cueresolve-phase-2-slice-5-tasks.md` (outside the repo), approved 2026-12-30.
 - Plan for Phase 3: `~/.claude/plans/cueresolve-phase-3-script-prompt-book.md` (outside the repo), approved 2026-12-31. Built differently from it: there is no `Script`, `Scene` or `Character` table yet. A scene is its heading line and a speaker is a name on lines; `Character` came with 3b and belongs to the production.
+- Plan for Phase 4: `~/.claude/plans/it-worked-now-continue-snuggly-quiche-of-7b1057ee-df39-43fb-8d5a-ff791823c127.md` (outside the repo), approved 2027-01-01.
 - `.env.local`: Neon CLI credentials for the **production** branch. The .NET app does not read it.
 - `.env.render`: the connection string for Render, tested against Neon from this PC.
 - `.env.proxy`: the proxy secret. All three `.env.*` files are git-ignored; never print their values.
