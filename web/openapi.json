@@ -1192,6 +1192,16 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -5291,6 +5301,49 @@
         }
       }
     },
+    "/api/orgs/{organizationId}/inventory/{itemId}/lending": {
+      "get": {
+        "tags": [
+          "LendingEndpoints"
+        ],
+        "operationId": "GetItemLending",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemLendingResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/orgs/{organizationId}/inventory/{itemId}": {
       "put": {
         "tags": [
@@ -5401,6 +5454,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -5447,6 +5510,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5554,6 +5627,138 @@
           },
           {
             "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/inventory/{itemId}/reservations": {
+      "post": {
+        "tags": [
+          "LendingEndpoints"
+        ],
+        "operationId": "ReserveItem",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimResultResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/inventory/{itemId}/reservations/{reservationId}": {
+      "delete": {
+        "tags": [
+          "LendingEndpoints"
+        ],
+        "operationId": "RemoveItemReservation",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reservationId",
             "in": "path",
             "required": true,
             "schema": {
@@ -5757,6 +5962,202 @@
         }
       }
     },
+    "/api/orgs/{organizationId}/inventory/loans": {
+      "get": {
+        "tags": [
+          "LendingEndpoints"
+        ],
+        "operationId": "ListItemsOut",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OutNowResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/inventory/{itemId}/loans": {
+      "post": {
+        "tags": [
+          "LendingEndpoints"
+        ],
+        "operationId": "LendItem",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimResultResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/inventory/{itemId}/loans/{loanId}/return": {
+      "post": {
+        "tags": [
+          "LendingEndpoints"
+        ],
+        "operationId": "TakeItemBack",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "loanId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeBackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/invites/preview": {
       "post": {
         "tags": [
@@ -5891,7 +6292,11 @@
           "ItemRetired",
           "ItemRestored",
           "ItemDeleted",
-          "ItemsImported"
+          "ItemsImported",
+          "ItemsLent",
+          "ItemsTakenBack",
+          "ItemsWrittenOff",
+          "ReservationsChanged"
         ]
       },
       "ActivityPageResponse": {
@@ -6642,6 +7047,68 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CastPersonResponse"
+            }
+          }
+        }
+      },
+      "ClaimResponse": {
+        "required": [
+          "id",
+          "isLoan",
+          "count",
+          "production",
+          "person",
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isLoan": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "production": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "person": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "ClaimResultResponse": {
+        "required": [
+          "conflicts"
+        ],
+        "type": "object",
+        "properties": {
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClaimResponse"
             }
           }
         }
@@ -7974,6 +8441,34 @@
           }
         }
       },
+      "ItemLendingResponse": {
+        "required": [
+          "out",
+          "past",
+          "reservations"
+        ],
+        "type": "object",
+        "properties": {
+          "out": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanResponse"
+            }
+          },
+          "past": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PastLoanResponse"
+            }
+          },
+          "reservations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReservationResponse"
+            }
+          }
+        }
+      },
       "ItemPhotoRequest": {
         "required": [
           "image",
@@ -8015,6 +8510,7 @@
           "place",
           "note",
           "isRetired",
+          "out",
           "photoId"
         ],
         "type": "object",
@@ -8060,12 +8556,146 @@
           "isRetired": {
             "type": "boolean"
           },
+          "out": {
+            "type": "integer",
+            "format": "int32"
+          },
           "photoId": {
             "type": [
               "null",
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "LendRequest": {
+        "required": [
+          "id",
+          "count",
+          "productionId",
+          "contactId",
+          "teamEntryId",
+          "dueOn",
+          "note",
+          "acceptedConflicts"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "teamEntryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "dueOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "acceptedConflicts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "LoanResponse": {
+        "required": [
+          "id",
+          "count",
+          "lentOn",
+          "dueOn",
+          "isOverdue",
+          "production",
+          "person",
+          "condition",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lentOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "isOverdue": {
+            "type": "boolean"
+          },
+          "production": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "person": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "condition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ItemCondition"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8184,6 +8814,37 @@
           "Crew"
         ]
       },
+      "OutNowResponse": {
+        "required": [
+          "itemId",
+          "itemName",
+          "itemCode",
+          "place",
+          "loan"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "itemCode": {
+            "type": "string"
+          },
+          "place": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "loan": {
+            "$ref": "#/components/schemas/LoanResponse"
+          }
+        }
+      },
       "OverviewResponse": {
         "required": [
           "timeZone",
@@ -8300,6 +8961,76 @@
           },
           "hasMore": {
             "type": "boolean"
+          }
+        }
+      },
+      "PastLoanResponse": {
+        "required": [
+          "id",
+          "count",
+          "lentOn",
+          "closedOn",
+          "isLost",
+          "production",
+          "person",
+          "condition",
+          "noteOut",
+          "noteBack"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lentOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "closedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "isLost": {
+            "type": "boolean"
+          },
+          "production": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "person": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "condition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ItemCondition"
+              }
+            ]
+          },
+          "noteOut": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "noteBack": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8830,6 +9561,77 @@
           }
         }
       },
+      "ReservationResponse": {
+        "required": [
+          "id",
+          "count",
+          "production",
+          "fromDay",
+          "toDay"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "production": {
+            "type": "string"
+          },
+          "fromDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "toDay": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "ReserveRequest": {
+        "required": [
+          "id",
+          "count",
+          "productionId",
+          "fromDay",
+          "toDay",
+          "acceptedConflicts"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "toDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "acceptedConflicts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "RetireItemRequest": {
         "required": [
           "isRetired"
@@ -9304,6 +10106,39 @@
           }
         }
       },
+      "TakeBackRequest": {
+        "required": [
+          "out",
+          "back",
+          "lost",
+          "condition",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "out": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "back": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/ItemCondition"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "TaskChangeRequest": {
         "required": [
           "from",
@@ -9722,6 +10557,9 @@
     },
     {
       "name": "ItemEndpoints"
+    },
+    {
+      "name": "LendingEndpoints"
     },
     {
       "name": "ItemPhotoEndpoints"

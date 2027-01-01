@@ -3,7 +3,7 @@ import { describeItem, filterItems, placesOf, type Item } from './inventory'
 import { fit, middle } from './shrinkPhoto'
 
 const item = (name: string, more: Partial<Item> = {}): Item => ({
-  id: name, code: 'B4KX', name, category: 'Prop', count: 1, size: null, condition: 'Good', place: null, note: null, isRetired: false, photoId: null, ...more,
+  id: name, code: 'B4KX', name, category: 'Prop', count: 1, size: null, condition: 'Good', place: null, note: null, isRetired: false, out: 0, photoId: null, ...more,
 })
 const all = { search: '', category: '', place: '', isRetired: false }
 

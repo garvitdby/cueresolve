@@ -9,9 +9,11 @@ interface Props {
   children: ReactNode
   footer?: ReactNode
   canSave?: boolean
+  /** What the button says. */
+  action?: string
 }
 
-export function SavingForm({ title, save, children, footer, canSave = true }: Props) {
+export function SavingForm({ title, save, children, footer, canSave = true, action = 'Save' }: Props) {
   return (
     <Dialog title={title} onClose={save.close}>
       <form
@@ -32,7 +34,7 @@ export function SavingForm({ title, save, children, footer, canSave = true }: Pr
             Cancel
           </Button>
           <Button type="submit" disabled={save.isPending || !canSave}>
-            Save
+            {action}
           </Button>
         </div>
       </form>

@@ -3,10 +3,10 @@
 Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 
 ## Done
-- Phases 0 to 4 are live, PRs #1 to #23, each part confirmed by the user, the last on 2027-01-01. Website version 85ded863.
-- Phase 5 slice 5a, inventory (catalogue, photos, CSV import): PR #24, branch `phase-5-catalogue`, open and mergeable on 2027-01-01; not merged, not live. Migration `AddInventory` adds the tables `InventoryItems` and `ItemPhotos`.
-- Last tests, 2027-01-01: CI passed on PR #24 (unit 208/208, API integration 331/331, web and secrets). Locally also web 116/116, lint, types, build and format; unit 207/208 (only `Harmful_files_are_read_quickly`, see Rules).
-- Last live check, 2027-01-01: `/api/status` reports 5eed3f0 and schema `AddReports`; every live website file matched the build; signed-out calls get 401, direct API calls 403.
+- Phases 0 to 4 are live, PRs #1 to #23, each part confirmed by the user, the last on 2027-01-01.
+- Phase 5 slice 5a, inventory (catalogue, photos, CSV import): PR #24 (66fbd80), live 2027-01-01, website version e73bc7cc; not yet tried by the user. Migration `AddInventory` adds the tables `InventoryItems` and `ItemPhotos`.
+- Last tests, 2027-01-01: CI passed on PR #24 and on `main` at 66fbd80 (on the PR: unit 208/208, API integration 331/331, web and secrets). Locally also web 116/116, lint, types, build and format; unit 207/208 (only `Harmful_files_are_read_quickly`, see Rules).
+- Last live check, 2027-01-01: `/api/status` reports 66fbd80 and schema `AddInventory`; every live website file matched the build; signed-out calls (inventory and photos included) get 401, direct API calls 403.
 - Code review findings of 3e, 4a, 4b, 4c and 5a were all fixed; the fixes were not reviewed again.
 - Not verified, 5a: a photo from a real phone camera, above all an iPhone's HEIC.
 - Not verified, Phase 4: the user said all of it worked, but not whether that included a real printer, the WhatsApp button or a real rehearsal.
@@ -15,14 +15,13 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 - Not verified, older: staying signed in after an API restart on the live site (checked locally only, with a stand-in for Google); the event form's link to Productions when none is in progress (PR #8) and the fix that refreshes an out-of-date cues page after a refusal (PR #18, no test either) have not been seen in a browser.
 
 ## Next
-1. Ask the user whether to merge PR #24 (it changes the production database). After the merge check `commit` in `/api/status`, build the website, and ask again before deploying it once CI on `main` has passed. Then compare the live files with the build and let the user try it, with a photo from a real phone.
+1. The user tries 5a on the live site, with a photo from a real phone (an iPhone if possible). Fix what they find before starting 5b.
 2. Then 5b lending and reservations, 5c labels, scanning and stock check, 5d scene needs, each on its own branch, with its own PR, `/code-review` and live check. Details are in the Phase 5 plan (see Sources).
 3. Before building 5c, test that the npm package `qr` both draws and reads codes from a phone photo; if not, `barcode-detector` reads them. 5c needs the user to try a printed label with a real phone.
 4. Around 2027-01-07: the user checks Neon's compute hours in its dashboard (asked 2026-12-30). If phone calendars use too much, lengthen the hour in `CalendarFeedCache`.
 
 ## Open decisions
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
-- Merge PR #24 into `main`? Not asked yet; the user approved only pushing it and opening the PR.
 - Is "Keep my email addresses private" on in the user's GitHub settings (Settings, Emails)? Asked 2027-01-01, not answered.
 
 ## Decisions made in chat
@@ -120,7 +119,7 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 
 ## Hosting settings
 - **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. On 2026-12-29 the site answered 502 several times before the first good reply, most likely while the API was waking; wait a minute and retry before suspecting the code. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
-- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #23 switched over normally. An hour after the merge of #23 the API answered 502 and recovered within minutes, most likely waking up.
+- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #24 switched over normally. An hour after the merge of #23 the API answered 502 and recovered within minutes, most likely waking up.
 - For a minute or two after a website deploy, some requests still get the previous version, and new asset paths return the old index.html. Check again before suspecting the deploy.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
 - **Postgres extension:** the calendar needs `btree_gist`; it is installed in production by the `AddSchedule` migration.

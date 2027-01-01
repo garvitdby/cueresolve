@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using CueResolve.Api.Activity;
+using CueResolve.Api.Inventory;
 using CueResolve.Api.Organizations;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
@@ -90,11 +91,14 @@ public static class ContactEndpoints
         Guid contactId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
         Contact? contact = null;
+        ProblemHttpResult? stillOut = null;
         var deleted = await db.InTransaction(async () =>
         {
             await db.LockOrganization(ct);
             contact = await db.Contacts.SingleOrDefaultAsync(c => c.Id == contactId, ct);
             if (contact is null || contact.UserId is not null) return false;
+            stillOut = await LendingEndpoints.CheckReturned(db, db.ItemLoans.Where(l => l.ContactId == contactId), ct);
+            if (stillOut is not null) return false;
             db.Remove(contact); // Its personal invites, team entries, calls and unavailable dates go with it. Its tasks stay, for someone else.
             db.Record(user.UserId(), ActivityAction.ContactDeleted, contact.Name);
             await db.SaveChangesAsync(ct);
@@ -102,6 +106,7 @@ public static class ContactEndpoints
         }, ct);
 
         if (deleted) return TypedResults.NoContent();
+        if (stillOut is not null) return stillOut;
         return contact is null
             ? TypedResults.NotFound()
             : TypedResults.Problem("This person is a member. Remove them from the organization first.", statusCode: 409);
@@ -145,6 +150,8 @@ public static class ContactEndpoints
                 .ExecuteUpdateAsync(set => set.SetProperty(c => c.ContactId, kept.Id), ct);
             await db.TaskItems.Where(t => t.ContactId == duplicate.Id)
                 .ExecuteUpdateAsync(set => set.SetProperty(t => t.ContactId, kept.Id), ct);
+            await db.ItemLoans.Where(l => l.ContactId == duplicate.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(l => l.ContactId, kept.Id), ct);
             await db.Unavailabilities.Where(u => u.ContactId == duplicate.Id)
                 .ExecuteUpdateAsync(set => set.SetProperty(u => u.ContactId, kept.Id), ct);
 

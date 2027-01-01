@@ -58,6 +58,10 @@ public enum ActivityAction
     ItemRestored,
     ItemDeleted,
     ItemsImported,
+    ItemsLent,
+    ItemsTakenBack,
+    ItemsWrittenOff,
+    ReservationsChanged,
 }
 
 /// <summary>One thing a member did. It must never hold a phone number, email, private note or invite token,

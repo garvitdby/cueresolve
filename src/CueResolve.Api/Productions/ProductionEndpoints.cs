@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using CueResolve.Api.Activity;
+using CueResolve.Api.Inventory;
 using CueResolve.Api.Organizations;
 using CueResolve.Api.Scheduling;
 using CueResolve.Api.Scripts;
@@ -45,7 +46,7 @@ public static class ProductionEndpoints
         var managed = productions.MapGroup("").RequireAuthorization(OrganizationPolicies.ManageProductions);
         managed.MapPost("", Create).WithName("CreateProduction").ProducesProblem(StatusCodes.Status409Conflict);
         managed.MapPut("/{productionId:guid}", Update).WithName("UpdateProduction");
-        managed.MapDelete("/{productionId:guid}", Delete).WithName("DeleteProduction");
+        managed.MapDelete("/{productionId:guid}", Delete).WithName("DeleteProduction").ProducesProblem(StatusCodes.Status409Conflict);
         productions.MapTeamEndpoints();
         productions.MapTaskEndpoints();
         productions.MapScriptEndpoints();
@@ -106,19 +107,23 @@ public static class ProductionEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<NoContent, NotFound>> Delete(
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> Delete(
         Guid productionId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
+        ProblemHttpResult? stillOut = null;
         var deleted = await db.InTransaction(async () =>
         {
             await db.LockOrganization(ct);
             var production = await db.Productions.SingleOrDefaultAsync(p => p.Id == productionId, ct);
             if (production is null) return false;
-            db.Remove(production); // Its team, events and tasks go with it.
+            stillOut = await LendingEndpoints.CheckReturned(db, db.ItemLoans.Where(l => l.ProductionId == productionId), ct);
+            if (stillOut is not null) return false;
+            db.Remove(production); // Its team, events, tasks and reservations go with it.
             db.Record(user.UserId(), ActivityAction.ProductionDeleted, productionTitle: production.Title);
             await db.SaveChangesAsync(ct);
             return true;
         }, ct);
+        if (stillOut is not null) return stillOut;
         return deleted ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 

@@ -12,10 +12,11 @@ using static CueResolve.Api.StaleEdits;
 
 namespace CueResolve.Api.Inventory;
 
+/// <param name="Out">How many of them are lent.</param>
 /// <param name="PhotoId">Null without a photo.</param>
 public record ItemResponse(
     Guid Id, string Code, string Name, ItemCategory Category, int Count, string? Size, ItemCondition Condition, string? Place,
-    string? Note, bool IsRetired, Guid? PhotoId);
+    string? Note, bool IsRetired, int Out, Guid? PhotoId);
 
 public record ItemDetails(
     [Required] string Name, ItemCategory Category, int Count, string? Size, ItemCondition Condition, string? Place, string? Note)
@@ -63,10 +64,13 @@ public static class ItemEndpoints
         managed.MapPost("", Create).WithName("CreateItem").ProducesProblem(StatusCodes.Status409Conflict);
         managed.MapPut("/{itemId:guid}", Update).WithName("UpdateItem")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
-        managed.MapPut("/{itemId:guid}/retirement", Retire).WithName("RetireItem").ProducesProblem(StatusCodes.Status404NotFound);
-        managed.MapDelete("/{itemId:guid}", Delete).WithName("DeleteItem").ProducesProblem(StatusCodes.Status404NotFound);
+        managed.MapPut("/{itemId:guid}/retirement", Retire).WithName("RetireItem")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        managed.MapDelete("/{itemId:guid}", Delete).WithName("DeleteItem")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
 
         items.MapItemPhotoEndpoints(managed);
+        items.MapLendingEndpoints(managed);
         managed.MapItemImportEndpoints();
     }
 
@@ -75,6 +79,7 @@ public static class ItemEndpoints
          orderby item.Name, item.Id
          select new ItemResponse(
              item.Id, item.Code, item.Name, item.Category, item.Count, item.Size, item.Condition, item.Place, item.Note, item.IsRetired,
+             db.ItemLoans.Where(l => l.ItemId == item.Id && l.ClosedAt == null).Sum(l => l.Count),
              db.ItemPhotos.Where(p => p.ItemId == item.Id).Select(p => (Guid?)p.Id).FirstOrDefault())).ToListAsync(ct);
 
     private static async Task<Results<Created<ItemResponse>, ValidationProblem, ProblemHttpResult>> Create(
@@ -95,7 +100,7 @@ public static class ItemEndpoints
             await db.RecordOncePerHour(user.UserId(), ActivityAction.InventoryChanged, null, ct);
             await db.SaveChangesAsync(ct);
             created = new ItemResponse(
-                item.Id, item.Code, item.Name, item.Category, item.Count, item.Size, item.Condition, item.Place, item.Note, false, null);
+                item.Id, item.Code, item.Name, item.Category, item.Count, item.Size, item.Condition, item.Place, item.Note, false, 0, null);
             return true;
         }, ct);
         return created is null ? TooMany() : TypedResults.Created((string?)null, created);
@@ -113,6 +118,8 @@ public static class ItemEndpoints
                 || IsStale(from.Count, to.Count, item.Count) || IsStale(from.Size, to.Size, item.Size)
                 || IsStale(from.Condition, to.Condition, item.Condition) || IsStale(from.Place, to.Place, item.Place)
                 || IsStale(from.Note, to.Note, item.Note)) return Stale();
+            if (to.Count != from.Count && await LendingEndpoints.Out(db, itemId, ct) is var lent && to.Count < lent)
+                return TypedResults.Problem($"{lent} {(lent == 1 ? "is" : "are")} out, so there cannot be fewer than that.", statusCode: 409);
             if (to.Name != from.Name) item.Name = to.Name;
             if (to.Category != from.Category) item.Category = to.Category;
             if (to.Count != from.Count) item.Count = to.Count;
@@ -129,12 +136,15 @@ public static class ItemEndpoints
     private static async Task<Results<NoContent, ProblemHttpResult>> Retire(
         Guid itemId, RetireItemRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
-        var problem = await Change(db, itemId, item =>
+        var problem = await Change(db, itemId, async item =>
         {
-            if (item.IsRetired != request.IsRetired)
-                db.Record(user.UserId(), request.IsRetired ? ActivityAction.ItemRetired : ActivityAction.ItemRestored, item.Name);
+            if (item.IsRetired == request.IsRetired) return null;
+            if (request.IsRetired && await LendingEndpoints.CheckUnused(db, itemId, ct) is { } used) return used;
+            if (!request.IsRetired && item.Count == 0)
+                return TypedResults.Problem("None are left. Edit the item and enter how many there are now.", statusCode: 409);
+            db.Record(user.UserId(), request.IsRetired ? ActivityAction.ItemRetired : ActivityAction.ItemRestored, item.Name);
             item.IsRetired = request.IsRetired;
-            return Task.FromResult<ProblemHttpResult?>(null);
+            return null;
         }, ct);
         return problem is null ? TypedResults.NoContent() : problem;
     }
@@ -142,11 +152,13 @@ public static class ItemEndpoints
     private static async Task<Results<NoContent, ProblemHttpResult>> Delete(
         Guid itemId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
-        var problem = await Change(db, itemId, item =>
+        var problem = await Change(db, itemId, async item =>
         {
-            db.Remove(item); // Its photo goes with it.
+            if (await db.ItemLoans.AnyAsync(l => l.ItemId == itemId, ct))
+                return TypedResults.Problem("This item has been lent, so its history is kept. Retire it instead.", statusCode: 409);
+            db.Remove(item); // Its photo and reservations go with it.
             db.Record(user.UserId(), ActivityAction.ItemDeleted, item.Name);
-            return Task.FromResult<ProblemHttpResult?>(null);
+            return null;
         }, ct);
         return problem is null ? TypedResults.NoContent() : problem;
     }

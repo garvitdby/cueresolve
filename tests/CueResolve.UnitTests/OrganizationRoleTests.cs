@@ -33,13 +33,17 @@ public class OrganizationRoleTests
     }
 
     [Theory]
-    [InlineData(Admin, true)]
-    [InlineData(ProductionManager, true)]
-    [InlineData(StageManager, true)]
-    [InlineData(BoxOffice, false)]
-    [InlineData(Cast, false)]
-    [InlineData(Crew, false)]
-    public void Three_roles_manage_the_inventory(OrganizationRole role, bool manage) => Assert.Equal(manage, role.CanManageInventory());
+    [InlineData(Admin, true, true)]
+    [InlineData(ProductionManager, true, true)]
+    [InlineData(StageManager, true, true)]
+    [InlineData(BoxOffice, false, false)]
+    [InlineData(Cast, false, false)]
+    [InlineData(Crew, false, true)]
+    public void Three_roles_manage_the_inventory_and_crew_lend(OrganizationRole role, bool manage, bool lend)
+    {
+        Assert.Equal(manage, role.CanManageInventory());
+        Assert.Equal(lend, role.CanLendItems());
+    }
 
     [Theory]
     [InlineData(Admin, Admin, true)]

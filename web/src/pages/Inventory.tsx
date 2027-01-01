@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { canManageInventory, categoryNames, conditionNames, describeItem, filterItems, photoUrl, placesOf, useItems } from '../api/inventory'
+import { canLendItems } from '../api/lending'
 import { Button } from '../components/Button'
 import { Choice } from '../components/Choice'
 import { Filter } from '../components/Filter'
@@ -27,6 +28,11 @@ export function Inventory() {
         <h2 id="inventory" className="text-xl font-bold">
           Inventory
         </h2>
+        {canLendItems(role) && data.some(({ out }) => out > 0) && (
+          <Link to="out" className="inline-flex min-h-11 items-center font-semibold text-cue underline underline-offset-4">
+            See what is out
+          </Link>
+        )}
         {canEdit && (
           <div className="flex flex-wrap gap-3">
             <Link to="import" className="inline-flex min-h-11 items-center rounded border border-ink-soft bg-sheet px-4 font-semibold">
@@ -98,6 +104,7 @@ export function Inventory() {
                     <span className="block text-ink-soft">
                       {[categoryNames[item.category], describeItem(item)].filter(Boolean).join(' · ')}
                     </span>
+                    {item.out > 0 && <span className="block">{item.out === item.count ? 'Out' : `${item.out} of ${item.count} out`}</span>}
                     {item.condition !== 'Good' && <span className="block font-semibold">{conditionNames[item.condition]}</span>}
                   </span>
                   <span className="shrink-0 tabular-nums text-ink-soft">{item.code}</span>
