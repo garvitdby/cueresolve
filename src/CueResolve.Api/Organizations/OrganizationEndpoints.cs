@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using CueResolve.Api.Activity;
 using CueResolve.Api.Contacts;
+using CueResolve.Api.Inventory;
 using CueResolve.Api.Productions;
 using CueResolve.Api.Scheduling;
 using CueResolve.Domain.Activity;
@@ -53,6 +54,7 @@ public static class OrganizationEndpoints
         organization.MapEventEndpoints();
         organization.MapCalendarFeedEndpoints();
         organization.MapUnavailabilityEndpoints();
+        organization.MapInventoryEndpoints();
     }
 
     private static async Task<List<OrganizationResponse>> List(ClaimsPrincipal user, AppDbContext db, CancellationToken ct)

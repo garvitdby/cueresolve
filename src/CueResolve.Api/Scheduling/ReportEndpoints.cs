@@ -11,6 +11,7 @@ using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Productions;
 using CueResolve.Domain.Scheduling;
 using CueResolve.Infrastructure.Persistence;
+using static CueResolve.Api.StaleEdits;
 
 namespace CueResolve.Api.Scheduling;
 
@@ -333,13 +334,6 @@ public static class ReportEndpoints
         db.ReportNotes.SingleOrDefaultAsync(n => n.Id == noteId && n.EventId == eventId, ct);
 
     private static ProblemHttpResult NoteGone() => TypedResults.Problem("This note no longer exists.", statusCode: 404);
-
-    /// <summary>Whether a changed field was changed by someone else too. Both may have made the same change.</summary>
-    private static bool IsStale<T>(T from, T to, T saved) =>
-        !Equals(from, to) && !Equals(from, saved) && !Equals(to, saved);
-
-    private static ProblemHttpResult Stale() =>
-        TypedResults.Problem("Someone else changed this meanwhile. Look at it again, then save.", statusCode: 409);
 
     private static ProblemHttpResult WrongTime() =>
         TypedResults.Problem("The actual times must be real times close to the event.", statusCode: 409);
