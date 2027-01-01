@@ -1108,6 +1108,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{organizationId}/inventory/{itemId}/lending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetItemLending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{organizationId}/inventory/{itemId}": {
         parameters: {
             query?: never;
@@ -1151,6 +1167,38 @@ export interface paths {
         put: operations["SetItemPhoto"];
         post?: never;
         delete: operations["RemoveItemPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/inventory/{itemId}/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReserveItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/inventory/{itemId}/reservations/{reservationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["RemoveItemReservation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1220,6 +1268,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{organizationId}/inventory/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListItemsOut"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/inventory/{itemId}/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LendItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{organizationId}/inventory/{itemId}/loans/{loanId}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TakeItemBack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invites/preview": {
         parameters: {
             query?: never;
@@ -1261,7 +1357,7 @@ export interface components {
             organizationId: string;
         };
         /** @enum {unknown} */
-        ActivityAction: "OrganizationCreated" | "MemberJoined" | "MemberLeft" | "MemberRemoved" | "RoleChanged" | "InviteCreated" | "InviteRevoked" | "ContactAdded" | "ContactChanged" | "ContactDeleted" | "ContactsMerged" | "ContactsImported" | "ProductionCreated" | "ProductionChanged" | "ProductionDeleted" | "TeamMemberAdded" | "TeamMemberChanged" | "TeamMemberRemoved" | "VenueAdded" | "VenueChanged" | "VenueDeleted" | "EventScheduled" | "EventsScheduled" | "EventChanged" | "EventCancelled" | "EventRestored" | "EventDeleted" | "UnavailabilityAdded" | "UnavailabilityRemoved" | "TaskAdded" | "TaskChanged" | "TaskFinished" | "TaskReopened" | "TaskDeleted" | "ScriptImported" | "ScriptPublished" | "ScriptCorrected" | "ScriptDraftDeleted" | "PersonCast" | "PersonUncast" | "CastingChanged" | "CuesChanged" | "ScriptRestored" | "CallSheetShared" | "CallSheetSharingStopped" | "CallAnswered" | "ReportChanged" | "InventoryChanged" | "ItemRetired" | "ItemRestored" | "ItemDeleted" | "ItemsImported";
+        ActivityAction: "OrganizationCreated" | "MemberJoined" | "MemberLeft" | "MemberRemoved" | "RoleChanged" | "InviteCreated" | "InviteRevoked" | "ContactAdded" | "ContactChanged" | "ContactDeleted" | "ContactsMerged" | "ContactsImported" | "ProductionCreated" | "ProductionChanged" | "ProductionDeleted" | "TeamMemberAdded" | "TeamMemberChanged" | "TeamMemberRemoved" | "VenueAdded" | "VenueChanged" | "VenueDeleted" | "EventScheduled" | "EventsScheduled" | "EventChanged" | "EventCancelled" | "EventRestored" | "EventDeleted" | "UnavailabilityAdded" | "UnavailabilityRemoved" | "TaskAdded" | "TaskChanged" | "TaskFinished" | "TaskReopened" | "TaskDeleted" | "ScriptImported" | "ScriptPublished" | "ScriptCorrected" | "ScriptDraftDeleted" | "PersonCast" | "PersonUncast" | "CastingChanged" | "CuesChanged" | "ScriptRestored" | "CallSheetShared" | "CallSheetSharingStopped" | "CallAnswered" | "ReportChanged" | "InventoryChanged" | "ItemRetired" | "ItemRestored" | "ItemDeleted" | "ItemsImported" | "ItemsLent" | "ItemsTakenBack" | "ItemsWrittenOff" | "ReservationsChanged";
         ActivityPageResponse: {
             entries: components["schemas"]["ActivityResponse"][];
             hasMore: boolean;
@@ -1440,6 +1536,22 @@ export interface components {
             /** Format: int32 */
             lines: number;
             people: components["schemas"]["CastPersonResponse"][];
+        };
+        ClaimResponse: {
+            /** Format: uuid */
+            id: string;
+            isLoan: boolean;
+            /** Format: int32 */
+            count: number;
+            production: null | string;
+            person: null | string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: null | string;
+        };
+        ClaimResultResponse: {
+            conflicts: components["schemas"]["ClaimResponse"][];
         };
         /** @enum {unknown} */
         ConflictKind: "Unavailable" | "OtherEvent";
@@ -1763,6 +1875,11 @@ export interface components {
             place: null | string;
             note: null | string;
         };
+        ItemLendingResponse: {
+            out: components["schemas"]["LoanResponse"][];
+            past: components["schemas"]["PastLoanResponse"][];
+            reservations: components["schemas"]["ReservationResponse"][];
+        };
         ItemPhotoRequest: {
             /** Format: byte */
             image: string;
@@ -1786,8 +1903,41 @@ export interface components {
             place: null | string;
             note: null | string;
             isRetired: boolean;
+            /** Format: int32 */
+            out: number;
             /** Format: uuid */
             photoId: null | string;
+        };
+        LendRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: uuid */
+            productionId: null | string;
+            /** Format: uuid */
+            contactId: null | string;
+            /** Format: uuid */
+            teamEntryId: null | string;
+            /** Format: date */
+            dueOn: null | string;
+            note: null | string;
+            acceptedConflicts: string[];
+        };
+        LoanResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: date */
+            lentOn: string;
+            /** Format: date */
+            dueOn: null | string;
+            isOverdue: boolean;
+            production: null | string;
+            person: null | string;
+            condition: null | components["schemas"]["ItemCondition"];
+            note: null | string;
         };
         LostCueResponse: {
             type: components["schemas"]["CueType"];
@@ -1820,6 +1970,14 @@ export interface components {
         };
         /** @enum {unknown} */
         OrganizationRole: "Admin" | "ProductionManager" | "StageManager" | "BoxOffice" | "Cast" | "Crew";
+        OutNowResponse: {
+            /** Format: uuid */
+            itemId: string;
+            itemName: string;
+            itemCode: string;
+            place: null | string;
+            loan: components["schemas"]["LoanResponse"];
+        };
         OverviewResponse: {
             timeZone: string;
             /** Format: int32 */
@@ -1849,6 +2007,22 @@ export interface components {
         OwnTasksResponse: {
             tasks: components["schemas"]["OwnTaskResponse"][];
             hasMore: boolean;
+        };
+        PastLoanResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: date */
+            lentOn: string;
+            /** Format: date */
+            closedOn: string;
+            isLost: boolean;
+            production: null | string;
+            person: null | string;
+            condition: null | components["schemas"]["ItemCondition"];
+            noteOut: null | string;
+            noteBack: null | string;
         };
         PlaySceneResponse: {
             /** Format: uuid */
@@ -1980,6 +2154,31 @@ export interface components {
             excused: number;
             hasIncidents: boolean;
         };
+        ReservationResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            count: number;
+            production: string;
+            /** Format: date */
+            fromDay: string;
+            /** Format: date */
+            toDay: string;
+            isShort: boolean;
+        };
+        ReserveRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: uuid */
+            productionId: string;
+            /** Format: date */
+            fromDay: string;
+            /** Format: date */
+            toDay: string;
+            acceptedConflicts: string[];
+        };
         RetireItemRequest: {
             isRetired: boolean;
         };
@@ -2089,6 +2288,19 @@ export interface components {
             databaseTime: string;
             schemaVersion: string;
             commit: null | string;
+        };
+        TakeBackRequest: {
+            /** Format: int32 */
+            out: number;
+            /** Format: int32 */
+            back: number;
+            /** Format: int32 */
+            lost: number;
+            condition: components["schemas"]["ItemCondition"];
+            note: null | string;
+        };
+        TakenBackResponse: {
+            shortReservations: components["schemas"]["ReservationResponse"][];
         };
         TaskChangeRequest: {
             from: components["schemas"]["TaskRequest"];
@@ -3099,6 +3311,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };
@@ -5845,6 +6066,36 @@ export interface operations {
             };
         };
     };
+    GetItemLending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemLendingResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     UpdateItem: {
         parameters: {
             query?: never;
@@ -5925,6 +6176,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     RetireItem: {
@@ -5952,6 +6212,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6022,6 +6291,91 @@ export interface operations {
             path: {
                 organizationId: string;
                 itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReserveItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReserveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimResultResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveItemReservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                itemId: string;
+                reservationId: string;
             };
             cookie?: never;
         };
@@ -6163,6 +6517,137 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ListItemsOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutNowResponse"][];
+                };
+            };
+        };
+    };
+    LendItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LendRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimResultResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    TakeItemBack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                itemId: string;
+                loanId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeBackRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakenBackResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };

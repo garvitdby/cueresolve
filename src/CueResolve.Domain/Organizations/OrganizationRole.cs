@@ -44,6 +44,10 @@ public static class OrganizationRoleRules
     public static bool CanManageInventory(this OrganizationRole role) =>
         role.CanManageProductions() || role == OrganizationRole.StageManager;
 
+    /// <summary>Lending items and taking them back, and seeing who has them.</summary>
+    public static bool CanLendItems(this OrganizationRole role) =>
+        role.CanManageInventory() || role == OrganizationRole.Crew;
+
     /// <summary>Everything about tasks. The person a task is assigned to can also change its status.</summary>
     public static bool CanManageTasks(this OrganizationRole role) =>
         role.CanManageProductions() || role == OrganizationRole.StageManager;

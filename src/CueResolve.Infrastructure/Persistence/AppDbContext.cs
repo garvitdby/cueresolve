@@ -45,6 +45,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
     public DbSet<Unavailability> Unavailabilities => Set<Unavailability>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<ItemPhoto> ItemPhotos => Set<ItemPhoto>();
+    public DbSet<ItemLoan> ItemLoans => Set<ItemLoan>();
+    public DbSet<ItemReservation> ItemReservations => Set<ItemReservation>();
     public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
 
     /// <summary>Read by the query filters each time a query runs.</summary>
@@ -269,6 +271,31 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
         {
             photo.HasIndex(p => p.ItemId).IsUnique();
             photo.HasOne<InventoryItem>().WithMany().HasForeignKey(p => p.ItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ItemLoan>(loan =>
+        {
+            loan.Property(l => l.ConditionOut).HasConversion<string>().HasMaxLength(32);
+            loan.Property(l => l.ConditionBack).HasConversion<string>().HasMaxLength(32);
+            loan.Property(l => l.NoteOut).HasMaxLength(ItemLoan.NoteMaxLength);
+            loan.Property(l => l.NoteBack).HasMaxLength(ItemLoan.NoteMaxLength);
+            // An item that was ever lent is retired, not deleted.
+            loan.HasOne<InventoryItem>().WithMany().HasForeignKey(l => l.ItemId).OnDelete(DeleteBehavior.Restrict);
+            // Deleting either is refused while something is out. This is for the history.
+            loan.HasOne<Production>().WithMany().HasForeignKey(l => l.ProductionId).OnDelete(DeleteBehavior.SetNull);
+            loan.HasOne<Contact>().WithMany().HasForeignKey(l => l.ContactId).OnDelete(DeleteBehavior.SetNull);
+            loan.ToTable(t => t.HasCheckConstraint("CK_ItemLoans_Count", "\"Count\" > 0"));
+        });
+
+        builder.Entity<ItemReservation>(reservation =>
+        {
+            reservation.HasOne<InventoryItem>().WithMany().HasForeignKey(r => r.ItemId).OnDelete(DeleteBehavior.Cascade);
+            reservation.HasOne<Production>().WithMany().HasForeignKey(r => r.ProductionId).OnDelete(DeleteBehavior.Cascade);
+            reservation.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_ItemReservations_Count", "\"Count\" > 0");
+                t.HasCheckConstraint("CK_ItemReservations_Days", "\"ToDay\" >= \"FromDay\"");
+            });
         });
 
         builder.Entity<ActivityEntry>(entry =>

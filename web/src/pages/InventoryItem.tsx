@@ -7,12 +7,14 @@ import { failure } from '../api/organizations'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ItemForm } from '../components/ItemForm'
+import { ItemLending } from '../components/ItemLending'
 import { ItemPhoto } from '../components/ItemPhoto'
 import { LoadError } from '../components/LoadError'
 import type { CurrentOrganization } from './Organization'
 
 export function InventoryItem() {
-  const { id, role } = useOutletContext<CurrentOrganization>()
+  const organization = useOutletContext<CurrentOrganization>()
+  const { id, role } = organization
   const { itemId = '' } = useParams()
   const { data, isError, refetch } = useItems(id)
   const [open, setOpen] = useState<'edit' | 'delete'>()
@@ -82,6 +84,7 @@ export function InventoryItem() {
         </dl>
         <ItemPhoto organizationId={id} item={item} canEdit={canEdit} />
       </div>
+      <ItemLending organization={organization} item={item} />
       {canEdit && (
         <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-4">
           <Button onClick={() => setOpen('edit')}>Edit item</Button>
@@ -109,7 +112,7 @@ export function InventoryItem() {
           onConfirm={() => remove.mutate()}
           onClose={() => setOpen(undefined)}
         >
-          <p>The item and its photo are deleted for good. If you only stopped using it, retire it instead.</p>
+          <p>The item, its photo and its reservations are deleted for good. If you only stopped using it, retire it instead.</p>
         </ConfirmDialog>
       )}
     </section>
