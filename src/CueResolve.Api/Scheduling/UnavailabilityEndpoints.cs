@@ -138,10 +138,10 @@ public static class UnavailabilityEndpoints
             where !e.IsCancelled && e.EndsAt > now
             join p in db.Productions on e.ProductionId equals p.Id
             orderby e.StartsAt, e.Id
-            select new { e.Id, p.Title, e.Type, e.StartsAt, e.EndsAt }).ToListAsync(ct);
+            select new { e.Id, p.Title, e.Type, e.StartsAt, call.CallOffset, e.EndsAt }).ToListAsync(ct);
         return upcoming
             .Select(e => new AffectedEventResponse(
-                e.Id, e.Title, e.Type, WallClock.FromMoment(e.StartsAt, zone), WallClock.FromMoment(e.EndsAt, zone)))
+                e.Id, e.Title, e.Type, WallClock.FromMoment(EventCall.StartsAt(e.StartsAt, e.CallOffset, zone), zone), WallClock.FromMoment(e.EndsAt, zone)))
             .Where(e => unavailability.Overlapping(e.StartsAt, e.EndsAt).Any())
             .ToList();
     }

@@ -26,6 +26,17 @@ public class WallClockTests
     public void A_skipped_time_is_refused(string wall, bool exists) =>
         Assert.Equal(exists, WallClock.TryToMoment(DateTime.Parse(wall), NewYork, out _));
 
+    [Theory]
+    [InlineData("2027-03-13T22:00:00", 330, "2027-03-14T03:30:00")] // The clocks jump from 2 to 3.
+    [InlineData("2027-03-13T22:00:00", 270, "2027-03-14T03:00:00")]
+    [InlineData("2027-03-14T04:00:00", -180, "2027-03-14T01:00:00")]
+    [InlineData("2027-01-12T18:00:00", 90, "2027-01-12T19:30:00")]
+    public void Minutes_are_counted_on_the_clock(string wall, int minutes, string expected)
+    {
+        Assert.True(WallClock.TryToMoment(DateTime.Parse(wall), NewYork, out var moment));
+        Assert.Equal(DateTime.Parse(expected), WallClock.FromMoment(WallClock.Add(moment, minutes, NewYork), NewYork));
+    }
+
     [Fact]
     public void A_time_with_an_offset_is_refused() =>
         Assert.False(WallClock.TryToMoment(new DateTime(2027, 1, 12, 18, 0, 0, DateTimeKind.Utc), India, out _));

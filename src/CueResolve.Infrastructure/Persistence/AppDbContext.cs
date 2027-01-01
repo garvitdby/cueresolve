@@ -36,6 +36,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
     public DbSet<Venue> Venues => Set<Venue>();
     public DbSet<ScheduledEvent> ScheduledEvents => Set<ScheduledEvent>();
     public DbSet<EventCall> EventCalls => Set<EventCall>();
+    public DbSet<EventScene> EventScenes => Set<EventScene>();
     public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
     public DbSet<Unavailability> Unavailabilities => Set<Unavailability>();
     public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
@@ -189,6 +190,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
             call.HasIndex(c => new { c.EventId, c.ContactId }).IsUnique();
             call.HasOne<ScheduledEvent>().WithMany().HasForeignKey(c => c.EventId).OnDelete(DeleteBehavior.Cascade);
             call.HasOne<Contact>().WithMany().HasForeignKey(c => c.ContactId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<EventScene>(scene =>
+        {
+            scene.Property(s => s.Act).HasMaxLength(ScriptLine.TextMaxLength);
+            scene.Property(s => s.Title).HasMaxLength(ScriptLine.TextMaxLength);
+            scene.HasOne<ScheduledEvent>().WithMany().HasForeignKey(s => s.EventId).OnDelete(DeleteBehavior.Cascade);
+            scene.HasOne<ScriptLine>().WithMany().HasForeignKey(s => s.LineId).OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<CalendarFeed>(feed =>

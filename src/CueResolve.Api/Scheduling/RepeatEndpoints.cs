@@ -62,17 +62,18 @@ public static class RepeatEndpoints
         if (problem is not null) return problem;
 
         var errors = new Dictionary<EventTimes, string>();
-        var possible = new List<(EventTimes Times, Conflicts.Slot Slot)>();
+        var possible = new List<(EventTimes Times, EventEndpoints.Details Details, Conflicts.Slot Slot)>();
         foreach (var times in request.Times.Distinct())
         {
             var single = new EventRequest(request.ProductionId, default, null, times.StartsAt, times.EndsAt, request.VenueId, null);
             if (EventEndpoints.Validate(single, zone, out var details) is { } error)
                 errors[times] = error.ProblemDetails.Errors.Values.First()[0];
             else
-                possible.Add((times, new(Guid.CreateVersion7(), details.StartsAt, details.EndsAt, people)));
+                possible.Add((times, details, new(Guid.CreateVersion7(), details.StartsAt, details.EndsAt, people)));
         }
 
-        var found = (await Find(db, request.VenueId, venue, possible.Select(p => p.Slot).ToList(), zone, ct))
+        var found = (await Find(db, request.VenueId, venue, possible.Select(p => p.Slot).ToList(),
+                possible.Select(p => (p.Details.StartsAt, p.Details.EndsAt)).ToList(), zone, ct))
             .Zip(possible, (result, p) => (p.Times, result)).ToDictionary(x => x.Times, x => x.result);
         return TypedResults.Ok(request.Times.Select(times =>
         {
@@ -124,7 +125,8 @@ public static class RepeatEndpoints
                 ProductionId = request.ProductionId,
             }).ToList();
             var slots = events.Zip(planned, (e, p) => new Conflicts.Slot(e.Id, p.Details.StartsAt, p.Details.EndsAt, people)).ToList();
-            var found = await Find(db, request.VenueId, venue, slots, zone, ct);
+            var found = await Find(db, request.VenueId, venue, slots,
+                planned.Select(p => (p.Details.StartsAt, p.Details.EndsAt)).ToList(), zone, ct);
             if (found.Select(f => f.Clash).FirstOrDefault(c => c is not null) is { } clash)
                 problem = Refused(clash);
             else if (found.Zip(planned).Any(x => x.First.Conflicts.Count > 0 && Seen(x.First.Conflicts) != x.Second.ConflictsSeen))
@@ -162,11 +164,12 @@ public static class RepeatEndpoints
 
     /// <summary>What stands in the way of each slot, in the same order. Before a save this needs the organization lock.</summary>
     private static async Task<List<(string? Clash, List<ConflictResponse> Conflicts)>> Find(
-        AppDbContext db, Guid? venueId, string? venue, List<Conflicts.Slot> slots, TimeZoneInfo zone, CancellationToken ct)
+        AppDbContext db, Guid? venueId, string? venue, List<Conflicts.Slot> slots,
+        IReadOnlyList<(DateTimeOffset StartsAt, DateTimeOffset EndsAt)> times, TimeZoneInfo zone, CancellationToken ct)
     {
         if (slots.Count == 0) return [];
         var clashes = venueId is { } id && venue is not null
-            ? await EventEndpoints.Clashes(db, null, id, venue, slots.Select(s => (s.StartsAt, s.EndsAt)).ToList(), zone, ct)
+            ? await EventEndpoints.Clashes(db, null, id, venue, times, zone, ct)
             : slots.Select(_ => (string?)null).ToList();
         var conflicts = await Conflicts.Find(db, slots, zone, ct);
         return slots.Zip(clashes, (slot, clash) => (clash, conflicts[slot.EventId].ToList())).ToList();

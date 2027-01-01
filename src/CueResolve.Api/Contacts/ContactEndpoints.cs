@@ -127,6 +127,13 @@ public static class ContactEndpoints
                     && !keptEntries.Any(k => k.ProductionId == m.ProductionId && k.Department == m.Department))
                 .ExecuteUpdateAsync(set => set.SetProperty(m => m.ContactId, kept.Id), ct);
 
+            // Called twice to one event, they have to be there for the earlier time.
+            var otherCalls = db.EventCalls.Where(c => c.ContactId == duplicate.Id);
+            await db.EventCalls
+                .Where(c => c.ContactId == kept.Id
+                    && otherCalls.Any(o => o.EventId == c.EventId && (o.CallOffset ?? 0) < (c.CallOffset ?? 0)))
+                .ExecuteUpdateAsync(set => set.SetProperty(
+                    c => c.CallOffset, c => otherCalls.Where(o => o.EventId == c.EventId).Select(o => o.CallOffset).First()), ct);
             var keptCalls = db.EventCalls.Where(c => c.ContactId == kept.Id);
             await db.EventCalls
                 .Where(c => c.ContactId == duplicate.Id && !keptCalls.Any(k => k.EventId == c.EventId))

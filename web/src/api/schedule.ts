@@ -108,6 +108,12 @@ export function formatTimes({ startsAt, endsAt }: Pick<ScheduledEvent, 'startsAt
   return `${timeFormat.format(asUtc(startsAt))} to ${timeFormat.format(asUtc(endsAt))}${nextDay}`
 }
 
+/** A time that belongs to an event starting at the other one, such as "12:30 am the next day". */
+export function formatTimeOn(wall: string, startsAt: string) {
+  const [day, first] = [wall.slice(0, 10), startsAt.slice(0, 10)]
+  return `${timeFormat.format(asUtc(wall))}${day === first ? '' : day > first ? ' the next day' : ' the day before'}`
+}
+
 /** What a clock in this time zone shows right now, such as 2027-01-12T18:00:00. */
 export function wallNow(timeZone: string, now = new Date()) {
   // Swedish dates are already written in this order.

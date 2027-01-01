@@ -16,23 +16,32 @@ namespace CueResolve.Api.Scheduling;
 
 /// <param name="StartsAt">What a clock shows in the organization's time zone, without an offset. The same goes for the end.</param>
 /// <param name="Conflicts">Null, like the override reason, for members who do not manage the schedule.</param>
+/// <param name="Scenes">What is rehearsed or played, in the order of their times and then of the script.</param>
 /// <param name="OverrideReason">Only while a conflict it was given for is still there, or the event is cancelled and may be restored.</param>
 public record EventResponse(
     Guid Id, Guid ProductionId, string ProductionTitle, EventType Type, string? Title, DateTime StartsAt, DateTime EndsAt,
     Guid? VenueId, string? VenueName, string? Note, bool IsCancelled, IReadOnlyList<CalledPersonResponse> Called,
-    IReadOnlyList<ConflictResponse>? Conflicts, string? OverrideReason);
+    IReadOnlyList<EventSceneResponse> Scenes, IReadOnlyList<ConflictResponse>? Conflicts, string? OverrideReason);
 
 /// <summary>Every member can read this, so it must never hold contact details beyond the name.</summary>
 /// <param name="ContactId">Null for members who do not manage the schedule.</param>
-public record CalledPersonResponse(string Name, bool IsYou, Guid? ContactId);
+/// <param name="StartsAt">When a clock shows they are called.</param>
+/// <param name="CallOffset">The same in minutes from the event's start. Null when they are called for the start.</param>
+public record CalledPersonResponse(string Name, bool IsYou, Guid? ContactId, DateTime StartsAt, int? CallOffset);
+
+/// <param name="CallOffset">Minutes from the event's start, and less than 0 before it. Null calls them for the start.</param>
+public record CallTimeRequest(Guid ContactId, int? CallOffset);
 
 /// <param name="StartsAt">What a clock shows in the organization's time zone, without an offset. The same goes for the end.</param>
 /// <param name="ContactIds">Who is called. Left out, as pages opened before this existed do, it changes nothing.</param>
 /// <param name="OverrideReason">Needed when someone called cannot come.</param>
+/// <param name="CallTimes">Only of people whose time changes, so it cannot undo what someone else changed meanwhile.</param>
+/// <param name="Scenes">All of them, in the order of the script. Left out, it changes nothing.</param>
 public record EventRequest(
     Guid ProductionId, EventType Type, string? Title, DateTime StartsAt, DateTime EndsAt, Guid? VenueId,
     [MaxLength(ScheduledEvent.NoteMaxLength)] string? Note, IReadOnlyList<Guid>? ContactIds = null,
-    [MaxLength(ScheduledEvent.OverrideReasonMaxLength)] string? OverrideReason = null);
+    [MaxLength(ScheduledEvent.OverrideReasonMaxLength)] string? OverrideReason = null,
+    IReadOnlyList<CallTimeRequest>? CallTimes = null, IReadOnlyList<EventSceneRequest>? Scenes = null);
 
 public record EventCancellationRequest(
     bool IsCancelled, [MaxLength(ScheduledEvent.OverrideReasonMaxLength)] string? OverrideReason = null);
@@ -118,13 +127,15 @@ public static class EventEndpoints
             where ids.Contains(call.EventId)
             join c in db.Contacts on call.ContactId equals c.Id
             orderby c.Name, c.Id
-            select new { call.EventId, c.Id, c.Name, IsYou = c.UserId == userId })
+            select new { call.EventId, c.Id, c.Name, call.CallOffset, IsYou = c.UserId == userId })
             .ToListAsync(ct)).ToLookup(c => c.EventId);
+        var scenes = await EventScenes.Read(db, rows.Select(r => r.Event).ToList(), zone, ct);
 
         var manages = tenant.Role?.CanManageSchedule() == true;
         var conflicts = !manages ? null : await Conflicts.Find(db, rows.Where(r => !r.Event.IsCancelled)
             .Select(r => new Conflicts.Slot(
-                r.Event.Id, r.Event.StartsAt, r.Event.EndsAt, called[r.Event.Id].Select(c => c.Id).ToList()))
+                r.Event.Id, r.Event.EndsAt,
+                called[r.Event.Id].Select(c => new Conflicts.Person(c.Id, EventCall.StartsAt(r.Event.StartsAt, c.CallOffset, zone))).ToList()))
             .ToList(), zone, ct);
 
         List<ConflictResponse>? ConflictsOf(ScheduledEvent e) => conflicts?[e.Id]
@@ -134,7 +145,9 @@ public static class EventEndpoints
             r.Event.Id, r.Event.ProductionId, r.Title, r.Event.Type, r.Event.Title,
             WallClock.FromMoment(r.Event.StartsAt, zone), WallClock.FromMoment(r.Event.EndsAt, zone),
             r.Event.VenueId, r.VenueName, r.Event.Note, r.Event.IsCancelled,
-            called[r.Event.Id].Select(c => new CalledPersonResponse(c.Name, c.IsYou, manages ? c.Id : null)).ToList(),
+            called[r.Event.Id].Select(c => new CalledPersonResponse(c.Name, c.IsYou, manages ? c.Id : null,
+                WallClock.FromMoment(EventCall.StartsAt(r.Event.StartsAt, c.CallOffset, zone), zone), c.CallOffset)).ToList(),
+            scenes[r.Event.Id].ToList(),
             r.Conflicts, manages && (r.Event.IsCancelled || r.Conflicts!.Any(c => c.IsOverridden)) ? r.Event.OverrideReason : null)).ToList();
     }
 
@@ -155,7 +168,8 @@ public static class EventEndpoints
             if (problem is not null) return false;
 
             var scheduled = new ScheduledEvent { ProductionId = request.ProductionId };
-            problem = await Call(db, scheduled, request, details, zone, ct);
+            problem = await Call(db, scheduled, request, details, zone, ct)
+                ?? await EventScenes.Save(db, scheduled, request, details, zone, ct);
             if (problem is not null) return false;
             Apply(request, details, scheduled);
             db.Add(scheduled);
@@ -184,7 +198,8 @@ public static class EventEndpoints
                 return false;
             }
             (problem, var production) = await Check(db, eventId, request, details, scheduled.IsCancelled, zone, ct);
-            if (problem is null) problem = await Call(db, scheduled, request, details, zone, ct);
+            problem ??= await Call(db, scheduled, request, details, zone, ct)
+                ?? await EventScenes.Save(db, scheduled, request, details, zone, ct);
             if (problem is not null) return false;
 
             Apply(request, details, scheduled);
@@ -219,9 +234,12 @@ public static class EventEndpoints
             }
             if (!request.IsCancelled)
             {
-                var called = await db.EventCalls.Where(c => c.EventId == eventId).Select(c => c.ContactId).ToListAsync(ct);
+                var called = await db.EventCalls.Where(c => c.EventId == eventId)
+                    .Select(c => new { c.ContactId, c.CallOffset }).ToListAsync(ct);
                 problem = await CheckPeople(
-                    db, scheduled, scheduled.StartsAt, scheduled.EndsAt, called, request.OverrideReason, true, zone, ct);
+                    db, scheduled, scheduled.EndsAt,
+                    called.Select(c => new Conflicts.Person(c.ContactId, EventCall.StartsAt(scheduled.StartsAt, c.CallOffset, zone))).ToList(),
+                    request.OverrideReason, true, zone, ct);
                 if (problem is not null) return false;
             }
             scheduled.IsCancelled = request.IsCancelled;
@@ -282,21 +300,37 @@ public static class EventEndpoints
         var added = after.Except(before).ToList();
 
         // Someone who left the team stays on past events, but must not come back by moving one into the future.
+        // Another production is another rehearsal, so nobody keeps a time from the old one.
+        var times = current.Where(_ => scheduled.ProductionId == request.ProductionId).ToDictionary(c => c.ContactId, c => c.CallOffset);
+        foreach (var (contactId, offset) in request.CallTimes ?? []) times[contactId] = offset == 0 ? null : offset;
+        int? OffsetOf(Guid id) => times.GetValueOrDefault(id);
+        if (after.Where(id => OffsetOf(id) is { } offset && (offset < -EventCall.MaxMinutesEarly || offset >= 24 * 60
+            || EventCall.StartsAt(details.StartsAt, offset, zone) >= details.EndsAt)).ToList() is { Count: > 0 } outside)
+        {
+            var name = await db.Contacts.Where(c => outside.Contains(c.Id)).OrderBy(c => c.Name).Select(c => c.Name).FirstOrDefaultAsync(ct);
+            return TypedResults.Problem(
+                $"{name ?? "Someone"} must be called before the event ends, and at most {EventCall.MaxMinutesEarly / 60} hours before it starts.",
+                statusCode: 409);
+        }
+
         var isMoved = scheduled.StartsAt != details.StartsAt || scheduled.EndsAt != details.EndsAt;
         var checksAll = scheduled.ProductionId != request.ProductionId || (isMoved && details.StartsAt > DateTimeOffset.UtcNow);
         var toCheck = checksAll ? after.ToList() : added;
         if (await CheckTeam(db, request.ProductionId, toCheck, ct) is { } outsider) return outsider;
 
-        if (!scheduled.IsCancelled && (isMoved || !after.SetEquals(before)))
+        if (!scheduled.IsCancelled && (isMoved || !after.SetEquals(before) || current.Any(c => c.CallOffset != OffsetOf(c.ContactId))))
         {
-            // Taking someone off can only solve conflicts, so it never needs a reason.
-            var problem = await CheckPeople(db, scheduled, details.StartsAt, details.EndsAt, after, request.OverrideReason,
-                isMoved || added.Count > 0, zone, ct);
+            // Taking someone off, or calling them later, can only solve conflicts, so it never needs a reason.
+            var isEarlier = current.Any(c => after.Contains(c.ContactId) && (OffsetOf(c.ContactId) ?? 0) < (c.CallOffset ?? 0));
+            var people = after.Select(id => new Conflicts.Person(id, EventCall.StartsAt(details.StartsAt, OffsetOf(id), zone))).ToList();
+            var problem = await CheckPeople(db, scheduled, details.EndsAt, people, request.OverrideReason,
+                isMoved || isEarlier || added.Count > 0, zone, ct);
             if (problem is not null) return problem;
         }
 
         db.RemoveRange(current.Where(c => !after.Contains(c.ContactId)));
-        db.AddRange(added.Select(id => new EventCall { EventId = scheduled.Id, ContactId = id }));
+        db.AddRange(added.Select(id => new EventCall { EventId = scheduled.Id, ContactId = id, CallOffset = OffsetOf(id) }));
+        foreach (var call in current) call.CallOffset = OffsetOf(call.ContactId);
         return null;
     }
 
@@ -312,10 +346,10 @@ public static class EventEndpoints
 
     /// <summary>Refuses people who cannot come unless there is a reason, which is then kept on the event.</summary>
     private static async Task<ProblemHttpResult?> CheckPeople(
-        AppDbContext db, ScheduledEvent scheduled, DateTimeOffset startsAt, DateTimeOffset endsAt,
-        IReadOnlyCollection<Guid> contactIds, string? overrideReason, bool needsReason, TimeZoneInfo zone, CancellationToken ct)
+        AppDbContext db, ScheduledEvent scheduled, DateTimeOffset endsAt, IReadOnlyCollection<Conflicts.Person> people,
+        string? overrideReason, bool needsReason, TimeZoneInfo zone, CancellationToken ct)
     {
-        var found = await Conflicts.Find(db, [new(scheduled.Id, startsAt, endsAt, contactIds)], zone, ct);
+        var found = await Conflicts.Find(db, [new(scheduled.Id, endsAt, people)], zone, ct);
         var conflicts = found[scheduled.Id].ToList();
         if (conflicts.Count == 0)
         {

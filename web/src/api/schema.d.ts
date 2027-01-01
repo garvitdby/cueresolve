@@ -995,6 +995,16 @@ export interface components {
             isYou: boolean;
             /** Format: uuid */
             contactId: null | string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: int32 */
+            callOffset: null | number;
+        };
+        CallTimeRequest: {
+            /** Format: uuid */
+            contactId: string;
+            /** Format: int32 */
+            callOffset: null | number;
         };
         CastCharacterRequest: {
             name: string;
@@ -1185,6 +1195,8 @@ export interface components {
             note: null | string;
             contactIds?: null | string[];
             overrideReason?: null | string;
+            callTimes?: null | components["schemas"]["CallTimeRequest"][];
+            scenes?: null | components["schemas"]["EventSceneRequest"][];
         };
         EventResponse: {
             /** Format: uuid */
@@ -1204,8 +1216,29 @@ export interface components {
             note: null | string;
             isCancelled: boolean;
             called: components["schemas"]["CalledPersonResponse"][];
+            scenes: components["schemas"]["EventSceneResponse"][];
             conflicts: null | components["schemas"]["ConflictResponse"][];
             overrideReason: null | string;
+        };
+        EventSceneRequest: {
+            /** Format: uuid */
+            id: null | string;
+            /** Format: uuid */
+            lineId: null | string;
+            /** Format: int32 */
+            startOffset: null | number;
+        };
+        EventSceneResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            lineId: null | string;
+            act: null | string;
+            title: string;
+            /** Format: date-time */
+            startsAt: null | string;
+            /** Format: int32 */
+            startOffset: null | number;
         };
         EventTimes: {
             /** Format: date-time */

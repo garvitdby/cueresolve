@@ -4640,7 +4640,9 @@
         "required": [
           "name",
           "isYou",
-          "contactId"
+          "contactId",
+          "startsAt",
+          "callOffset"
         ],
         "type": "object",
         "properties": {
@@ -4656,6 +4658,37 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "callOffset": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CallTimeRequest": {
+        "required": [
+          "contactId",
+          "callOffset"
+        ],
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "callOffset": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -5441,6 +5474,24 @@
               "null",
               "string"
             ]
+          },
+          "callTimes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CallTimeRequest"
+            }
+          },
+          "scenes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EventSceneRequest"
+            }
           }
         }
       },
@@ -5458,6 +5509,7 @@
           "note",
           "isCancelled",
           "called",
+          "scenes",
           "conflicts",
           "overrideReason"
         ],
@@ -5519,6 +5571,12 @@
               "$ref": "#/components/schemas/CalledPersonResponse"
             }
           },
+          "scenes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventSceneResponse"
+            }
+          },
           "conflicts": {
             "type": [
               "null",
@@ -5533,6 +5591,84 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "EventSceneRequest": {
+        "required": [
+          "id",
+          "lineId",
+          "startOffset"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "startOffset": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "EventSceneResponse": {
+        "required": [
+          "id",
+          "lineId",
+          "act",
+          "title",
+          "startsAt",
+          "startOffset"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "act": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "startOffset": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

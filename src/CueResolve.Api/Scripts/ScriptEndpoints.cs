@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CueResolve.Api.Activity;
 using CueResolve.Api.Organizations;
+using CueResolve.Api.Scheduling;
 using CueResolve.Domain.Activity;
 using CueResolve.Domain.Contacts;
 using CueResolve.Domain.Organizations;
@@ -302,6 +303,7 @@ public static class ScriptEndpoints
                 // Saved first, because the database allows only one current version at any moment.
                 await db.SaveChangesAsync(ct);
                 await CastingEndpoints.CopySilentParts(db, current.Id, comparison, ct);
+                await EventScenes.Follow(db, productionId, comparison, ct);
                 // Copies, so the replaced version keeps its own.
                 db.AddRange(cues.Select(comparison.Carry));
             }
@@ -329,6 +331,7 @@ public static class ScriptEndpoints
                 current.Status = ScriptVersionStatus.Replaced;
                 // Saved first, because the database allows only one current version at any moment.
                 await db.SaveChangesAsync(ct);
+                await EventScenes.Follow(db, productionId, await Comparison(db, current.Id, versionId, ct), ct);
             }
             version.Status = ScriptVersionStatus.Current;
             version.PublishedAt = DateTimeOffset.UtcNow;
@@ -466,6 +469,9 @@ public static class ScriptEndpoints
                 .ExecuteUpdateAsync(set => set.SetProperty(s => s.LineId, line.Id), ct);
             // Only cues that need a place are left there, and they just wait near it.
             await db.Cues.Where(c => c.LineId == next.Id).ExecuteUpdateAsync(set => set.SetProperty(c => c.LineId, line.Id), ct);
+            var chosen = db.EventScenes.Where(s => s.LineId == line.Id);
+            await db.EventScenes.Where(s => s.LineId == next.Id && !chosen.Any(c => c.EventId == s.EventId))
+                .ExecuteUpdateAsync(set => set.SetProperty(s => s.LineId, line.Id), ct);
             db.Remove(next);
             answer = new([ToResponse(line)], next.Id, false);
             return null;
@@ -550,7 +556,7 @@ public static class ScriptEndpoints
     private static IEnumerable<ScriptVersion> BeyondLimit(List<ScriptVersion> versions) =>
         versions.Where(v => v.Status == ScriptVersionStatus.Replaced).OrderBy(v => v.PublishedAt).Take(versions.Count - MaxVersions).ToList();
 
-    private static async Task<ScriptComparison> Comparison(AppDbContext db, Guid fromVersion, Guid toVersion, CancellationToken ct)
+    internal static async Task<ScriptComparison> Comparison(AppDbContext db, Guid fromVersion, Guid toVersion, CancellationToken ct)
     {
         return new(await InOrder(fromVersion), await InOrder(toVersion));
 

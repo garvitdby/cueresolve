@@ -1,3 +1,4 @@
+import { ownCallTime } from '../api/sceneCalls'
 import { eventTypeNames, formatDay, formatTimes, isCalled, type ScheduledEvent } from '../api/schedule'
 
 interface Props {
@@ -25,8 +26,10 @@ export function EventList({ events, isOwn, onOpen }: Props) {
               {formatDay(event.startsAt)}, {formatTimes(event)}
               {event.venueName && `, ${event.venueName}`}
             </span>
-            {!isOwn && isCalled(event) && !event.isCancelled && (
-              <span className="block font-semibold text-tape-green">You’re called</span>
+            {!event.isCancelled && (isOwn ? ownCallTime(event) : isCalled(event)) && (
+              <span className="block font-semibold text-tape-green">
+                You’re called{ownCallTime(event) && ` at ${ownCallTime(event)}`}
+              </span>
             )}
             {!!event.conflicts?.length && (
               <span className="block font-semibold break-words text-danger">

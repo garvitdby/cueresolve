@@ -2,10 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { Weekday } from '../api/availability'
+import { sceneName, useCasting } from '../api/casting'
 import { api } from '../api/client'
 import { useOrganizations } from '../api/organizations'
-import { canManageProductions, splitProductions, useProductions } from '../api/productions'
+import { canManageProductions, splitProductions, useProduction, useProductions } from '../api/productions'
 import { lastRepeatDay, maxRepeatEvents, repeatDays, weekdayOf } from '../api/repeat'
+import { callsFor, changedTimes, chosenBefore, followScenes, inScriptOrder, type Call, type ChosenScene, type Offset } from '../api/sceneCalls'
 import {
   ConflictError,
   endsNextDay,
@@ -19,11 +21,13 @@ import {
 } from '../api/schedule'
 import { Button } from './Button'
 import { CallPicker } from './CallPicker'
+import { CallTimes } from './CallTimes'
 import { Choice } from './Choice'
 import { ConflictOverride } from './ConflictOverride'
 import { Dialog } from './Dialog'
 import { LoadError } from './LoadError'
 import { RepeatPreview, type RepeatChoices } from './RepeatPreview'
+import { ScenePicker } from './ScenePicker'
 import { WeekdayPicker } from './WeekdayPicker'
 
 interface Props {
@@ -47,9 +51,25 @@ export function EventForm({ organizationId, event, productionId: firstProduction
   const [end, setEnd] = useState(event?.endsAt.slice(11, 16) ?? '21:00')
   const [venueId, setVenueId] = useState(event?.venueId ?? '')
   const [note, setNote] = useState(event?.note ?? '')
-  const alreadyCalled = event?.called.flatMap(({ contactId }) => contactId ?? []) ?? []
-  const [calls, setCalls] = useState(alreadyCalled)
-  const callsChanged = [...calls].sort().join() !== [...alreadyCalled].sort().join()
+  // As they were when this form opened, so that only what is changed here is sent.
+  const [saved] = useState(() => ({
+    calls: (event?.called ?? []).flatMap(({ contactId, callOffset }): Call[] => (contactId ? [{ contactId, offset: callOffset }] : [])),
+    scenes: (event?.scenes ?? []).map(
+      (scene): ChosenScene => ({ id: scene.id, lineId: scene.lineId, name: sceneName(scene), offset: scene.startOffset }),
+    ),
+  }))
+  const isSameProduction = event !== undefined && productionId === event.productionId
+  const [calls, setCalls] = useState(saved.calls)
+  const [scenes, setScenes] = useState(saved.scenes)
+  const [chosenUnderstudies, setUnderstudies] = useState<boolean>()
+  /** People called, taken off or given a time here. Changing the scenes leaves them alone. */
+  const [byHand, setByHand] = useState<ReadonlySet<string>>(new Set())
+  const [timedByHand, setTimedByHand] = useState<ReadonlySet<string>>(new Set())
+  const calledIds = calls.map(({ contactId }) => contactId)
+  const callsChanged = [...calledIds].sort().join() !== saved.calls.map(({ contactId }) => contactId).sort().join()
+  const scenesChanged = scenes !== saved.scenes
+  const casting = useCasting(organizationId, productionId)
+  const team = useProduction(organizationId, productionId).data?.team ?? []
   const [reason, setReason] = useState(event?.overrideReason ?? '')
   const [isRepeating, setIsRepeating] = useState(false)
   const [chosenWeekdays, setWeekdays] = useState<Weekday[]>()
@@ -61,6 +81,60 @@ export function EventForm({ organizationId, event, productionId: firstProduction
   const weekdays = chosenWeekdays ?? [weekdayOf(day) ?? []].flat()
   const days = isRepeating ? repeatDays(day, lastDay, weekdays) : []
   const queryClient = useQueryClient()
+
+  const neededBy = (chosen: ChosenScene[], withUnderstudies: boolean) =>
+    casting.data ? callsFor(chosen, casting.data, withUnderstudies) : { calls: [], uncast: [] }
+  // Until someone chooses, they are in when one was called for the scenes of the saved event.
+  const savedMain = neededBy(saved.scenes, false)
+  const savedUnderstudies = neededBy(saved.scenes, true).calls.some(
+    ({ contactId }) =>
+      saved.calls.some((call) => call.contactId === contactId) && !savedMain.calls.some((call) => call.contactId === contactId),
+  )
+  const withUnderstudies = chosenUnderstudies ?? (isSameProduction && savedUnderstudies)
+  const before = isSameProduction
+    ? chosenBefore(saved.calls, neededBy(saved.scenes, savedUnderstudies).calls)
+    : { people: [], times: [] }
+  const needed = neededBy(scenes, withUnderstudies)
+  const missing = needed.calls.filter(({ contactId }) => !calledIds.includes(contactId))
+  const castIds = team.flatMap(({ contactId, department }) => (contactId && department === 'Cast' ? [contactId] : []))
+  const unneeded = calledIds.filter((id) => castIds.includes(id) && !needed.calls.some(({ contactId }) => contactId === id))
+  const nameOf = (id: string) =>
+    [...team, ...(event?.called ?? [])].find(({ contactId }) => contactId === id)?.name ??
+    needed.calls.find(({ contactId }) => contactId === id)?.name ??
+    'Someone'
+
+  const changeScenes = (chosen: ChosenScene[], understudies: boolean) => {
+    setCalls(
+      followScenes(
+        calls,
+        needed.calls,
+        neededBy(chosen, understudies).calls,
+        new Set([...byHand, ...before.people]),
+        new Set([...timedByHand, ...before.times]),
+      ),
+    )
+    setScenes(chosen)
+    setUnderstudies(understudies)
+  }
+  const changePeople = (ids: string[]) => {
+    const changed = [...ids.filter((id) => !calledIds.includes(id)), ...calledIds.filter((id) => !ids.includes(id))]
+    setByHand(new Set([...byHand, ...changed]))
+    setCalls(
+      ids.map(
+        (id) =>
+          calls.find(({ contactId }) => contactId === id) ?? {
+            contactId: id,
+            offset: needed.calls.find(({ contactId }) => contactId === id)?.offset ?? null,
+          },
+      ),
+    )
+  }
+  const changeTime = (id: string, offset: Offset) => {
+    setByHand(new Set([...byHand, id]))
+    setTimedByHand(new Set([...timedByHand, id]))
+    setCalls(calls.map((call) => (call.contactId === id ? { ...call, offset } : call)))
+  }
+
   // Conflicts found for other people or another time say nothing about these.
   const checked = JSON.stringify([productionId, day, start, end, calls])
 
@@ -74,7 +148,12 @@ export function EventForm({ organizationId, event, productionId: firstProduction
         venueId: venueId || null,
         note,
         // Leaving out an unchanged list keeps someone else's changes to it since this form opened.
-        contactIds: event && productionId === event.productionId && !callsChanged ? null : calls,
+        contactIds: isSameProduction && !callsChanged ? null : calledIds,
+        callTimes: changedTimes(isSameProduction ? saved.calls : [], calls),
+        scenes:
+          isSameProduction && !scenesChanged
+            ? null
+            : inScriptOrder(scenes, casting.data?.scenes ?? []).map(({ id, lineId, offset }) => ({ id, lineId, startOffset: offset })),
         overrideReason,
       }
       const { response, error } = event
@@ -105,7 +184,7 @@ export function EventForm({ organizationId, event, productionId: firstProduction
     return (
       <RepeatPreview
         organizationId={organizationId}
-        events={{ id: repeatId, productionId, type, title, venueId: venueId || null, note, contactIds: calls }}
+        events={{ id: repeatId, productionId, type, title, venueId: venueId || null, note, contactIds: calledIds }}
         times={days.map((each) => toTimes(each, start, end))}
         choices={choices}
         onChoices={setChoices}
@@ -133,8 +212,13 @@ export function EventForm({ organizationId, event, productionId: firstProduction
             value={productionId}
             onChange={(change) => {
               setProductionId(change.target.value)
-              // Another production has another team.
-              setCalls(change.target.value === event?.productionId ? alreadyCalled : [])
+              // Another production has another team and script.
+              const isBack = change.target.value === event?.productionId
+              setCalls(isBack ? saved.calls : [])
+              setScenes(isBack ? saved.scenes : [])
+              setUnderstudies(undefined)
+              setByHand(new Set())
+              setTimedByHand(new Set())
             }}
             required
             className="field mt-1 w-full font-normal"
@@ -282,15 +366,53 @@ export function EventForm({ organizationId, event, productionId: firstProduction
             </p>
           )}
         </div>
+        {casting.isError && <LoadError message="The scenes did not load." onRetry={casting.refetch} />}
+        {casting.data && !isRepeating && (scenes.length > 0 || casting.data.scenes.some(({ id }) => id !== null)) && (
+          <div className="grid gap-2">
+            <ScenePicker
+              casting={casting.data}
+              start={start}
+              end={end}
+              scenes={scenes}
+              onScenes={(chosen) => changeScenes(chosen, withUnderstudies)}
+              withUnderstudies={withUnderstudies}
+              onUnderstudies={(understudies) => changeScenes(scenes, understudies)}
+            />
+            <div role="status" className="grid gap-2 break-words">
+              {needed.uncast.length > 0 && <p className="font-semibold text-danger">Nobody plays {needed.uncast.join(', ')} yet.</p>}
+              {scenes.length > 0 && missing.length > 0 && (
+                <p>
+                  In these scenes but not called: {missing.map(({ name }) => name).join(', ')}.{' '}
+                  <button
+                    type="button"
+                    onClick={() => changePeople([...calledIds, ...missing.map(({ contactId }) => contactId)])}
+                    className="min-h-11 font-semibold text-cue underline underline-offset-4"
+                  >
+                    Call them
+                  </button>
+                </p>
+              )}
+              {scenes.length > 0 && unneeded.length > 0 && (
+                <p>Called, but not in these scenes: {unneeded.map(nameOf).join(', ')}.</p>
+              )}
+            </div>
+          </div>
+        )}
+        {isRepeating && casting.data?.scenes.some(({ id }) => id !== null) && (
+          <p className="text-ink-soft">You can choose scenes for each date after saving.</p>
+        )}
         {productionId && (
           <CallPicker
             key={productionId}
             organizationId={organizationId}
             productionId={productionId}
-            called={productionId === event?.productionId ? event.called : []}
-            selected={calls}
-            onChange={setCalls}
+            called={isSameProduction ? event.called : []}
+            selected={calledIds}
+            onChange={changePeople}
           />
+        )}
+        {!isRepeating && calls.length > 0 && (
+          <CallTimes start={start} end={end} calls={calls} needed={needed.calls} nameOf={nameOf} onTime={changeTime} />
         )}
         <div>
           <label className="font-semibold">

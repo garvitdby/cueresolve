@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
+import { sceneName } from '../api/casting'
 import { failure } from '../api/organizations'
 import {
   ConflictError,
@@ -9,6 +10,7 @@ import {
   eventFailure,
   eventTypeNames,
   formatDay,
+  formatTimeOn,
   formatTimes,
   useVenues,
   type ScheduledEvent,
@@ -129,12 +131,28 @@ export function EventDialog({ organizationId, event, canEdit, onClose }: Props) 
           {venue?.address && <dd className="whitespace-pre-line">{venue.address}</dd>}
           {venue?.note && <dd className="whitespace-pre-line text-ink-soft">{venue.note}</dd>}
         </div>
+        {event.scenes.length > 0 && (
+          <div>
+            <dt>Scenes</dt>
+            {event.scenes.map((scene) => (
+              <dd key={scene.id}>
+                {scene.startsAt && `${formatTimeOn(scene.startsAt, event.startsAt)}: `}
+                {sceneName(scene)}
+              </dd>
+            ))}
+          </div>
+        )}
         <div>
           <dt>Called</dt>
           <dd>
             {event.called.length === 0
               ? 'Nobody called yet'
-              : event.called.map(({ name, isYou }) => (isYou ? `${name} (you)` : name)).join(', ')}
+              : event.called
+                  .map(({ name, isYou, callOffset, startsAt }) => {
+                    const notes = [isYou && 'you', callOffset !== null && formatTimeOn(startsAt, event.startsAt)].filter(Boolean)
+                    return notes.length > 0 ? `${name} (${notes.join(', ')})` : name
+                  })
+                  .join(', ')}
           </dd>
         </div>
         {event.conflicts && event.conflicts.length > 0 && (

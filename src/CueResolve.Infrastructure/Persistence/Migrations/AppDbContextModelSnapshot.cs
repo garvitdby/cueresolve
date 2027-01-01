@@ -401,6 +401,9 @@ namespace CueResolve.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("CallOffset")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("ContactId")
                         .HasColumnType("uuid");
 
@@ -420,6 +423,47 @@ namespace CueResolve.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("EventCalls");
+                });
+
+            modelBuilder.Entity("CueResolve.Domain.Scheduling.EventScene", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Act")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("StartOffset")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId");
+
+                    b.HasIndex("LineId");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("EventScenes");
                 });
 
             modelBuilder.Entity("CueResolve.Domain.Scheduling.ScheduledEvent", b =>
@@ -1073,6 +1117,26 @@ namespace CueResolve.Infrastructure.Persistence.Migrations
                         .HasForeignKey("EventId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("CueResolve.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CueResolve.Domain.Scheduling.EventScene", b =>
+                {
+                    b.HasOne("CueResolve.Domain.Scheduling.ScheduledEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CueResolve.Domain.Scripts.ScriptLine", null)
+                        .WithMany()
+                        .HasForeignKey("LineId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("CueResolve.Domain.Organizations.Organization", null)
                         .WithMany()
