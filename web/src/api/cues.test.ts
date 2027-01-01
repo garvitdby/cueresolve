@@ -11,6 +11,7 @@ const cue = (lineId: string, number: number, details: Partial<Cue> = {}): Cue =>
   word: null,
   standbyNote: null,
   goNote: null,
+  lostLine: null,
   ...details,
 })
 

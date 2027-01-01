@@ -48,7 +48,7 @@ export function CueForm({ organizationId, productionId, sections, cues, cue: giv
       ? api.PUT('/api/orgs/{organizationId}/productions/{productionId}/cues/{cueId}', {
           params: { path: { ...path, cueId: cue.id } },
           // Only what differs is changed, so this cannot undo what someone else changed meanwhile.
-          body: { from: cue, to: body },
+          body: { from: cue, to: body, givesPlace: !!cue.lostLine },
         })
       : api.POST('/api/orgs/{organizationId}/productions/{productionId}/cues', { params: { path }, body })
   }, scriptKey(organizationId, productionId))
@@ -74,7 +74,7 @@ export function CueForm({ organizationId, productionId, sections, cues, cue: giv
 
   return (
     <SavingForm
-      title={cue ? `Edit ${cueTypeNames[cue.type].toLowerCase()} cue ${cue.number}` : 'Add a cue'}
+      title={cue ? `${cue.lostLine ? 'Give a place to' : 'Edit'} ${cueTypeNames[cue.type].toLowerCase()} cue ${cue.number}` : 'Add a cue'}
       save={save}
       footer={
         cue && (
@@ -91,6 +91,11 @@ export function CueForm({ organizationId, productionId, sections, cues, cue: giv
         )
       }
     >
+      {cue?.lostLine && (
+        <p className="break-words">
+          It was at “{cue.lostLine}”. The line chosen below is only one near there. Choose the right one, then save.
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <label className="font-semibold">
           Type

@@ -57,8 +57,10 @@ public class ScriptTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var answers = await Task.WhenAll(g.Publish(second), g.Publish(second));
         Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NotFound], answers.Order());
         Assert.Equal("New.", Assert.Single((await g.Script()).Lines).Text);
-        // Replaced ones are out of reach.
-        Assert.Equal(HttpStatusCode.NotFound, (await g.Admin.GetAsync($"{g.Url}/versions/{first}")).StatusCode);
+        // Replaced ones can be read, but not corrected.
+        var replaced = await g.Lines(first);
+        Assert.Equal(4, replaced.Count);
+        Assert.Equal(HttpStatusCode.NotFound, (await g.Change(first, replaced[1], new(Speech, "New", "Bernardo"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await g.Admin.DeleteAsync($"{g.Url}/versions/{second}")).StatusCode);
 
         var third = await g.Import(Hamlet);
@@ -66,7 +68,13 @@ public class ScriptTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Null((await g.Script()).Draft);
         Assert.Equal(second, (await g.Script()).Version!.Id);
 
-        for (var i = 0; i < ScriptEndpoints.MaxVersions; i++) await g.Publish(await g.Import(Hamlet));
+        for (var i = 0; i < ScriptEndpoints.MaxVersions - 2; i++) await g.Publish(await g.Import(Hamlet));
+        // The oldest one goes when another is published, and not for a draft that may be deleted again.
+        var last = await g.Import(Hamlet);
+        Assert.Equal(first, (await g.Admin.Read<ScriptComparisonResponse>($"{g.Url}/versions/{last}/comparison")).Deleted!.Id);
+        Assert.Equal(4, (await g.Lines(first)).Count);
+        await g.Publish(last);
+        Assert.Equal(HttpStatusCode.NotFound, (await g.Admin.GetAsync($"{g.Url}/versions/{first}")).StatusCode);
         Assert.Equal((long)ScriptEndpoints.MaxVersions, await Count(g, "ScriptVersions"));
         Assert.Equal(HttpStatusCode.NoContent, (await g.Admin.DeleteAsync($"/api/orgs/{g.Id}/productions/{g.Production}")).StatusCode);
         Assert.Equal(0L, await Count(g, "ScriptLines"));
@@ -92,6 +100,10 @@ public class ScriptTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var expected = manages ? HttpStatusCode.OK : HttpStatusCode.Forbidden;
         Assert.Equal(expected, (await client.GetAsync($"{g.Url}/versions/{draft}")).StatusCode);
         Assert.Equal(expected, (await client.GetAsync($"{g.Url}/versions/{script.Version!.Id}")).StatusCode);
+        foreach (var path in new[] { "", $"/{draft}/comparison", $"/{script.Version.Id}/cues" })
+            Assert.Equal(expected, (await client.GetAsync($"{g.Url}/versions{path}")).StatusCode);
+        Assert.Equal(manages ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden,
+            (await client.PostAsync($"{g.Url}/versions/{draft}/restore", null)).StatusCode);
         Assert.Equal(expected, (await client.PostAsJsonAsync($"{g.Url}/preview", Import(Hamlet))).StatusCode);
         Assert.Equal(expected, (await g.Change(draft, line, new(Speech, "नया", "महंत"), client)).StatusCode);
         // Refused for the lines, not the person: the next one has another speaker.
@@ -210,6 +222,16 @@ public class ScriptTests(ApiFactory factory) : IClassFixture<ApiFactory>
             System.Text.RegularExpressions.Regex.Matches(answer, "\"action\":\"(Script[A-Za-z]+)\"").Select(m => m.Groups[1].Value));
         Assert.DoesNotContain("king", answer);
         Assert.DoesNotContain("Once", answer);
+    }
+
+    [Fact]
+    public async Task A_draft_without_lines_is_not_published()
+    {
+        var g = await NewGroup();
+        var id = await g.Import("Ram: Alone.");
+        Assert.Null((await g.Admin.Read<ScriptComparisonResponse>($"{g.Url}/versions/{id}/comparison")).Current);
+        await g.Admin.DeleteAsync($"{g.Url}/versions/{id}/lines/{(await g.Lines(id))[0].Id}");
+        Assert.Equal(HttpStatusCode.Conflict, await g.Publish(id));
     }
 
     private static ImportScriptRequest Import(string text, string name = "play.txt") => new(name, text, [], []);

@@ -11,8 +11,10 @@ using CueResolve.Infrastructure.Persistence;
 
 namespace CueResolve.Api.Scripts;
 
+/// <param name="LostLine">Set when the cue needs a place: the line it was on, which a new version no longer has.
+/// <c>LineId</c> is then only a line near where it was.</param>
 public record CueResponse(
-    Guid Id, Guid LineId, CueType Type, decimal Number, CuePlace Place, string? Word, string? StandbyNote, string? GoNote);
+    Guid Id, Guid LineId, CueType Type, decimal Number, CuePlace Place, string? Word, string? StandbyNote, string? GoNote, string? LostLine);
 
 public record CueRequest(
     Guid LineId, CueType Type, decimal Number, CuePlace Place, [MaxLength(Cue.WordMaxLength)] string? Word,
@@ -20,7 +22,8 @@ public record CueRequest(
 
 /// <summary>Only what differs between the two is changed, so an edit cannot undo what someone else changed meanwhile.</summary>
 /// <param name="From">The cue as the form showed it when it was opened.</param>
-public record CueChangeRequest(CueRequest From, CueRequest To);
+/// <param name="GivesPlace">Whether this puts a cue that needs a place on the line in <c>To</c>.</param>
+public record CueChangeRequest(CueRequest From, CueRequest To, bool GivesPlace = false);
 
 public static class CueEndpoints
 {
@@ -43,9 +46,12 @@ public static class CueEndpoints
     private static async Task<Results<Ok<List<CueResponse>>, NotFound>> List(Guid productionId, AppDbContext db, CancellationToken ct)
     {
         if (!await db.Productions.AnyAsync(p => p.Id == productionId, ct)) return TypedResults.NotFound();
-        return TypedResults.Ok(await OfCurrentVersion(db, productionId).OrderBy(c => c.Number).ThenBy(c => c.Id)
-            .Select(c => new CueResponse(c.Id, c.LineId, c.Type, c.Number, c.Place, c.Word, c.StandbyNote, c.GoNote)).ToListAsync(ct));
+        return TypedResults.Ok(await Responses(OfCurrentVersion(db, productionId), ct));
     }
+
+    public static Task<List<CueResponse>> Responses(IQueryable<Cue> cues, CancellationToken ct) =>
+        cues.OrderBy(c => c.Number).ThenBy(c => c.Id)
+            .Select(c => new CueResponse(c.Id, c.LineId, c.Type, c.Number, c.Place, c.Word, c.StandbyNote, c.GoNote, c.LostLine)).ToListAsync(ct);
 
     private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> Create(
         Guid productionId, CueRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
@@ -82,11 +88,13 @@ public static class CueEndpoints
         {
             var cue = await OfCurrentVersion(db, productionId).SingleOrDefaultAsync(c => c.Id == cueId, ct);
             if (cue is null) return CueGone();
-            if (to.LineId != from.LineId)
+            if (request.GivesPlace && cue.LostLine is null) return Problem("Someone else already gave this cue a place. Close this and look again.", 409);
+            if (request.GivesPlace || to.LineId != from.LineId)
             {
                 if (await FindVersion(db, productionId, to.LineId, ct) is null) return LineGone();
                 cue.LineId = to.LineId;
             }
+            if (request.GivesPlace) cue.LostLine = null;
             if (to.Type != from.Type) cue.Type = to.Type;
             if (to.Number != from.Number) cue.Number = to.Number;
             if (to.Place != from.Place) cue.Place = to.Place;

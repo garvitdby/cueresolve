@@ -253,14 +253,13 @@ public static class CastingEndpoints
         db.Remove(character);
     }
 
-    /// <summary>Gives a new version the silent parts of the one it replaces, in the scenes with the same heading.</summary>
-    public static async Task CopySilentParts(AppDbContext db, Guid fromVersion, Guid toVersion, CancellationToken ct)
+    /// <summary>Gives a new version the silent parts of the one it replaces, in the scenes with the same heading or else the closest one.</summary>
+    public static async Task CopySilentParts(AppDbContext db, Guid fromVersion, ScriptComparison comparison, CancellationToken ct)
     {
-        var from = await SceneLines(db, fromVersion, ct);
         var headings = db.ScriptLines.Where(l => l.VersionId == fromVersion).Select(l => l.Id);
         var parts = await db.SilentParts.Where(s => headings.Contains(s.LineId)).ToListAsync(ct);
         if (parts.Count == 0) return;
-        var matches = PlayScenes.Match(PlayScenes.Read(from), PlayScenes.Read(await SceneLines(db, toVersion, ct)));
+        var matches = PlayScenes.Match(PlayScenes.Read(comparison.From), PlayScenes.Read(comparison.To), comparison);
         foreach (var part in parts)
             if (matches.TryGetValue(part.LineId, out var lineId)) db.Add(new SilentPart { CharacterId = part.CharacterId, LineId = lineId });
     }

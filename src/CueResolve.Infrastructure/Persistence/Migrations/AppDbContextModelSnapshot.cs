@@ -627,6 +627,10 @@ namespace CueResolve.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("LineId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("LostLine")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<decimal>("Number")
                         .HasPrecision(6, 2)
                         .HasColumnType("numeric(6,2)");

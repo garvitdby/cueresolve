@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useOutletContext, useParams, useSearchParams } from 'react-router'
-import { cueTypeNames, cueTypes, describePlace, inShowOrder, useCues, type Cue, type CueType } from '../api/cues'
-import { canManageScripts, scriptKey, splitSections, useScript, type ScriptLine } from '../api/scripts'
+import { cuesKey, cueTypeNames, cueTypes, inShowOrder, useCues, type Cue } from '../api/cues'
+import { canManageScripts, scriptKey, splitSections, useScript } from '../api/scripts'
 import { Button } from '../components/Button'
 import { CueForm } from '../components/CueForm'
+import { CueItem } from '../components/CueItem'
 import { Filter } from '../components/Filter'
 import { LoadError } from '../components/LoadError'
 import { NoProduction } from '../components/NoProduction'
@@ -26,12 +27,15 @@ export function Cues() {
   const [open, setOpen] = useState<{ lineId: string; cue?: Cue }>()
   const focusAfterMove = useFocusAfterMove(open)
 
-  // The script is kept for some minutes, and someone may have split a line since. Its cues would then have no place here.
+  // Both are kept for a while, and someone may have split a line or published a version since. Cues would then have no
+  // place here. The older one is loaded again, and if that was not enough, it is the other one's turn.
   const known = new Set(script.data?.lines.map(({ id }) => id))
   const isBehind = !!script.data && !!cues.data?.some(({ lineId }) => !known.has(lineId))
   useEffect(() => {
-    if (isBehind) void queryClient.invalidateQueries({ queryKey: scriptKey(organizationId, productionId), exact: true })
-  }, [isBehind, cues.dataUpdatedAt, queryClient, organizationId, productionId])
+    if (!isBehind) return
+    const older = script.dataUpdatedAt <= cues.dataUpdatedAt ? scriptKey : cuesKey
+    void queryClient.invalidateQueries({ queryKey: older(organizationId, productionId), exact: true })
+  }, [isBehind, script.dataUpdatedAt, cues.dataUpdatedAt, queryClient, organizationId, productionId])
 
   if ((script.isError && !script.data) || (cues.isError && !cues.data)) {
     return (
@@ -74,7 +78,9 @@ export function Cues() {
     document.getElementById('cues')?.scrollIntoView()
   }
 
-  const shown = all.filter((cue) => !type || cue.type === type)
+  const lost = all.filter(({ lostLine }) => lostLine)
+  const placed = all.filter(({ lostLine }) => !lostLine)
+  const shown = placed.filter((cue) => !type || cue.type === type)
   const byLine = new Map<string, Cue[]>()
   for (const cue of shown) byLine.set(cue.lineId, [...(byLine.get(cue.lineId) ?? []), cue])
   const sceneOptions = sections.map(({ id, title }): [string, string] => [id, title.slice(0, 80)])
@@ -124,6 +130,19 @@ export function Cues() {
           {version ? 'The script has no lines.' : 'Cues hang on the lines of the script. They can be added once a script is published.'}
         </p>
       )}
+      {lost.length > 0 && (
+        <section aria-labelledby="lost" className="mt-4 max-w-prose">
+          <h3 id="lost" className="font-bold">
+            {lost.length === 1 ? '1 cue needs a place' : `${lost.length} cues need a place`}
+          </h3>
+          <p>Their place in the script is gone or changed a lot.</p>
+          <ul className="mt-2 grid gap-2">
+            {lost.map((cue) => (
+              <CueItem key={cue.id} cue={cue} onEdit={edit} />
+            ))}
+          </ul>
+        </section>
+      )}
       {section && (
         <>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:max-w-xl">
@@ -151,7 +170,7 @@ export function Cues() {
 
           {isList && listed.length === 0 && (
             <p className="mt-4">
-              {all.length > 0
+              {placed.length > 0
                 ? 'No cue matches these filters.'
                 : canManage
                   ? 'No cues yet. Add them in the view with the script.'
@@ -229,56 +248,17 @@ export function Cues() {
           cue={open.cue}
           lineId={open.lineId}
           type={type}
-          onClose={() => setOpen(undefined)}
+          onClose={() => {
+            // With a place, it leaves the list it was opened from.
+            if (open.cue?.lostLine) focusAfterMove('cues')
+            setOpen(undefined)
+          }}
           onDeleted={() => {
-            focusAfterMove(isList ? 'cues' : `add-${open.lineId}`)
+            focusAfterMove(isList || open.cue?.lostLine ? 'cues' : `add-${open.lineId}`)
             setOpen(undefined)
           }}
         />
       )}
     </section>
-  )
-}
-
-/** The name is always written too, so nothing depends on seeing the colour. */
-const tapes: Record<CueType, string> = {
-  Light: 'border-l-tape-yellow',
-  Sound: 'border-l-tape-pink',
-  Prop: 'border-l-tape-green',
-  Entrance: 'border-l-cue',
-  Exit: 'border-l-ink',
-  Other: 'border-l-ink-soft',
-}
-
-interface CueItemProps {
-  cue: Cue
-  /** Left out where the cue stands beside its line. */
-  line?: ScriptLine
-  onEdit?: (cue: Cue) => void
-}
-
-function CueItem({ cue, line, onEdit }: CueItemProps) {
-  const name = `${cueTypeNames[cue.type]} ${cue.number}`
-  return (
-    <li className={`flex items-start justify-between gap-3 rounded border border-l-8 border-line bg-sheet px-3 py-1 ${tapes[cue.type]}`}>
-      <div className="min-w-0 py-2 break-words">
-        <p>
-          <span className="font-bold">{name}</span> <span className="text-ink-soft">{describePlace(cue)}</span>
-        </p>
-        {line && (
-          <p className="text-ink-soft">
-            {line.speaker && `${line.speaker}: `}
-            {line.text.length > 120 ? `${line.text.slice(0, 120)}…` : line.text}
-          </p>
-        )}
-        {cue.standbyNote && <p className="whitespace-pre-line">Standby: {cue.standbyNote}</p>}
-        {cue.goNote && <p className="whitespace-pre-line">Go: {cue.goNote}</p>}
-      </div>
-      {onEdit && (
-        <button type="button" aria-label={`Edit ${name}`} onClick={() => onEdit(cue)} className={action}>
-          Edit
-        </button>
-      )}
-    </li>
   )
 }

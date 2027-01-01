@@ -156,6 +156,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
             cue.Property(c => c.Word).HasMaxLength(Cue.WordMaxLength);
             cue.Property(c => c.StandbyNote).HasMaxLength(Cue.NoteMaxLength);
             cue.Property(c => c.GoNote).HasMaxLength(Cue.NoteMaxLength);
+            cue.Property(c => c.LostLine).HasMaxLength(Cue.LostLineMaxLength);
             cue.HasIndex(c => new { c.VersionId, c.Type, c.Number }).IsUnique();
             cue.HasOne<ScriptVersion>().WithMany().HasForeignKey(c => c.VersionId).OnDelete(DeleteBehavior.Cascade);
             // Deleting a line that has cues is refused before it gets here. This is for whole versions.

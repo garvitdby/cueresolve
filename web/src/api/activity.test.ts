@@ -65,6 +65,7 @@ test.each([
   [entry('PersonUncast', { subject: 'Ravi', productionTitle: 'Hamlet' }), 'took Ravi off a part in Hamlet'],
   [entry('CastingChanged', { productionTitle: 'Hamlet' }), 'edited the characters and scenes of Hamlet'],
   [entry('CuesChanged', { productionTitle: 'Hamlet' }), 'edited the cues of Hamlet'],
+  [entry('ScriptRestored', { productionTitle: 'Hamlet' }), 'went back to an older script of Hamlet'],
 ])('$0.action reads as "$1"', (activity, sentence) => {
   expect(describe(activity)).toBe(sentence)
 })

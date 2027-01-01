@@ -48,6 +48,7 @@ public enum ActivityAction
     PersonUncast,
     CastingChanged,
     CuesChanged,
+    ScriptRestored,
 }
 
 /// <summary>One thing a member did. It must never hold a phone number, email, private note or invite token,

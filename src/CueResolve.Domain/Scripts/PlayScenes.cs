@@ -46,7 +46,8 @@ public static class PlayScenes
     }
 
     /// <summary>The same scenes in a new version, by heading. Where a heading comes several times, the first is the first.</summary>
-    public static Dictionary<Guid, Guid> Match(IEnumerable<PlayScene> from, IEnumerable<PlayScene> to)
+    /// <param name="comparison">Finds scenes whose heading was changed a little.</param>
+    public static Dictionary<Guid, Guid> Match(IReadOnlyList<PlayScene> from, IReadOnlyList<PlayScene> to, ScriptComparison comparison)
     {
         var next = to.Where(s => s.HeadingId is not null).GroupBy(Key)
             .ToDictionary(g => g.Key, g => new Queue<Guid>(g.Select(s => s.HeadingId!.Value)));
@@ -54,6 +55,10 @@ public static class PlayScenes
         foreach (var scene in from)
             if (scene.HeadingId is { } id && next.TryGetValue(Key(scene), out var found) && found.TryDequeue(out var match))
                 matches[id] = match;
+        var left = to.Select(s => s.HeadingId).OfType<Guid>().Except(matches.Values).ToHashSet();
+        foreach (var scene in from)
+            if (scene.HeadingId is { } id && !matches.ContainsKey(id) && comparison.Find(id) is { } line && left.Remove(line.Id))
+                matches[id] = line.Id;
         return matches;
 
         static (string?, string?) Key(PlayScene scene) => (scene.Act?.ToUpperInvariant(), scene.Title?.ToUpperInvariant());

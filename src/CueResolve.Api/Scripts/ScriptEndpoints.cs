@@ -62,13 +62,33 @@ public record AddScriptLineRequest(Guid? AfterId, ScriptLineRequest Line);
 /// <param name="IsRenumbered">Every position changed, so load the script again.</param>
 public record ScriptEditResponse(IReadOnlyList<ScriptLineResponse> Lines, Guid? RemovedId, bool IsRenumbered);
 
+/// <param name="Before">Null when the line is new.</param>
+/// <param name="After">Null when the line is gone.</param>
+/// <param name="Cues">Those that stay on a changed line.</param>
+public record ScriptChangeResponse(ScriptLinePreview? Before, ScriptLinePreview? After, IReadOnlyList<CueNameResponse> Cues);
+
+public record CueNameResponse(CueType Type, decimal Number);
+
+public record LostCueResponse(CueType Type, decimal Number, string Line);
+
+/// <summary>What publishing a draft does to the published script and its cues.</summary>
+/// <param name="Current">The version it replaces. Null when it is the first.</param>
+/// <param name="Changes">In the order of the script, and only the first ones when there are very many.</param>
+/// <param name="Cues">How many the published script has.</param>
+/// <param name="LostCues">Those that will need a place.</param>
+/// <param name="Deleted">The oldest version, when there are too many to keep it.</param>
+public record ScriptComparisonResponse(
+    ScriptVersionResponse? Current, int Added, int Changed, int Removed, IReadOnlyList<ScriptChangeResponse> Changes, int Cues,
+    IReadOnlyList<LostCueResponse> LostCues, ScriptVersionResponse? Deleted);
+
 public static class ScriptEndpoints
 {
     public const int MaxCharacters = 2_000_000;
     public const int MaxEditCharacters = 20_000;
     public const int MaxSpeakers = 1000;
-    /// <summary>Older ones are deleted when a new one is imported.</summary>
+    /// <summary>Not counting a draft. The oldest one is deleted, with its cues, when another is published.</summary>
     public const int MaxVersions = 10;
+    public const int MaxChanges = 300;
     // Hindi takes three bytes a letter, and JSON escapes add more.
     private const int MaxRequestBytes = 8_000_000;
     private const int PreviewLines = 40;
@@ -85,8 +105,12 @@ public static class ScriptEndpoints
         import.MapPost("/versions", Import).WithName("ImportScript").ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
 
+        managed.MapGet("/versions", ListVersions).WithName("ListScriptVersions");
         var version = managed.MapGroup("/versions/{versionId:guid}");
         version.MapGet("", GetVersion).WithName("GetScriptVersion");
+        version.MapGet("/cues", ListCues).WithName("ListScriptVersionCues");
+        version.MapGet("/comparison", Compare).WithName("CompareScriptDraft");
+        version.MapPost("/restore", Restore).WithName("RestoreScriptVersion").ProducesProblem(StatusCodes.Status404NotFound);
         version.MapDelete("", DeleteDraft).WithName("DeleteScriptDraft");
         version.MapPost("/publish", Publish).WithName("PublishScript")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
@@ -118,10 +142,51 @@ public static class ScriptEndpoints
             draft is null ? null : ToResponse(draft)));
     }
 
+    /// <summary>Those that were published, the latest first.</summary>
+    private static async Task<Results<Ok<List<ScriptVersionResponse>>, NotFound>> ListVersions(Guid productionId, AppDbContext db, CancellationToken ct)
+    {
+        if (!await db.Productions.AnyAsync(p => p.Id == productionId, ct)) return TypedResults.NotFound();
+        var versions = await db.ScriptVersions.AsNoTracking()
+            .Where(v => v.ProductionId == productionId && v.Status != ScriptVersionStatus.Draft)
+            .OrderByDescending(v => v.PublishedAt).ToListAsync(ct);
+        return TypedResults.Ok(versions.Select(ToResponse).ToList());
+    }
+
+    private static async Task<Results<Ok<List<CueResponse>>, NotFound>> ListCues(
+        Guid productionId, Guid versionId, AppDbContext db, CancellationToken ct)
+    {
+        if (!await db.ScriptVersions.AnyAsync(v => v.Id == versionId && v.ProductionId == productionId, ct)) return TypedResults.NotFound();
+        return TypedResults.Ok(await CueEndpoints.Responses(db.Cues.Where(c => c.VersionId == versionId), ct));
+    }
+
+    private static async Task<Results<Ok<ScriptComparisonResponse>, NotFound>> Compare(
+        Guid productionId, Guid versionId, AppDbContext db, CancellationToken ct)
+    {
+        var versions = await db.ScriptVersions.AsNoTracking().Where(v => v.ProductionId == productionId).ToListAsync(ct);
+        if (!versions.Any(v => v.Id == versionId && v.Status == ScriptVersionStatus.Draft)) return TypedResults.NotFound();
+        var current = versions.SingleOrDefault(v => v.Status == ScriptVersionStatus.Current);
+        if (current is null) return TypedResults.Ok(new ScriptComparisonResponse(null, 0, 0, 0, [], 0, [], null));
+
+        var comparison = await Comparison(db, current.Id, versionId, ct);
+        var cues = await db.Cues.AsNoTracking().Where(c => c.VersionId == current.Id).OrderBy(c => c.Type).ThenBy(c => c.Number).ToListAsync(ct);
+        // An empty draft cannot be published, so nothing has to be said about its cues.
+        var carried = comparison.To.Count == 0 ? [] : cues.Select(comparison.Carry).ToList();
+        var staying = carried.Where(c => c.LostLine is null).ToLookup(c => c.LineId, c => new CueNameResponse(c.Type, c.Number));
+        var changes = comparison.Changes().ToList();
+        return TypedResults.Ok(new ScriptComparisonResponse(
+            ToResponse(current),
+            changes.Count(c => c.Before is null), changes.Count(c => c.Before is not null && c.After is not null), changes.Count(c => c.After is null),
+            changes.Take(MaxChanges).Select(c => new ScriptChangeResponse(
+                ToPreview(c.Before), ToPreview(c.After), c.Before is null || c.After is null ? [] : staying[c.After.Id].ToList())).ToList(),
+            cues.Count,
+            carried.Where(c => c.LostLine is not null).Select(c => new LostCueResponse(c.Type, c.Number, c.LostLine!)).ToList(),
+            BeyondLimit(versions).Select(ToResponse).FirstOrDefault()));
+    }
+
     private static async Task<Results<Ok<ScriptVersionDetailResponse>, NotFound>> GetVersion(
         Guid productionId, Guid versionId, AppDbContext db, CancellationToken ct)
     {
-        var version = await FindEditable(db, productionId, versionId, ct);
+        var version = await db.ScriptVersions.AsNoTracking().SingleOrDefaultAsync(v => v.Id == versionId && v.ProductionId == productionId, ct);
         return version is null
             ? TypedResults.NotFound()
             : TypedResults.Ok(new ScriptVersionDetailResponse(ToResponse(version), await Lines(db, versionId, ct)));
@@ -153,14 +218,11 @@ public static class ScriptEndpoints
         {
             await db.LockOrganization(ct);
             var production = await ProductionTitle(db, productionId, ct);
-            var versions = await db.ScriptVersions.Where(v => v.ProductionId == productionId).ToListAsync(ct);
             if (production is null) problem = TypedResults.Problem("This production no longer exists.", statusCode: 404);
-            else if (versions.Any(v => v.Status == ScriptVersionStatus.Draft))
+            else if (await db.ScriptVersions.AnyAsync(v => v.ProductionId == productionId && v.Status == ScriptVersionStatus.Draft, ct))
                 problem = TypedResults.Problem("There is already a draft. Publish or delete it first.", statusCode: 409);
             if (problem is not null) return false;
 
-            db.RemoveRange(versions.Where(v => v.Status == ScriptVersionStatus.Replaced)
-                .OrderBy(v => v.PublishedAt).Take(versions.Count - MaxVersions + 1));
             var version = new ScriptVersion
             {
                 ProductionId = productionId,
@@ -208,28 +270,28 @@ public static class ScriptEndpoints
         {
             problem = null;
             await db.LockOrganization(ct);
-            var version = await FindEditable(db, productionId, versionId, ct);
+            var versions = await db.ScriptVersions.Where(v => v.ProductionId == productionId).ToListAsync(ct);
+            var version = versions.SingleOrDefault(v => v.Id == versionId);
             if (version?.Status != ScriptVersionStatus.Draft)
             {
                 problem = TypedResults.Problem("This draft was already published or deleted.", statusCode: 404);
                 return false;
             }
-            var current = await db.ScriptVersions
-                .SingleOrDefaultAsync(v => v.ProductionId == productionId && v.Status == ScriptVersionStatus.Current, ct);
-            // Cues cannot follow the script to a new version yet, and publishing one must not lose them.
-            if (current is not null && await db.Cues.AnyAsync(c => c.VersionId == current.Id, ct))
+            if (!await db.ScriptLines.AnyAsync(l => l.VersionId == versionId, ct))
             {
-                problem = TypedResults.Problem(
-                    "The published script has cues, and they cannot move to a new version yet. Correct the published script instead.",
-                    statusCode: 409);
+                problem = TypedResults.Problem("This draft has no lines.", statusCode: 409);
                 return false;
             }
-            if (current is not null)
+            if (versions.SingleOrDefault(v => v.Status == ScriptVersionStatus.Current) is { } current)
             {
+                db.RemoveRange(BeyondLimit(versions));
                 current.Status = ScriptVersionStatus.Replaced;
                 // Saved first, because the database allows only one current version at any moment.
                 await db.SaveChangesAsync(ct);
-                await CastingEndpoints.CopySilentParts(db, current.Id, versionId, ct);
+                var comparison = await Comparison(db, current.Id, versionId, ct);
+                await CastingEndpoints.CopySilentParts(db, current.Id, comparison, ct);
+                // Copies, so the replaced version keeps its own.
+                db.AddRange((await db.Cues.AsNoTracking().Where(c => c.VersionId == current.Id).ToListAsync(ct)).Select(comparison.Carry));
             }
             version.Status = ScriptVersionStatus.Current;
             version.PublishedAt = DateTimeOffset.UtcNow;
@@ -238,6 +300,33 @@ public static class ScriptEndpoints
             return true;
         }, ct);
         return problem is null ? TypedResults.NoContent() : problem;
+    }
+
+    /// <summary>Makes a replaced version the published one again, with the cues and silent parts it had.</summary>
+    private static async Task<Results<NoContent, ProblemHttpResult>> Restore(
+        Guid productionId, Guid versionId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
+    {
+        var restored = await db.InTransaction(async () =>
+        {
+            await db.LockOrganization(ct);
+            var versions = await db.ScriptVersions.Where(v => v.ProductionId == productionId).ToListAsync(ct);
+            var version = versions.SingleOrDefault(v => v.Id == versionId);
+            if (version?.Status != ScriptVersionStatus.Replaced) return false;
+            if (versions.SingleOrDefault(v => v.Status == ScriptVersionStatus.Current) is { } current)
+            {
+                current.Status = ScriptVersionStatus.Replaced;
+                // Saved first, because the database allows only one current version at any moment.
+                await db.SaveChangesAsync(ct);
+            }
+            version.Status = ScriptVersionStatus.Current;
+            version.PublishedAt = DateTimeOffset.UtcNow;
+            db.Record(user.UserId(), ActivityAction.ScriptRestored, productionTitle: await ProductionTitle(db, productionId, ct));
+            await db.SaveChangesAsync(ct);
+            return true;
+        }, ct);
+        return restored
+            ? TypedResults.NoContent()
+            : TypedResults.Problem("This version was deleted, or it is the published one already.", statusCode: 404);
     }
 
     private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> RenameSpeaker(
@@ -325,8 +414,13 @@ public static class ScriptEndpoints
         {
             var line = await FindLine(db, versionId, lineId, ct);
             if (line is null) return LineGone();
-            if (await db.Cues.AnyAsync(c => c.LineId == lineId, ct))
-                return TypedResults.Problem("This line has cues. Move or delete them first.", statusCode: 409);
+            var cues = await db.Cues.Where(c => c.LineId == lineId).Select(c => new { NeedsPlace = c.LostLine != null }).ToListAsync(ct);
+            if (cues.Count > 0)
+                return TypedResults.Problem(
+                    cues.All(c => c.NeedsPlace)
+                        ? "Cues that need a place are kept near this line. On the page with the cues, give them one or delete them first."
+                        : "This line has cues. Move or delete them first.",
+                    statusCode: 409);
             db.Remove(line);
             return null;
         }, ct);
@@ -350,13 +444,16 @@ public static class ScriptEndpoints
             var text = $"{line.Text} {next.Text}";
             if (text.Length > ScriptLine.TextMaxLength) return TypedResults.Problem("Together these lines are too long.", statusCode: 409);
             // Where the two meet, a cue would end up in the middle of the line.
-            if (await db.Cues.AnyAsync(c => c.LineId == next.Id || (c.LineId == lineId && c.Place == CuePlace.After), ct))
+            if (await db.Cues.AnyAsync(
+                c => c.LostLine == null && (c.LineId == next.Id || (c.LineId == lineId && c.Place == CuePlace.After)), ct))
                 return TypedResults.Problem("There are cues between these lines. Move or delete them first.", statusCode: 409);
             line.Text = text;
             // Moved before the delete, which would take them with it.
             var present = db.SilentParts.Where(s => s.LineId == line.Id);
             await db.SilentParts.Where(s => s.LineId == next.Id && !present.Any(p => p.CharacterId == s.CharacterId))
                 .ExecuteUpdateAsync(set => set.SetProperty(s => s.LineId, line.Id), ct);
+            // Only cues that need a place are left there, and they just wait near it.
+            await db.Cues.Where(c => c.LineId == next.Id).ExecuteUpdateAsync(set => set.SetProperty(c => c.LineId, line.Id), ct);
             db.Remove(next);
             answer = new([ToResponse(line)], next.Id, false);
             return null;
@@ -437,6 +534,18 @@ public static class ScriptEndpoints
     private static async Task<bool> IsFull(AppDbContext db, Guid versionId, int added, CancellationToken ct) =>
         await db.ScriptLines.CountAsync(l => l.VersionId == versionId, ct) + added > ScriptReader.MaxLines;
 
+    /// <param name="versions">All of a production, with the draft that is about to be published.</param>
+    private static IEnumerable<ScriptVersion> BeyondLimit(List<ScriptVersion> versions) =>
+        versions.Where(v => v.Status == ScriptVersionStatus.Replaced).OrderBy(v => v.PublishedAt).Take(versions.Count - MaxVersions).ToList();
+
+    private static async Task<ScriptComparison> Comparison(AppDbContext db, Guid fromVersion, Guid toVersion, CancellationToken ct)
+    {
+        return new(await InOrder(fromVersion), await InOrder(toVersion));
+
+        Task<List<ScriptLine>> InOrder(Guid versionId) =>
+            db.ScriptLines.AsNoTracking().Where(l => l.VersionId == versionId).OrderBy(l => l.Position).ToListAsync(ct);
+    }
+
     private static Task<ScriptVersion?> FindEditable(AppDbContext db, Guid productionId, Guid versionId, CancellationToken ct) =>
         db.ScriptVersions.SingleOrDefaultAsync(
             v => v.Id == versionId && v.ProductionId == productionId && v.Status != ScriptVersionStatus.Replaced, ct);
@@ -454,6 +563,8 @@ public static class ScriptEndpoints
     private static ScriptVersionResponse ToResponse(ScriptVersion v) => new(v.Id, v.Name, v.Status, v.CreatedAt, v.PublishedAt);
 
     private static ScriptLineResponse ToResponse(ScriptLine l) => new(l.Id, l.Position, l.Kind, l.Text, l.Speaker);
+
+    private static ScriptLinePreview? ToPreview(ScriptLine? l) => l is null ? null : new(l.Kind, l.Text, l.Speaker);
 
     private static (List<string> Texts, string? Speaker, ValidationProblem? Invalid) Clean(ScriptLineRequest line)
     {
