@@ -4,20 +4,17 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 
 ## Done
 - Phases 0, 1 and 2, and Phase 3 parts 3a (scripts) and 3b (casting), PRs #1 to #17: live; each slice confirmed by the user, the last on 2027-01-01. 3a was confirmed with short test scripts, not a full real one.
-- Phase 3 part 3c, cues: PR #18 (890f5bf), live 2027-01-01, website version 6dd3c9d9; not yet confirmed by the user. Migration `AddCues` adds one table. Tried in local headless Edge (1200 px and 375 px, partly by keyboard, and with 3,000 lines and 429 cues), before the four code review findings were fixed; the fix that refreshes an out-of-date page after a refusal has no test and has not been seen in a browser.
-- Phase 3 part 3d, new versions keep the cues: built 2027-01-01 on the local branch `phase-3-new-versions`; committed there, but not pushed or live. Migration `AddLostCues` adds one nullable column. Passed locally: unit 184/185 (only `Harmful_files_are_read_quickly` failed, on battery; see Rules), API integration 280/280, web 92/92, lint, build and format, all after the seven code review findings were fixed. Tried in local headless Edge (1200 px and 375 px, placing a cue by keyboard, and with 3,000 lines).
+- Phase 3 part 3c, cues: PR #18 (890f5bf), live 2027-01-01, website version 6dd3c9d9; confirmed by the user 2027-01-01. Migration `AddCues` adds one table. Tried in local headless Edge (1200 px and 375 px, partly by keyboard, and with 3,000 lines and 429 cues), before the four code review findings were fixed; the fix that refreshes an out-of-date page after a refusal has no test and has not been seen in a browser.
+- Phase 3 part 3d, new versions keep the cues: PR #19 (5345e68); live 2027-01-01, website version 4a6d2188; confirmed by the user 2027-01-01. Migration `AddLostCues` adds one nullable column. Passed locally: unit 184/185 (only `Harmful_files_are_read_quickly` failed, on battery; see Rules), API integration 280/280, web 92/92, lint, build and format, all after the seven code review findings were fixed. Tried in local headless Edge (1200 px and 375 px, placing a cue by keyboard, and with 3,000 lines).
 - Last tests, 2027-01-01, on 3c: unit 174/174, API integration 277/277, web 90/90, lint, build and format passed locally; CI passed on PR #18 and on `main` at 890f5bf.
-- Last live checks, 2027-01-01: `/api/status` reports 890f5bf and schema `AddCues`; every live website file matched the build; signed-out calls to the casting and cue endpoints get 401, cross-site and direct API calls 403. On 2026-12-31: the same for the script endpoints, `/my-tasks` and the five task endpoints. On 2026-12-30: the same refusals for the calendar link endpoints, a made-up link 404, and the Worker's logs leave out the query string (`cf o11y telemetry query`).
+- Last live checks, 2027-01-01: `/api/status` reports 5345e68 and schema `AddLostCues`; every live website file matched the build; signed-out calls to the casting, cue and script version endpoints get 401, cross-site and direct API calls 403. On 2026-12-31: the same for the script endpoints, `/my-tasks` and the five task endpoints. On 2026-12-30: the same refusals for the calendar link endpoints, a made-up link 404, and the Worker's logs leave out the query string (`cf o11y telemetry query`).
 - Not verified: staying signed in after an API restart on the live site (checked locally only, with a stand-in for Google); the event form's link to Productions when none is in progress (PR #8) has not been seen in a browser.
 
 ## Next
-1. Wait for the user to confirm 3c after trying it signed in, on desktop and phone. Fix what they report first.
-2. 3d: ask before the push, the merge and the deploy. Then the user tries it.
-3. 3e (show mode) follows the Phase 3 plan.
-4. Around 2027-01-07: the user checks Neon's compute hours in its dashboard (asked 2026-12-30). If phone calendars use too much, lengthen the hour in `CalendarFeedCache`.
+1. 3e (show mode) on the branch `phase-3-show-mode`, started 2027-01-01, as in the Phase 3 plan.
+2. Around 2027-01-07: the user checks Neon's compute hours in its dashboard (asked 2026-12-30). If phone calendars use too much, lengthen the hour in `CalendarFeedCache`.
 
 ## Open decisions
-- Do cues (3c) work properly? Asked 2027-01-01 with eight test steps (reply "3c works" or what looked wrong), not answered. The user said only "continue" on 2027-01-01, so 3d was built, but 3c is still not confirmed.
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
 
 ## Decisions made in chat
@@ -94,7 +91,7 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 
 ## Hosting settings
 - **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. On 2026-12-29 the site answered 502 several times before the first good reply, most likely while the API was waking; wait a minute and retry before suspecting the code. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
-- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #18 switched over normally.
+- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #19 switched over normally.
 - For a minute or two after a website deploy, some requests still get the previous version, and new asset paths return the old index.html. Check again before suspecting the deploy.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
 - **Postgres extension:** the calendar needs `btree_gist`; it is installed in production by the `AddSchedule` migration.
