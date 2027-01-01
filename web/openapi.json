@@ -4152,7 +4152,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReportNoteRequest"
+                "$ref": "#/components/schemas/ReportNoteChangeRequest"
               }
             }
           },
@@ -7892,6 +7892,21 @@
           },
           "hasMore": {
             "type": "boolean"
+          }
+        }
+      },
+      "ReportNoteChangeRequest": {
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/ReportNoteRequest"
+          },
+          "to": {
+            "$ref": "#/components/schemas/ReportNoteRequest"
           }
         }
       },

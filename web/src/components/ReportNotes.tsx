@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
+import { setDraft, useDraft } from '../api/drafts'
 import { failure } from '../api/organizations'
 import { departmentNames, useProduction, type Department } from '../api/productions'
 import { reportKey, type EventReport, type ReportNote } from '../api/reports'
@@ -22,16 +23,17 @@ export function ReportNotes({ organizationId, report }: Props) {
   const [open, setOpen] = useState<{ kind: 'edit' | 'delete' | 'task'; note: ReportNote }>()
   const team = useProduction(organizationId, report.productionId).data?.team
   const queryClient = useQueryClient()
-  const close = () => setOpen(undefined)
+  // An answer that arrives late must not close a dialog that was opened after it was closed.
+  const close = () => setOpen((now) => (now === open ? undefined : now))
   const remove = useMutation({
-    mutationFn: async (noteId: string) => {
+    mutationFn: async ({ note: { id: noteId } }: NonNullable<typeof open>) => {
       const { response } = await api.DELETE('/api/orgs/{organizationId}/events/{eventId}/report/notes/{noteId}', {
         params: { path: { organizationId, eventId: report.eventId, noteId } },
       })
       if (!response.ok && response.status !== 404) throw new Error('The note was not deleted. Please try again.')
       await queryClient.invalidateQueries({ queryKey: reportKey(organizationId, report.eventId) })
     },
-    onSuccess: close,
+    onSuccess: (_, deleted) => setOpen((now) => (now === deleted ? undefined : now)),
   })
 
   return (
@@ -94,7 +96,7 @@ export function ReportNotes({ organizationId, report }: Props) {
           isDanger
           isPending={remove.isPending}
           error={remove.error?.message}
-          onConfirm={() => remove.mutate(open.note.id)}
+          onConfirm={() => remove.mutate(open)}
           onClose={close}
         >
           <p className="whitespace-pre-line">{open.note.text}</p>
@@ -137,7 +139,12 @@ interface NoteFormProps {
 
 function NoteForm({ organizationId, eventId, note, onClose }: NoteFormProps) {
   const [department, setDepartment] = useState<Department>(note?.department ?? 'StageManagement')
-  const [text, setText] = useState(note?.text ?? '')
+  const [edited, setEdited] = useState(note?.text ?? '')
+  // A new note is kept while the page shows something else. A dialog is only closed on purpose.
+  const draftKey = `note ${eventId}`
+  const draft = useDraft<string>(draftKey)
+  const text = note ? edited : (draft ?? '')
+  const setText = note ? setEdited : (next: string) => setDraft<string>(draftKey, () => next || undefined)
   const queryClient = useQueryClient()
   const save = useMutation({
     mutationFn: async () => {
@@ -146,7 +153,8 @@ function NoteForm({ organizationId, eventId, note, onClose }: NoteFormProps) {
       const { response, error } = note
         ? await api.PUT('/api/orgs/{organizationId}/events/{eventId}/report/notes/{noteId}', {
             params: { path: { ...path, noteId: note.id } },
-            body,
+            // Only what differs is changed, and refused if it is no longer what the form showed.
+            body: { from: { department: note.department, text: note.text }, to: body },
           })
         : await api.POST('/api/orgs/{organizationId}/events/{eventId}/report/notes', { params: { path }, body })
       if (!response.ok) throw failure(error, 'The note was not saved. Please try again.')

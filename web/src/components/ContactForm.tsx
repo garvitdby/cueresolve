@@ -193,7 +193,7 @@ function DeleteContact({ organizationId, contact, onClose }: { organizationId: s
       onClose={onClose}
     >
       <p>Their details and note are deleted for good. They are also taken out of every production
-        team and event, their unavailable dates are deleted, and any
+        team and event, also out of the attendance in past reports, their unavailable dates are deleted, and any
         invite link made for them stops working. Their tasks stay, with nobody assigned.</p>
     </ConfirmDialog>
   )

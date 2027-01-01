@@ -12,10 +12,10 @@ import type { CurrentOrganization } from './Organization'
 
 /** Who came to an event and what happened there. Used on a phone during it. */
 export function EventReport() {
-  const { id, role } = useOutletContext<CurrentOrganization>()
+  const { id, role, timeZone } = useOutletContext<CurrentOrganization>()
   const { eventId = '' } = useParams()
   const isAllowed = canManageReports(role)
-  const { data, isError, refetch } = useReport(id, eventId, isAllowed)
+  const { data, isError, refetch } = useReport(id, eventId, isAllowed, timeZone)
 
   // Browsers print the title on the page and use it to name a saved PDF.
   const title = data && `Report, ${data.productionTitle}, ${formatDay(data.startsAt)}`

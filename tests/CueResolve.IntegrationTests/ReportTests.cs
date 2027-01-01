@@ -88,6 +88,16 @@ public class ReportTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.True((await g.Report()).IsOpen);
         await g.Ok(g.Attend(g.Ravi, Attendance.Present));
 
+        // Asha's own call is still ahead.
+        await g.Ok(g.Admin.PostAsync($"{g.EventUrl}/attendance/rest-present", null));
+        Assert.Contains(("Asha", null, null), await g.People());
+
+        // A delay can be announced on the day itself.
+        var starts = (await g.Report()).StartsAt;
+        var delayed = await g.Put(hoursLater: 1.5);
+        Assert.Equal(starts.AddHours(1.5).Date == starts.Date ? HttpStatusCode.NoContent : HttpStatusCode.Conflict, delayed.StatusCode);
+        await g.Ok(g.Put());
+
         await g.Ok(g.Admin.PutAsJsonAsync($"{g.EventUrl}/cancellation", new { isCancelled = true }));
         Assert.Equal(HttpStatusCode.Conflict, (await g.Attend(g.Ravi, Attendance.Late)).StatusCode);
         await g.Ok(g.Attend(g.Ravi, null));
@@ -117,6 +127,14 @@ public class ReportTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await g.Ok(g.Save(Empty, Empty with { Incidents = "None" }));
         Assert.Equal(new ReportDetails(starts.AddMinutes(10), null, "Scene 1", null, "None"), (await g.Report()).Report);
 
+        // Both wrote in the same field, so the second has to look first.
+        Assert.Equal(HttpStatusCode.Conflict, (await g.Save(Empty, Empty with { WorkDone = "Scene 2" })).StatusCode);
+
+        // A corrected date takes the actual times along.
+        await g.Ok(g.Put(hoursLater: -48));
+        Assert.Equal(starts.AddMinutes(10).AddDays(-2), (await g.Report()).Report.StartedAt);
+        await g.Ok(g.Put());
+
         var now = (await g.Report()).Report;
         Assert.Equal(HttpStatusCode.Conflict, (await g.Save(now, now with { EndedAt = starts.AddMinutes(5) })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await g.Save(now, now with { EndedAt = starts.AddDays(5) })).StatusCode);
@@ -137,7 +155,16 @@ public class ReportTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, (await g.AddNote("  ")).StatusCode);
         await g.Ok(g.AddNote("The lamp flickers"));
         var note = (await g.Report()).Notes.Single();
-        await g.Ok(g.Admin.PutAsJsonAsync($"{g.EventUrl}/report/notes/{note.Id}", new { department = "Lights", text = "The left lamp flickers" }));
+        await g.Ok(g.Admin.PutAsJsonAsync($"{g.EventUrl}/report/notes/{note.Id}", new
+        {
+            from = new { department = "Props", text = "The lamp flickers" },
+            to = new { department = "Props", text = "The left lamp flickers" },
+        }));
+        // Someone with the older text open can still move it, but not replace the text.
+        Task<HttpResponseMessage> Older(string department, string text) => g.Admin.PutAsJsonAsync($"{g.EventUrl}/report/notes/{note.Id}",
+            new { from = new { department = "Props", text = "The lamp flickers" }, to = new { department, text } });
+        await g.Ok(Older("Lights", "The lamp flickers"));
+        Assert.Equal(HttpStatusCode.Conflict, (await Older("Props", "Other")).StatusCode);
         var task = $"{g.EventUrl}/report/notes/{note.Id}/task";
         await g.Ok(g.Admin.PostAsJsonAsync(task, Group.Task("Check the left lamp")));
         Assert.Equal(HttpStatusCode.Conflict, (await g.Admin.PostAsJsonAsync(task, Group.Task("Again"))).StatusCode);

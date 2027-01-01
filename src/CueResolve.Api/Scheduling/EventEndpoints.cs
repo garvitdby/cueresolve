@@ -332,11 +332,20 @@ public static class EventEndpoints
                 statusCode: 409);
         }
 
+        // A later start on the same day is a delay, which everyone has to hear about.
+        var days = Days(scheduled.StartsAt, details.StartsAt, zone);
         var opensAt = after.Select(id => EventCall.StartsAt(details.StartsAt, OffsetOf(id), zone)).Append(details.StartsAt).Min();
-        if ((scheduled.ProductionId != request.ProductionId || (scheduled.StartsAt != details.StartsAt && opensAt > DateTimeOffset.UtcNow))
+        if ((scheduled.ProductionId != request.ProductionId || (days != 0 && opensAt > DateTimeOffset.UtcNow))
             && await db.ScheduledEvents.Where(e => e.Id == scheduled.Id).AnyAsync(ReportEndpoints.HasReport(db), ct))
             return TypedResults.Problem(
                 "This event has attendance or a report, so it took place. Schedule a new event instead of moving this one.", statusCode: 409);
+        // The date was wrong, so the actual times were on the wrong day too.
+        if (days != 0 && await db.RehearsalReports.SingleOrDefaultAsync(r => r.EventId == scheduled.Id, ct) is { } report)
+        {
+            report.StartedAt = Moved(report.StartedAt);
+            report.EndedAt = Moved(report.EndedAt);
+            DateTimeOffset? Moved(DateTimeOffset? at) => at is { } moment ? WallClock.Add(moment, days * 24 * 60, zone) : null;
+        }
 
         // Someone who left the team stays on past events, but must not come back by moving one into the future.
         var isMoved = scheduled.StartsAt != details.StartsAt || scheduled.EndsAt != details.EndsAt;
@@ -366,6 +375,9 @@ public static class EventEndpoints
         }
         return null;
     }
+
+    private static int Days(DateTimeOffset from, DateTimeOffset to, TimeZoneInfo zone) =>
+        DateOnly.FromDateTime(WallClock.FromMoment(to, zone)).DayNumber - DateOnly.FromDateTime(WallClock.FromMoment(from, zone)).DayNumber;
 
     internal static async Task<ProblemHttpResult?> CheckTeam(
         AppDbContext db, Guid productionId, IReadOnlyCollection<Guid> contactIds, CancellationToken ct)

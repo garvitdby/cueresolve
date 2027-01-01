@@ -6,6 +6,25 @@ namespace CueResolve.UnitTests;
 public class EventCallTests
 {
     [Theory]
+    [InlineData(Attendance.Absent, Attendance.Late, Attendance.Late)]
+    [InlineData(Attendance.Excused, Attendance.Present, Attendance.Present)]
+    [InlineData(Attendance.Late, Attendance.Absent, Attendance.Late)]
+    [InlineData(Attendance.Present, null, Attendance.Present)]
+    [InlineData(null, Attendance.Absent, Attendance.Absent)]
+    public void Whoever_was_seen_under_either_name_was_there(Attendance? kept, Attendance? other, Attendance? expected)
+    {
+        static EventCall Call(Attendance? attendance)
+        {
+            var call = new EventCall { EventId = Guid.Empty, ContactId = Guid.Empty };
+            call.Attend(attendance, 5);
+            return call;
+        }
+        var call = Call(kept);
+        call.Absorb(Call(other), true);
+        Assert.Equal((expected, expected == Attendance.Late ? 5 : null), (call.Attendance, call.MinutesLate));
+    }
+
+    [Theory]
     [InlineData(60, Confirmed, null, Declined, false, null, Declined)] // The other time is earlier, so its answer counts.
     [InlineData(60, Confirmed, null, null, false, null, null)]
     [InlineData(null, Confirmed, 60, Declined, false, null, Confirmed)]

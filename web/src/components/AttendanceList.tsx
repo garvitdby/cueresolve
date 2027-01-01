@@ -1,5 +1,5 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { onlineManager, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router'
 import { api } from '../api/client'
 import { failure } from '../api/organizations'
@@ -17,7 +17,7 @@ const pressed: Record<Attendance, string> = {
 
 /** Who came. Every tap is saved at once, because a phone may go back into a pocket at any moment. */
 export function AttendanceList({ report }: { report: EventReport }) {
-  const { id } = useOutletContext<CurrentOrganization>()
+  const { id, timeZone } = useOutletContext<CurrentOrganization>()
   const queryClient = useQueryClient()
   const rest = useMutation({
     mutationFn: async () => {
@@ -28,7 +28,10 @@ export function AttendanceList({ report }: { report: EventReport }) {
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: reportKey(id, report.eventId) }),
   })
-  const open = report.people.filter(({ attendance }) => !attendance).length
+  // Nobody can be there before their own call.
+  const now = wallNow(timeZone)
+  const called = report.people.filter(({ startsAt }) => startsAt <= now)
+  const open = called.filter(({ attendance }) => !attendance).length
 
   return (
     <section aria-labelledby="attendance">
@@ -47,9 +50,14 @@ export function AttendanceList({ report }: { report: EventReport }) {
       )}
       {report.isOpen && open > 0 && (
         <Button look="secondary" onClick={() => rest.mutate()} disabled={rest.isPending} className="mt-4">
-          {open === report.people.length ? 'Everyone is present' : 'Everyone else is present'}
+          {called.length < report.people.length
+            ? 'Everyone else called so far is present'
+            : open === called.length
+              ? 'Everyone is present'
+              : 'Everyone else is present'}
         </Button>
       )}
+      <Waiting isPaused={rest.isPaused} />
       {rest.isError && (
         <p role="alert" className="mt-2 font-semibold text-danger">
           {rest.error.message}
@@ -63,6 +71,8 @@ function Person({ report, person }: { report: EventReport; person: EventReport['
   const { id, timeZone } = useOutletContext<CurrentOrganization>()
   const queryClient = useQueryClient()
   const save = useMutation({
+    // One after the other, so the last tap wins.
+    scope: { id: `attendance ${report.eventId} ${person.contactId}` },
     mutationFn: async (body: { attendance: Attendance | null; minutesLate: number | null }) => {
       const { response, error } = await api.PUT('/api/orgs/{organizationId}/events/{eventId}/calls/{contactId}/attendance', {
         params: { path: { organizationId: id, eventId: report.eventId, contactId: person.contactId } },
@@ -93,12 +103,12 @@ function Person({ report, person }: { report: EventReport; person: EventReport['
                 type="button"
                 aria-pressed={isPressed}
                 // Clearing works even when the rest is closed.
-                disabled={save.isPending || (!report.isOpen && !isPressed)}
+                disabled={!report.isOpen && !isPressed}
                 onClick={() =>
                   save.mutate(
                     isPressed
                       ? { attendance: null, minutesLate: null }
-                      : { attendance: kind, minutesLate: kind === 'Late' ? minutesLate(person.startsAt, wallNow(timeZone)) : null },
+                      : { attendance: kind, minutesLate: kind === 'Late' ? minutesLate(person.startsAt, report.endsAt, wallNow(timeZone)) : null },
                   )
                 }
                 className={`min-h-11 rounded border px-3 font-semibold ${isPressed ? pressed[kind] : 'border-ink-soft bg-sheet disabled:opacity-60'}`}
@@ -114,10 +124,11 @@ function Person({ report, person }: { report: EventReport; person: EventReport['
           key={shown.minutesLate}
           name={person.name}
           minutes={shown.minutesLate}
-          disabled={!report.isOpen || save.isPending}
+          disabled={!report.isOpen}
           onSave={(minutes) => save.mutate({ attendance: 'Late', minutesLate: minutes })}
         />
       )}
+      <Waiting isPaused={save.isPaused} />
       {save.isError && (
         <p role="alert" className="mt-2 font-semibold text-danger">
           {save.error.message}
@@ -125,6 +136,18 @@ function Person({ report, person }: { report: EventReport; person: EventReport['
       )}
     </li>
   )
+}
+
+/** Without a connection, a choice looks made but has reached nobody. */
+function Waiting({ isPaused }: { isPaused: boolean }) {
+  const isWaiting = isPaused && !onlineManager.isOnline()
+  useEffect(() => {
+    if (!isWaiting) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [isWaiting])
+  return isWaiting && <p className="mt-2 font-semibold text-danger">No connection. Not saved yet, so keep this page open.</p>
 }
 
 function MinutesLate(props: { name: string; minutes: number | null; disabled: boolean; onSave: (minutes: number | null) => void }) {

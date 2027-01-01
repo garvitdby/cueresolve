@@ -41,11 +41,14 @@ public record ReportNoteTaskResponse(string Title, TaskItemStatus Status);
 /// <param name="MinutesLate">Only for someone who was late, and optional then.</param>
 public record AttendanceRequest(Attendance? Attendance, [Range(1, EventCall.MaxMinutesLate)] int? MinutesLate);
 
-/// <summary>Only what differs between the two is changed, so an edit cannot undo what someone else changed meanwhile.</summary>
-/// <param name="From">The report as the page showed it.</param>
+/// <summary>Only what differs between the two is changed, and refused when it is no longer as in the first.</summary>
+/// <param name="From">What each field said when its edit began.</param>
 public record ReportChangeRequest(ReportDetails From, ReportDetails To);
 
 public record ReportNoteRequest(Department Department, [Required, MaxLength(ReportNote.TextMaxLength)] string Text);
+
+/// <summary>Like a change to the report.</summary>
+public record ReportNoteChangeRequest(ReportNoteRequest From, ReportNoteRequest To);
 
 public record ReportSummaryResponse(
     Guid EventId, EventType Type, string? Title, DateTime StartsAt, DateTime EndsAt, int Called, int Present, int Late, int Absent,
@@ -175,6 +178,12 @@ public static class ReportEndpoints
             var isNew = report is null;
             report ??= new RehearsalReport { EventId = eventId };
 
+            var saved = new ReportDetails(
+                OnClock(report.StartedAt, zone), OnClock(report.EndedAt, zone), report.WorkDone, report.Notes, report.Incidents);
+            if (IsStale(from.StartedAt, to.StartedAt, saved.StartedAt) || IsStale(from.EndedAt, to.EndedAt, saved.EndedAt)
+                || IsStale(from.WorkDone, to.WorkDone, saved.WorkDone) || IsStale(from.Notes, to.Notes, saved.Notes)
+                || IsStale(from.Incidents, to.Incidents, saved.Incidents)) return Stale();
+
             if (to.StartedAt != from.StartedAt)
             {
                 if (!TryTime(to.StartedAt, scheduled, zone, out var startedAt)) return WrongTime();
@@ -212,14 +221,14 @@ public static class ReportEndpoints
         return problem is null ? TypedResults.NoContent() : problem;
     }
 
-    /// <summary>Marks everyone as present who has no attendance yet.</summary>
+    /// <summary>Marks everyone as present who was called by now and has no attendance yet.</summary>
     private static async Task<Results<NoContent, ProblemHttpResult>> SetRestPresent(
         Guid eventId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
-        var problem = await Change(db, user, eventId, true, async (_, _) =>
+        var problem = await Change(db, user, eventId, true, async (scheduled, zone) =>
         {
             foreach (var call in await db.EventCalls.Where(c => c.EventId == eventId && c.Attendance == null).ToListAsync(ct))
-                call.Attend(Attendance.Present, null);
+                if (EventCall.StartsAt(scheduled.StartsAt, call.CallOffset, zone) <= DateTimeOffset.UtcNow) call.Attend(Attendance.Present, null);
             return null;
         }, ct);
         return problem is null ? TypedResults.NoContent() : problem;
@@ -240,13 +249,16 @@ public static class ReportEndpoints
     }
 
     private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> UpdateNote(
-        Guid eventId, Guid noteId, ReportNoteRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
+        Guid eventId, Guid noteId, ReportNoteChangeRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
     {
-        if (ContactDetails.CleanNote(request.Text) is not { } text) return NoText();
+        var (from, to) = (request.From, request.To);
+        if (ContactDetails.CleanNote(to.Text) is not { } text) return NoText();
         var problem = await Change(db, user, eventId, true, async (_, _) =>
         {
             if (await FindNote(db, eventId, noteId, ct) is not { } note) return NoteGone();
-            (note.Department, note.Text) = (request.Department, text);
+            if (IsStale(from.Text, to.Text, note.Text) || (from.Department != to.Department && from.Department != note.Department)) return Stale();
+            if (to.Text != from.Text) note.Text = text;
+            if (to.Department != from.Department) note.Department = to.Department;
             return null;
         }, ct);
         return problem is null ? TypedResults.NoContent() : problem;
@@ -321,6 +333,13 @@ public static class ReportEndpoints
         db.ReportNotes.SingleOrDefaultAsync(n => n.Id == noteId && n.EventId == eventId, ct);
 
     private static ProblemHttpResult NoteGone() => TypedResults.Problem("This note no longer exists.", statusCode: 404);
+
+    /// <summary>Whether a changed field was changed by someone else too. Both may have made the same change.</summary>
+    private static bool IsStale<T>(T from, T to, T saved) =>
+        !Equals(from, to) && !Equals(from, saved) && !Equals(to, saved);
+
+    private static ProblemHttpResult Stale() =>
+        TypedResults.Problem("Someone else changed this meanwhile. Look at it again, then save.", statusCode: 409);
 
     private static ProblemHttpResult WrongTime() =>
         TypedResults.Problem("The actual times must be real times close to the event.", statusCode: 409);

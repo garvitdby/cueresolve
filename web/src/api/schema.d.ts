@@ -1754,6 +1754,10 @@ export interface components {
             reports: components["schemas"]["ReportSummaryResponse"][];
             hasMore: boolean;
         };
+        ReportNoteChangeRequest: {
+            from: components["schemas"]["ReportNoteRequest"];
+            to: components["schemas"]["ReportNoteRequest"];
+        };
         ReportNoteRequest: {
             department: components["schemas"]["Department"];
             text: string;
@@ -4840,7 +4844,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReportNoteRequest"];
+                "application/json": components["schemas"]["ReportNoteChangeRequest"];
             };
         };
         responses: {

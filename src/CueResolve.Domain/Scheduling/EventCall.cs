@@ -43,6 +43,8 @@ public class EventCall : ITenantOwned
     /// <summary>Null when they were not late, or nobody noted how much.</summary>
     public int? MinutesLate { get; private set; }
 
+    private bool WasThere => Attendance is Scheduling.Attendance.Present or Scheduling.Attendance.Late;
+
     public void Attend(Attendance? attendance, int? minutesLate) =>
         (Attendance, MinutesLate) = (attendance, attendance == Scheduling.Attendance.Late ? minutesLate : null);
 
@@ -52,7 +54,8 @@ public class EventCall : ITenantOwned
     {
         var difference = (other.CallOffset ?? 0) - (CallOffset ?? 0);
         if (difference < 0) CallOffset = other.CallOffset;
-        if (Attendance is null) Attend(other.Attendance, other.MinutesLate);
+        // Who was seen under either name was there.
+        if (Attendance is null || (!WasThere && other.WasThere)) Attend(other.Attendance, other.MinutesLate);
         if (isOver || difference == 0 ? Reply is null : difference < 0) (Reply, RepliedAt) = (other.Reply, other.RepliedAt);
     }
 
