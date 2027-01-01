@@ -5,7 +5,7 @@ import { formatTimeOn, type ScheduledEvent } from './schedule'
 const maxMinutesEarly = 240
 const dayMinutes = 24 * 60
 
-/** Minutes from the event's start. Null is the start itself. */
+/** Minutes on the clock from the event's start. Null and 0 are the start itself. */
 export type Offset = number | null
 
 export interface Call {
@@ -29,13 +29,16 @@ export interface SceneCall extends Call {
   reasons: string[]
 }
 
+/** Whether two times are the same is only known with the start written one way. */
+const at = (offset: Offset | undefined) => offset ?? 0
+
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
 
 /** How long an event lasts. Undefined until both times are filled in. */
 export const lengthOf = (start: string, end: string) =>
   start && end ? (minutes(end) - minutes(start) + dayMinutes) % dayMinutes || undefined : undefined
 
-/** What the clock shows then, such as 19:30. Empty for the start itself. */
+/** What the clock shows then, such as 19:30. Empty without a time of its own. */
 export function clockAt(start: string, offset: Offset) {
   if (offset === null || !start) return ''
   const time = (((minutes(start) + offset) % dayMinutes) + dayMinutes) % dayMinutes
@@ -46,7 +49,6 @@ export function clockAt(start: string, offset: Offset) {
 export function offsetAt(start: string, end: string, time: string, canBeEarly: boolean): Offset {
   if (!time || !start) return null
   const after = (minutes(time) - minutes(start) + dayMinutes) % dayMinutes
-  if (after === 0) return null
   const length = lengthOf(start, end)
   const isEarly = canBeEarly && length !== undefined && after >= length && dayMinutes - after <= maxMinutesEarly
   return isEarly ? after - dayMinutes : after
@@ -73,7 +75,7 @@ export function callsFor(scenes: ChosenScene[], casting: Casting, withUnderstudi
         if (!call) calls.set(contactId, { contactId, name, offset, reasons: [reason] })
         else {
           call.reasons.push(reason)
-          if ((offset ?? 0) < (call.offset ?? 0)) call.offset = offset
+          if (at(offset) < at(call.offset)) call.offset = offset
         }
       }
     }
@@ -82,14 +84,20 @@ export function callsFor(scenes: ChosenScene[], casting: Casting, withUnderstudi
 }
 
 /** Changes the calls as the scenes changed, and leaves alone who and what was chosen by hand. */
-export function followScenes(calls: Call[], before: Call[], after: Call[], byHand: ReadonlySet<string>): Call[] {
+export function followScenes(
+  calls: Call[],
+  before: Call[],
+  after: Call[],
+  byHand: ReadonlySet<string>,
+  timedByHand: ReadonlySet<string> = new Set(),
+): Call[] {
   const was = new Map(before.map((call) => [call.contactId, call.offset]))
   const now = new Map(after.map((call) => [call.contactId, call.offset]))
   const kept = calls
     .filter(({ contactId }) => byHand.has(contactId) || !was.has(contactId) || now.has(contactId))
     .map((call) => {
       const offset = now.get(call.contactId)
-      const followed = was.has(call.contactId) && was.get(call.contactId) === call.offset
+      const followed = !timedByHand.has(call.contactId) && was.has(call.contactId) && at(was.get(call.contactId)) === at(call.offset)
       return offset !== undefined && followed ? { ...call, offset } : call
     })
   const added = after
@@ -98,10 +106,20 @@ export function followScenes(calls: Call[], before: Call[], after: Call[], byHan
   return [...kept, ...added]
 }
 
+/** People and times on a saved event that its scenes do not explain, so someone chose them. */
+export function chosenBefore(calls: Call[], needed: Call[]) {
+  const offsets = new Map(needed.map(({ contactId, offset }) => [contactId, offset]))
+  const ids = (chosen: Call[]) => chosen.map(({ contactId }) => contactId)
+  return {
+    people: ids(calls.filter(({ contactId }) => !offsets.has(contactId))),
+    times: ids(calls.filter(({ contactId, offset }) => !offsets.has(contactId) || at(offsets.get(contactId)) !== at(offset))),
+  }
+}
+
 /** Only people whose time is not what it was, so saving cannot undo what someone else changed. */
 export const changedTimes = (before: Call[], after: Call[]) =>
   after
-    .filter(({ contactId, offset }) => (before.find((call) => call.contactId === contactId)?.offset ?? null) !== offset)
+    .filter(({ contactId, offset }) => at(before.find((call) => call.contactId === contactId)?.offset) !== at(offset))
     .map(({ contactId, offset }) => ({ contactId, callOffset: offset }))
 
 /** In the order of the script, with the ones it has lost at the end. */

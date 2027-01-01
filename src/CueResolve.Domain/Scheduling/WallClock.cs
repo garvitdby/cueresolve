@@ -18,6 +18,15 @@ public static class WallClock
     public static DateTime FromMoment(DateTimeOffset moment, TimeZoneInfo zone) =>
         TimeZoneInfo.ConvertTime(moment, zone).DateTime;
 
+    /// <summary>When a clock shows that many minutes more, or the next time it shows when the clocks skip that one.</summary>
+    public static DateTimeOffset Add(DateTimeOffset moment, int minutes, TimeZoneInfo zone)
+    {
+        var wall = FromMoment(moment, zone).AddMinutes(minutes);
+        DateTimeOffset result;
+        while (!TryToMoment(wall, zone, out result)) wall = wall.AddMinutes(1);
+        return result;
+    }
+
     public static DateTimeOffset StartOfDay(DateOnly day, TimeZoneInfo zone)
     {
         var wall = day.ToDateTime(TimeOnly.MinValue);

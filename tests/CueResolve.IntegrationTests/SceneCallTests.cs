@@ -4,6 +4,7 @@ using CueResolve.Api.Productions;
 using CueResolve.Api.Scheduling;
 using CueResolve.Api.Scripts;
 using CueResolve.Domain.Organizations;
+using CueResolve.Domain.Scripts;
 
 namespace CueResolve.IntegrationTests;
 
@@ -81,7 +82,11 @@ public class SceneCallTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var ravi = await g.AddPerson("Ravi");
         await g.Ok(g.Admin.PostAsJsonAsync($"/api/orgs/{g.Id}/contacts/{ravi}/unavailability", new
         {
-            firstDay = "2030-01-12", lastDay = "2030-01-12", startTime = "17:00:00", endTime = "19:00:00", weekdays = Array.Empty<string>(),
+            firstDay = "2030-01-12",
+            lastDay = "2030-01-12",
+            startTime = "17:00:00",
+            endTime = "19:00:00",
+            weekdays = Array.Empty<string>(),
             reason = (string?)null,
         }), HttpStatusCode.Created);
         Assert.Equal(HttpStatusCode.Conflict, (await g.Post([ravi], [], [])).StatusCode);
@@ -108,7 +113,12 @@ public class SceneCallTests(ApiFactory factory) : IClassFixture<ApiFactory>
         {
             var response = await g.Admin.PostAsJsonAsync($"/api/orgs/{g.Id}/contacts/{ravi}/unavailability", new
             {
-                firstDay = "2030-01-12", lastDay = "2030-01-12", startTime = from, endTime = to, weekdays = Array.Empty<string>(), reason = (string?)null,
+                firstDay = "2030-01-12",
+                lastDay = "2030-01-12",
+                startTime = from,
+                endTime = to,
+                weekdays = Array.Empty<string>(),
+                reason = (string?)null,
             });
             return (await response.Content.ReadFromJsonAsync<UnavailabilityAddedResponse>(OrganizationHelpers.Json))!.AffectedEvents.Count;
         }
@@ -138,6 +148,77 @@ public class SceneCallTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         await g.Ok(g.Admin.PostAsync($"{g.ProductionUrl}/script/versions/{g.Versions[0]}/restore", null));
         Assert.Equal([("Scene 1", old[0]), ("Scene 2", old[1]), ("दृश्य 3", old[2])], (await g.Event()).Scenes.Select(s => (s.Title, s.LineId!.Value)));
+    }
+
+    [Fact]
+    public async Task A_cut_scene_is_not_mistaken_for_the_one_that_gets_its_number()
+    {
+        var g = await NewGroup("Scene 1\n\nRam: Who is there?\n\nScene 2\n\nSita: Me.\n\nScene 3\n\nRaja: Silence in the hall!");
+        await g.Create([], [], [new(null, (await g.Headings())[1], null)]);
+        await g.Publish("Scene 1\n\nRam: Who is there?\n\nScene 2\n\nRaja: Silence in the hall!");
+        Assert.Null(Assert.Single((await g.Event()).Scenes).LineId);
+    }
+
+    [Fact]
+    public async Task An_event_that_is_moved_ahead_catches_up_with_the_script()
+    {
+        var g = await NewGroup();
+        var id = await g.Create([], [], [new(null, (await g.Headings())[1], 30)], "2026-01-12T18:00", "2026-01-12T21:00");
+        await g.Publish("Scene 1\n\nVidushak: New.\n\nScene 2\n\nRam: Who is there?\n\nScene 3\n\nSita: Me.");
+        await g.Ok(g.Put(id, null, null, null));
+        var scene = Assert.Single((await g.Event()).Scenes);
+        Assert.Equal(("Scene 3", (await g.Headings())[2], 30), (scene.Title, scene.LineId!.Value, scene.StartOffset));
+    }
+
+    [Fact]
+    public async Task Corrected_and_joined_headings_show_on_the_event()
+    {
+        var g = await NewGroup("Scene 1\n\nRam: Hello.\n\nScene 2\nScene 2 in the garden\n\nSita: Me.");
+        var headings = (await g.Admin.Read<ScriptResponse>($"{g.ProductionUrl}/script")).Lines.Where(l => l.Kind == ScriptLineKind.Scene).ToList();
+        var garden = (await g.Headings())[^1];
+        await g.Create([], [], [new(null, garden, null)]);
+        var lines = $"{g.ProductionUrl}/script/versions/{g.Versions[0]}/lines";
+        await g.Ok(g.Admin.PostAsync($"{lines}/{headings[1].Id}/join", null), HttpStatusCode.OK);
+        var scene = Assert.Single((await g.Event()).Scenes);
+        Assert.Equal((headings[1].Id, "Scene 2 Scene 2 in the garden"), (scene.LineId!.Value, scene.Title));
+
+        await g.Ok(g.Admin.PutAsJsonAsync($"{lines}/{headings[1].Id}", new ScriptLineChangeRequest(
+            new(ScriptLineKind.Scene, scene.Title, null), new(ScriptLineKind.Scene, "The garden", null)), OrganizationHelpers.Json), HttpStatusCode.OK);
+        Assert.Equal("The garden", Assert.Single((await g.Event()).Scenes).Title);
+    }
+
+    [Fact]
+    public async Task Merging_keeps_the_earlier_call_time()
+    {
+        var g = await NewGroup();
+        var (asha, twin) = (await g.AddPerson("Asha"), await g.AddPerson("Asha K"));
+        await g.Create([asha, twin], [new(asha, 90)], []);
+        await g.Ok(g.Admin.PostAsJsonAsync($"/api/orgs/{g.Id}/contacts/{asha}/merge", new { duplicateId = twin }));
+        Assert.Null(Assert.Single((await g.Event()).Called).CallOffset);
+    }
+
+    [Fact]
+    public async Task Another_production_starts_without_the_old_call_times()
+    {
+        var g = await NewGroup();
+        var ravi = await g.AddPerson("Ravi");
+        var id = await g.Create([ravi], [new(ravi, 60)], []);
+        g.Production = await g.CreateProduction("Macbeth");
+        await g.AddToTeam(ravi);
+        await g.Ok(g.Put(id, [ravi], [], null));
+        Assert.Null(Assert.Single((await g.Event()).Called).CallOffset);
+    }
+
+    [Fact]
+    public async Task An_accepted_conflict_stays_accepted_when_the_other_call_time_changes()
+    {
+        var g = await NewGroup();
+        var ravi = await g.AddPerson("Ravi");
+        var first = await g.Create([ravi], [], []);
+        Assert.Equal(HttpStatusCode.Created, (await g.Post([ravi], [], [], "2030-01-12T20:00", "2030-01-12T22:00", "He comes late")).StatusCode);
+        await g.Ok(g.Put(first, null, [new(ravi, 60)], null));
+        var second = (await g.Events()).Single(e => e.Id != first);
+        Assert.Equal(("He comes late", true), (second.OverrideReason, Assert.Single(second.Conflicts!).IsOverridden));
     }
 
     [Fact]
@@ -172,12 +253,12 @@ public class SceneCallTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Contains("DTSTART:20300112T140000Z", await factory.CreateProxiedClient().GetStringAsync($"/api/calendar.ics?key={token}"));
     }
 
-    private async Task<Group> NewGroup()
+    private async Task<Group> NewGroup(string play = Play)
     {
         var admin = await factory.NewUser("Admin");
         var group = new Group(admin, await admin.CreateOrganization());
         group.Production = await group.CreateProduction("Hamlet");
-        await group.Publish(Play);
+        await group.Publish(play);
         return group;
     }
 

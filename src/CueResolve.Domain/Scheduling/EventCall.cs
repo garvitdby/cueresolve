@@ -12,8 +12,9 @@ public class EventCall : ITenantOwned
     public Guid OrganizationId { get; set; }
     public required Guid EventId { get; init; }
     public required Guid ContactId { get; set; }
-    /// <summary>Minutes from the event's start to when they are called, so moving the event moves it too. Null at the start.</summary>
+    /// <summary>Minutes on the clock from the event's start to when they are called, so moving the event moves it too. Null at the start.</summary>
     public int? CallOffset { get; set; }
 
-    public static DateTimeOffset StartsAt(DateTimeOffset eventStartsAt, int? offset) => eventStartsAt.AddMinutes(offset ?? 0);
+    public static DateTimeOffset StartsAt(DateTimeOffset eventStartsAt, int? offset, TimeZoneInfo zone) =>
+        offset is { } minutes ? WallClock.Add(eventStartsAt, minutes, zone) : eventStartsAt;
 }

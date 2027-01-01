@@ -15,6 +15,6 @@ public class EventScene : ITenantOwned
     /// <summary>Copies, so the event still says what it was about when the script no longer has the scene.</summary>
     public string? Act { get; set; }
     public required string Title { get; set; }
-    /// <summary>Minutes from the event's start, so moving the event moves it too. Null without a time of its own.</summary>
+    /// <summary>Minutes on the clock from the event's start, so moving the event moves it too. Null without a time of its own.</summary>
     public int? StartOffset { get; set; }
 }

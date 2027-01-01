@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Casting } from './casting'
-import { callsFor, changedTimes, clockAt, followScenes, inScriptOrder, isPossible, lengthOf, offsetAt, ownCallTime, type ChosenScene } from './sceneCalls'
+import { callsFor, changedTimes, chosenBefore, clockAt, followScenes, inScriptOrder, isPossible, lengthOf, offsetAt, ownCallTime, type ChosenScene } from './sceneCalls'
 
 const person = (name: string, part: 'Main' | 'Understudy' = 'Main') => ({ contactId: name.toLowerCase(), name, part, isYou: false })
 const scene = (id: string | null, speaking: string[], silent: string[] = []) => ({ id, act: null, title: id, speaking, silent, clashes: [] })
@@ -45,7 +45,14 @@ test('changing the scenes leaves alone what was done by hand', () => {
   expect(followScenes([call('ravi'), call('meera')], [call('ravi'), call('meera')], [], new Set(['meera']))).toEqual([call('meera')])
   // Taken off by hand, they do not come back.
   expect(followScenes([], [], [call('ravi')], new Set(['ravi']))).toEqual([])
-  expect(changedTimes([call('ravi', 30), call('meera')], [call('ravi'), call('meera'), call('asha', 5)])).toEqual([
+  // A time set by hand stays, even while it happens to be the scene's.
+  expect(followScenes([call('ravi', 30)], [call('ravi', 30)], [call('ravi', 75)], new Set(), new Set(['ravi']))).toEqual([call('ravi', 30)])
+  // Saved without a scene that explains them, or at another time, they were chosen.
+  expect(chosenBefore([call('crew'), call('ravi', 30), call('meera', 0)], [call('ravi', 60), call('meera')])).toEqual({
+    people: ['crew'],
+    times: ['crew', 'ravi'],
+  })
+  expect(changedTimes([call('ravi', 30), call('meera')], [call('ravi'), call('meera', 0), call('asha', 5)])).toEqual([
     { contactId: 'ravi', callOffset: null },
     { contactId: 'asha', callOffset: 5 },
   ])
@@ -59,7 +66,9 @@ test('times move with the event, also over midnight', () => {
   expect(clockAt('18:00', null)).toBe('')
   expect(offsetAt('22:00', '01:00', '00:30', true)).toBe(150)
   expect(offsetAt('18:00', '21:00', '17:30', true)).toBe(-30)
-  expect(offsetAt('18:00', '21:00', '18:00', true)).toBeNull()
+  // Typing may pass through the start, so that must not empty the field.
+  expect(clockAt('18:00', offsetAt('18:00', '21:00', '18:00', true))).toBe('18:00')
+  expect(offsetAt('18:00', '21:00', '', true)).toBeNull()
   // Not possible, so it is kept as it is and reported.
   expect(isPossible(offsetAt('18:00', '21:00', '17:30', false), 180, false)).toBe(false)
   expect(isPossible(offsetAt('18:00', '21:00', '12:00', true), 180, true)).toBe(false)

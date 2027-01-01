@@ -9,6 +9,7 @@ import '@fullcalendar/react/themes/classic/theme.css'
 import { useMemo, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router'
 import { useProductions } from '../api/productions'
+import { ownCallTime } from '../api/sceneCalls'
 import {
   addDays,
   canManageSchedule,
@@ -88,7 +89,7 @@ export function Calendar() {
         extendedProps: {
           isCancelled: event.isCancelled,
           venueName: event.venueName,
-          marks: [isCalled(event) && !event.isCancelled && 'You’re called', !!event.conflicts?.length && 'Conflict'].filter(Boolean),
+          marks: [isCalled(event) && !event.isCancelled && (ownCallTime(event) ? `You’re called at ${ownCallTime(event)}` : 'You’re called'), !!event.conflicts?.length && 'Conflict'].filter(Boolean),
         },
       })),
     [shown],

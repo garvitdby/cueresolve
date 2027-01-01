@@ -141,7 +141,7 @@ public static class UnavailabilityEndpoints
             select new { e.Id, p.Title, e.Type, e.StartsAt, call.CallOffset, e.EndsAt }).ToListAsync(ct);
         return upcoming
             .Select(e => new AffectedEventResponse(
-                e.Id, e.Title, e.Type, WallClock.FromMoment(EventCall.StartsAt(e.StartsAt, e.CallOffset), zone), WallClock.FromMoment(e.EndsAt, zone)))
+                e.Id, e.Title, e.Type, WallClock.FromMoment(EventCall.StartsAt(e.StartsAt, e.CallOffset, zone), zone), WallClock.FromMoment(e.EndsAt, zone)))
             .Where(e => unavailability.Overlapping(e.StartsAt, e.EndsAt).Any())
             .ToList();
     }

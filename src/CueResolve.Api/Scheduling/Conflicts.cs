@@ -17,8 +17,14 @@ public record ConflictResponse(
     Guid ContactId, string Name, ConflictKind Kind, DateTime? StartsAt, DateTime? EndsAt,
     string? ProductionTitle, EventType? EventType, bool IsOverridden = false)
 {
-    /// <summary>What an event remembers of a conflict someone chose to go ahead with.</summary>
-    internal string Key() => $"{ContactId}|{Kind}|{StartsAt:s}|{EndsAt:s}";
+    /// <summary>When the other event starts for everyone, in the same clock times.</summary>
+    internal DateTime? EventStartsAt { get; init; }
+
+    /// <summary>
+    /// What an event remembers of a conflict someone chose to go ahead with. It names the whole other event, so
+    /// giving the person another call time there does not make it a new conflict.
+    /// </summary>
+    internal string Key() => $"{ContactId}|{Kind}|{EventStartsAt ?? StartsAt:s}|{EndsAt:s}";
 }
 
 /// <summary>Describes the refusal in OpenAPI. The conflicts are only there when a reason would get past it.</summary>
@@ -52,7 +58,7 @@ public static class Conflicts
             .Where(u => people.Contains(u.ContactId) && u.FirstDay <= lastDay && (u.LastDay == null || u.LastDay >= firstDay))
             .ToListAsync(ct)).ToLookup(u => u.ContactId);
         // An event that starts later may still call someone before this one ends.
-        var latestStart = latest.AddMinutes(EventCall.MaxMinutesEarly);
+        var latestStart = latest.AddMinutes(EventCall.MaxMinutesEarly + 60); // The clocks can change in between.
         var called = (await (
             from call in db.EventCalls
             where people.Contains(call.ContactId)
@@ -62,7 +68,7 @@ public static class Conflicts
             orderby e.StartsAt, e.Id
             select new { call.ContactId, e.Id, e.StartsAt, call.CallOffset, e.EndsAt, e.Type, p.Title })
             .ToListAsync(ct))
-            .Select(c => new { c.ContactId, c.Id, StartsAt = EventCall.StartsAt(c.StartsAt, c.CallOffset), c.EndsAt, c.Type, c.Title })
+            .Select(c => new { c.ContactId, c.Id, EventStartsAt = c.StartsAt, StartsAt = EventCall.StartsAt(c.StartsAt, c.CallOffset, zone), c.EndsAt, c.Type, c.Title })
             .ToLookup(c => c.ContactId);
 
         IEnumerable<ConflictResponse> Of(Slot slot, Guid person, DateTimeOffset startsAt)
@@ -78,7 +84,8 @@ public static class Conflicts
             foreach (var other in called[person])
                 if (other.Id != slot.EventId && other.StartsAt < slot.EndsAt && other.EndsAt > startsAt)
                     yield return new(person, names[person], ConflictKind.OtherEvent, WallClock.FromMoment(other.StartsAt, zone),
-                        WallClock.FromMoment(other.EndsAt, zone), other.Title, other.Type);
+                        WallClock.FromMoment(other.EndsAt, zone), other.Title, other.Type)
+                    { EventStartsAt = WallClock.FromMoment(other.EventStartsAt, zone) };
         }
 
         return slots

@@ -469,6 +469,9 @@ public static class ScriptEndpoints
                 .ExecuteUpdateAsync(set => set.SetProperty(s => s.LineId, line.Id), ct);
             // Only cues that need a place are left there, and they just wait near it.
             await db.Cues.Where(c => c.LineId == next.Id).ExecuteUpdateAsync(set => set.SetProperty(c => c.LineId, line.Id), ct);
+            var chosen = db.EventScenes.Where(s => s.LineId == line.Id);
+            await db.EventScenes.Where(s => s.LineId == next.Id && !chosen.Any(c => c.EventId == s.EventId))
+                .ExecuteUpdateAsync(set => set.SetProperty(s => s.LineId, line.Id), ct);
             db.Remove(next);
             answer = new([ToResponse(line)], next.Id, false);
             return null;
@@ -553,7 +556,7 @@ public static class ScriptEndpoints
     private static IEnumerable<ScriptVersion> BeyondLimit(List<ScriptVersion> versions) =>
         versions.Where(v => v.Status == ScriptVersionStatus.Replaced).OrderBy(v => v.PublishedAt).Take(versions.Count - MaxVersions).ToList();
 
-    private static async Task<ScriptComparison> Comparison(AppDbContext db, Guid fromVersion, Guid toVersion, CancellationToken ct)
+    internal static async Task<ScriptComparison> Comparison(AppDbContext db, Guid fromVersion, Guid toVersion, CancellationToken ct)
     {
         return new(await InOrder(fromVersion), await InOrder(toVersion));
 

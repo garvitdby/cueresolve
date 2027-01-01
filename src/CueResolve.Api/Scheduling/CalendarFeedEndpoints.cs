@@ -112,6 +112,7 @@ public static class CalendarFeedEndpoints
         var now = DateTimeOffset.UtcNow;
         var oldest = now.AddDays(-DaysBack);
         var name = await db.Organizations.Select(o => o.Name).SingleAsync(ct);
+        var zone = await EventEndpoints.Zone(db, ct);
         // Only what a call sheet needs. Other people, conflicts and reasons must never be added here.
         var rows = await (
             from e in EventEndpoints.CalledTo(db, userId.Value).Where(e => e.EndsAt > oldest)
@@ -136,7 +137,7 @@ public static class CalendarFeedEndpoints
             }).Take(MaxEvents).ToListAsync(ct);
 
         var events = rows.Select(r => new CalendarFileEvent(
-            r.Id, $"{r.Production}: {Name(r.Type)}{(r.Title is null ? "" : $" ({r.Title})")}", EventCall.StartsAt(r.StartsAt, r.CallOffset), r.EndsAt,
+            r.Id, $"{r.Production}: {Name(r.Type)}{(r.Title is null ? "" : $" ({r.Title})")}", EventCall.StartsAt(r.StartsAt, r.CallOffset, zone), r.EndsAt,
             r.Venue is null ? null : r.Address is null ? r.Venue : $"{r.Venue}, {r.Address}", r.Note, r.IsCancelled));
         return Encoding.UTF8.GetBytes(CalendarFile.Write(name, events, now));
     }

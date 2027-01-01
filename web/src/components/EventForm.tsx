@@ -7,7 +7,7 @@ import { api } from '../api/client'
 import { useOrganizations } from '../api/organizations'
 import { canManageProductions, splitProductions, useProduction, useProductions } from '../api/productions'
 import { lastRepeatDay, maxRepeatEvents, repeatDays, weekdayOf } from '../api/repeat'
-import { callsFor, changedTimes, followScenes, inScriptOrder, type Call, type ChosenScene, type Offset } from '../api/sceneCalls'
+import { callsFor, changedTimes, chosenBefore, followScenes, inScriptOrder, type Call, type ChosenScene, type Offset } from '../api/sceneCalls'
 import {
   ConflictError,
   endsNextDay,
@@ -64,6 +64,7 @@ export function EventForm({ organizationId, event, productionId: firstProduction
   const [chosenUnderstudies, setUnderstudies] = useState<boolean>()
   /** People called, taken off or given a time here. Changing the scenes leaves them alone. */
   const [byHand, setByHand] = useState<ReadonlySet<string>>(new Set())
+  const [timedByHand, setTimedByHand] = useState<ReadonlySet<string>>(new Set())
   const calledIds = calls.map(({ contactId }) => contactId)
   const callsChanged = [...calledIds].sort().join() !== saved.calls.map(({ contactId }) => contactId).sort().join()
   const scenesChanged = scenes !== saved.scenes
@@ -83,13 +84,16 @@ export function EventForm({ organizationId, event, productionId: firstProduction
 
   const neededBy = (chosen: ChosenScene[], withUnderstudies: boolean) =>
     casting.data ? callsFor(chosen, casting.data, withUnderstudies) : { calls: [], uncast: [] }
-  // Until someone chooses, they are in when one is already called for these scenes.
-  const main = neededBy(scenes, false)
-  const withUnderstudies =
-    chosenUnderstudies ??
-    neededBy(scenes, true).calls.some(
-      ({ contactId }) => calledIds.includes(contactId) && !main.calls.some((call) => call.contactId === contactId),
-    )
+  // Until someone chooses, they are in when one was called for the scenes of the saved event.
+  const savedMain = neededBy(saved.scenes, false)
+  const savedUnderstudies = neededBy(saved.scenes, true).calls.some(
+    ({ contactId }) =>
+      saved.calls.some((call) => call.contactId === contactId) && !savedMain.calls.some((call) => call.contactId === contactId),
+  )
+  const withUnderstudies = chosenUnderstudies ?? (isSameProduction && savedUnderstudies)
+  const before = isSameProduction
+    ? chosenBefore(saved.calls, neededBy(saved.scenes, savedUnderstudies).calls)
+    : { people: [], times: [] }
   const needed = neededBy(scenes, withUnderstudies)
   const missing = needed.calls.filter(({ contactId }) => !calledIds.includes(contactId))
   const castIds = team.flatMap(({ contactId, department }) => (contactId && department === 'Cast' ? [contactId] : []))
@@ -100,7 +104,15 @@ export function EventForm({ organizationId, event, productionId: firstProduction
     'Someone'
 
   const changeScenes = (chosen: ChosenScene[], understudies: boolean) => {
-    setCalls(followScenes(calls, needed.calls, neededBy(chosen, understudies).calls, byHand))
+    setCalls(
+      followScenes(
+        calls,
+        needed.calls,
+        neededBy(chosen, understudies).calls,
+        new Set([...byHand, ...before.people]),
+        new Set([...timedByHand, ...before.times]),
+      ),
+    )
     setScenes(chosen)
     setUnderstudies(understudies)
   }
@@ -119,6 +131,7 @@ export function EventForm({ organizationId, event, productionId: firstProduction
   }
   const changeTime = (id: string, offset: Offset) => {
     setByHand(new Set([...byHand, id]))
+    setTimedByHand(new Set([...timedByHand, id]))
     setCalls(calls.map((call) => (call.contactId === id ? { ...call, offset } : call)))
   }
 
@@ -205,6 +218,7 @@ export function EventForm({ organizationId, event, productionId: firstProduction
               setScenes(isBack ? saved.scenes : [])
               setUnderstudies(undefined)
               setByHand(new Set())
+              setTimedByHand(new Set())
             }}
             required
             className="field mt-1 w-full font-normal"

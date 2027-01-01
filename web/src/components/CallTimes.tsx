@@ -22,7 +22,7 @@ export function CallTimes({ start, end, calls, needed, nameOf, onTime }: Props) 
       <details>
         <summary className="flex min-h-11 cursor-pointer items-center text-cue underline underline-offset-4">
           Call times
-          {calls.some(({ offset }) => offset !== null) && ` (${calls.filter(({ offset }) => offset !== null).length} not at the start)`}
+          {calls.some(({ offset }) => offset) && ` (${calls.filter(({ offset }) => offset).length} not at the start)`}
         </summary>
         <p className="text-ink-soft">Leave a time empty to call someone for the start.</p>
         <ul className="mt-1 divide-y divide-line border-y border-line">
