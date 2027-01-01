@@ -6,9 +6,9 @@ Updated 2027-01-02. Setup, test and migration commands are in `README.md`.
 - Phases 0 to 4 are live, PRs #1 to #23, each part confirmed by the user, the last on 2027-01-01.
 - Phase 5 slice 5a, inventory (catalogue, photos, CSV import): PR #24 (66fbd80), live 2027-01-01, website version e73bc7cc; the user said all of it worked. Migration `AddInventory`.
 - Phase 5 slice 5b, lending and reservations: built and committed on the branch `phase-5-lending`; not pushed, not live. Migration `AddLending` adds the tables `ItemLoans` and `ItemReservations`.
-- Last tests, 2027-01-02, on 5b, locally: API integration 345/345, unit 212/213 (only `Harmful_files_are_read_quickly`, see Rules), web 120/120, lint, types and format. Tried in headless Edge at 1200 px and 375 px (`lending.mjs`).
+- Last tests, 2027-01-02, on 5b, locally: API integration 348/348, unit 214/215 (only `Harmful_files_are_read_quickly`, see Rules), web 120/120, lint, types and format. Tried in headless Edge at 1200 px and 375 px (`lending.mjs`).
 - Last live check, 2027-01-01: `/api/status` reports 66fbd80 and schema `AddInventory`; every live website file matched the build; signed-out calls (inventory and photos included) get 401, direct API calls 403.
-- Code review findings of 3e, 4a, 4b, 4c and 5a were all fixed; the fixes were not reviewed again.
+- Code review findings of 3e, 4a, 4b, 4c, 5a and 5b were all fixed; the fixes were not reviewed again.
 - Not verified, 5a: the user did not say whether a photo from an iPhone (HEIC) was among what worked.
 - Not verified, Phase 4: the user said all of it worked, but not whether that included a real printer, the WhatsApp button or a real rehearsal.
 - Not verified, show mode: the user said it worked on 2027-01-01, but not which parts they tried; open are a clicker, the screen staying on, a browser that blocks storage, and two saves at once.
