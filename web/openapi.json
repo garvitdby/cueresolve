@@ -5784,6 +5784,153 @@
         }
       }
     },
+    "/api/orgs/{organizationId}/inventory/stock-checks/{checkId}/accept": {
+      "post": {
+        "tags": [
+          "StockCheckEndpoints"
+        ],
+        "operationId": "AcceptStockCheck",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptStockCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockCheckAcceptedResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/inventory/stock-checks/{checkId}": {
+      "delete": {
+        "tags": [
+          "StockCheckEndpoints"
+        ],
+        "operationId": "DeleteStockCheck",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "StockCheckEndpoints"
+        ],
+        "operationId": "GetStockCheck",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockCheckDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/orgs/{organizationId}/inventory/import/preview": {
       "post": {
         "tags": [
@@ -6165,6 +6312,171 @@
         }
       }
     },
+    "/api/orgs/{organizationId}/inventory/stock-checks": {
+      "get": {
+        "tags": [
+          "StockCheckEndpoints"
+        ],
+        "operationId": "ListStockChecks",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StockCheckResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "StockCheckEndpoints"
+        ],
+        "operationId": "StartStockCheck",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartStockCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orgs/{organizationId}/inventory/stock-checks/{checkId}/items/{itemId}": {
+      "put": {
+        "tags": [
+          "StockCheckEndpoints"
+        ],
+        "operationId": "CountItem",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockCountResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/invites/preview": {
       "post": {
         "tags": [
@@ -6246,6 +6558,20 @@
           }
         }
       },
+      "AcceptStockCheckRequest": {
+        "required": [
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockChange"
+            }
+          }
+        }
+      },
       "ActivityAction": {
         "enum": [
           "OrganizationCreated",
@@ -6303,7 +6629,10 @@
           "ItemsLent",
           "ItemsTakenBack",
           "ItemsWrittenOff",
-          "ReservationsChanged"
+          "ReservationsChanged",
+          "StockCheckStarted",
+          "StockCheckAccepted",
+          "StockCheckDeleted"
         ]
       },
       "ActivityPageResponse": {
@@ -7292,6 +7621,44 @@
           },
           "isMember": {
             "type": "boolean"
+          }
+        }
+      },
+      "CountItemRequest": {
+        "required": [
+          "found",
+          "condition",
+          "note",
+          "item",
+          "before"
+        ],
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/ItemCondition"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "item": {
+            "$ref": "#/components/schemas/ShownItem"
+          },
+          "before": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ShownCount"
+              }
+            ]
           }
         }
       },
@@ -10057,6 +10424,73 @@
           }
         }
       },
+      "ShortItemResponse": {
+        "required": [
+          "itemId",
+          "itemName",
+          "reservations"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "reservations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReservationResponse"
+            }
+          }
+        }
+      },
+      "ShownCount": {
+        "required": [
+          "found",
+          "condition",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/ItemCondition"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ShownItem": {
+        "required": [
+          "count",
+          "out",
+          "condition"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "out": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/ItemCondition"
+          }
+        }
+      },
       "SilentPartsRequest": {
         "required": [
           "added",
@@ -10094,6 +10528,25 @@
           }
         }
       },
+      "StartStockCheckRequest": {
+        "required": [
+          "id",
+          "place"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "place": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "StatusResponse": {
         "required": [
           "databaseTime",
@@ -10113,6 +10566,148 @@
             "type": [
               "null",
               "string"
+            ]
+          }
+        }
+      },
+      "StockChange": {
+        "required": [
+          "itemId",
+          "count",
+          "condition"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/ItemCondition"
+          }
+        }
+      },
+      "StockCheckAcceptedResponse": {
+        "required": [
+          "shortItems"
+        ],
+        "type": "object",
+        "properties": {
+          "shortItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortItemResponse"
+            }
+          }
+        }
+      },
+      "StockCheckDetailResponse": {
+        "required": [
+          "check",
+          "counts"
+        ],
+        "type": "object",
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/StockCheckResponse"
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockCountResponse"
+            }
+          }
+        }
+      },
+      "StockCheckResponse": {
+        "required": [
+          "id",
+          "place",
+          "startedOn",
+          "finishedOn",
+          "counted"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "place": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "finishedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "counted": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "StockCountResponse": {
+        "required": [
+          "itemId",
+          "itemName",
+          "expected",
+          "found",
+          "condition",
+          "note",
+          "isOutdated",
+          "change"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "expected": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "found": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/ItemCondition"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isOutdated": {
+            "type": "boolean"
+          },
+          "change": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StockChange"
+              }
             ]
           }
         }
@@ -10588,6 +11183,9 @@
     },
     {
       "name": "ItemPhotoEndpoints"
+    },
+    {
+      "name": "StockCheckEndpoints"
     },
     {
       "name": "ItemImportEndpoints"

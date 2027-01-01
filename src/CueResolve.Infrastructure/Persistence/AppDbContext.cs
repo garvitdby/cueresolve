@@ -47,6 +47,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
     public DbSet<ItemPhoto> ItemPhotos => Set<ItemPhoto>();
     public DbSet<ItemLoan> ItemLoans => Set<ItemLoan>();
     public DbSet<ItemReservation> ItemReservations => Set<ItemReservation>();
+    public DbSet<StockCheck> StockChecks => Set<StockCheck>();
+    public DbSet<StockCount> StockCounts => Set<StockCount>();
     public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
 
     /// <summary>Read by the query filters each time a query runs.</summary>
@@ -296,6 +298,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TenantContext 
                 t.HasCheckConstraint("CK_ItemReservations_Count", "\"Count\" > 0");
                 t.HasCheckConstraint("CK_ItemReservations_Days", "\"ToDay\" >= \"FromDay\"");
             });
+        });
+
+        builder.Entity<StockCheck>().Property(c => c.Place).HasMaxLength(InventoryItem.PlaceMaxLength);
+
+        builder.Entity<StockCount>(count =>
+        {
+            count.Property(c => c.Condition).HasConversion<string>().HasMaxLength(32);
+            count.Property(c => c.ConditionThen).HasConversion<string>().HasMaxLength(32);
+            count.Property(c => c.Note).HasMaxLength(StockCount.NoteMaxLength);
+            count.HasIndex(c => new { c.CheckId, c.ItemId }).IsUnique();
+            count.HasOne<StockCheck>().WithMany().HasForeignKey(c => c.CheckId).OnDelete(DeleteBehavior.Cascade);
+            count.HasOne<InventoryItem>().WithMany().HasForeignKey(c => c.ItemId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<ActivityEntry>(entry =>

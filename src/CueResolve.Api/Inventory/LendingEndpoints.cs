@@ -56,6 +56,8 @@ public record TakeBackRequest(int Out, int Back, int Lost, ItemCondition Conditi
 /// <param name="ShortReservations">After something was lost: reservations there are not enough pieces for.</param>
 public record TakenBackResponse(IReadOnlyList<ReservationResponse> ShortReservations);
 
+public record ShortItemResponse(Guid ItemId, string ItemName, IReadOnlyList<ReservationResponse> Reservations);
+
 /// <param name="Id">Chosen by the page, as for lending.</param>
 public record ReserveRequest(
     Guid Id, int Count, Guid ProductionId, DateOnly FromDay, DateOnly ToDay, IReadOnlyList<Guid> AcceptedConflicts);
@@ -333,6 +335,22 @@ public static class LendingEndpoints
         ];
     }
 
+    /// <summary>Which of these items there are not enough of for everything that is reserved.</summary>
+    internal static async Task<List<ShortItemResponse>> Short(AppDbContext db, IReadOnlyCollection<Guid> itemIds, CancellationToken ct)
+    {
+        var today = Day(DateTimeOffset.UtcNow, await EventEndpoints.Zone(db, ct));
+        var items = await db.InventoryItems
+            .Where(i => itemIds.Contains(i.Id) && db.ItemReservations.Any(r => r.ItemId == i.Id && r.ToDay >= today))
+            .OrderBy(i => i.Name).ThenBy(i => i.Id).Select(i => new { i.Id, i.Name }).ToListAsync(ct);
+        var shortItems = new List<ShortItemResponse>();
+        foreach (var item in items)
+        {
+            var reservations = (await Reservations(db, item.Id, today, ct)).FindAll(r => r.IsShort);
+            if (reservations.Count > 0) shortItems.Add(new(item.Id, item.Name, reservations));
+        }
+        return shortItems;
+    }
+
     private static async Task<List<ReservationResponse>> Reservations(AppDbContext db, Guid itemId, DateOnly today, CancellationToken ct)
     {
         var owned = await db.InventoryItems.Where(i => i.Id == itemId).Select(i => i.Count).SingleOrDefaultAsync(ct);
@@ -387,7 +405,7 @@ public static class LendingEndpoints
         if (note?.Length > ItemLoan.NoteMaxLength) errors["note"] = [$"Use up to {ItemLoan.NoteMaxLength} characters for the note."];
     }
 
-    private static DateOnly Day(DateTimeOffset moment, TimeZoneInfo zone) => DateOnly.FromDateTime(WallClock.FromMoment(moment, zone));
+    internal static DateOnly Day(DateTimeOffset moment, TimeZoneInfo zone) => DateOnly.FromDateTime(WallClock.FromMoment(moment, zone));
 
     private static ProblemHttpResult AlreadySaved() =>
         Refuse("This was already saved, but not as it says here now. Close this and look at what was saved.");

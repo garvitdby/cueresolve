@@ -71,6 +71,10 @@ const sentences: Record<Activity['action'], (entry: Activity) => string> = {
   ItemsTakenBack: () => 'took things back into the inventory',
   ItemsWrittenOff: (entry) => `wrote off ${entry.count} × ${entry.subject} as lost or broken`,
   ReservationsChanged: (entry) => `changed what is reserved for ${entry.productionTitle}`,
+  StockCheckStarted: (entry) => `started a stock check of ${entry.subject ?? 'everything'}`,
+  StockCheckAccepted: (entry) =>
+    `accepted a stock check of ${entry.subject ?? 'everything'}, which changed ${entry.count} ${entry.count === 1 ? 'item' : 'items'}`,
+  StockCheckDeleted: (entry) => `deleted a stock check of ${entry.subject ?? 'everything'}`,
   CallAnswered: (entry) => `entered who is coming to events for ${entry.productionTitle}`,
 }
 

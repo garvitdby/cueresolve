@@ -20,6 +20,8 @@ import { Inventory } from './pages/Inventory'
 import { InventoryItem } from './pages/InventoryItem'
 import { ItemsOut } from './pages/ItemsOut'
 import { Invite } from './pages/Invite'
+import { LabelLink, LabelledItem } from './pages/LabelLink'
+import { Labels } from './pages/Labels'
 import { LazyCalendar } from './pages/LazyCalendar'
 import { MySchedule } from './pages/MySchedule'
 import { NotFound } from './pages/NotFound'
@@ -29,10 +31,13 @@ import { Overview } from './pages/Overview'
 import { Production } from './pages/Production'
 import { Productions } from './pages/Productions'
 import { PublishScript } from './pages/PublishScript'
+import { ScanItem } from './pages/ScanItem'
 import { Script } from './pages/Script'
 import { ScriptVersions } from './pages/ScriptVersions'
 import { SharedCallSheet } from './pages/SharedCallSheet'
 import { ShowMode } from './pages/ShowMode'
+import { StockCheck } from './pages/StockCheck'
+import { StockChecks } from './pages/StockChecks'
 import { Tasks } from './pages/Tasks'
 import { Venues } from './pages/Venues'
 
@@ -69,11 +74,17 @@ createRoot(document.getElementById('root')!).render(
               <Route path="inventory" element={<Inventory />} />
               <Route path="inventory/import" element={<ImportItems />} />
               <Route path="inventory/out" element={<ItemsOut />} />
+              <Route path="inventory/scan" element={<ScanItem />} />
+              <Route path="inventory/labels" element={<Labels />} />
+              <Route path="inventory/label/:code" element={<LabelledItem />} />
+              <Route path="inventory/stock-checks" element={<StockChecks />} />
+              <Route path="inventory/stock-checks/:checkId" element={<StockCheck />} />
               <Route path="inventory/:itemId" element={<InventoryItem />} />
               <Route path="people" element={<People />} />
               <Route path="contacts" element={<Contacts />} />
               <Route path="contacts/import" element={<ImportContacts />} />
             </Route>
+            <Route path="i/:compactId/:code" element={<LabelLink />} />
             <Route path="call-sheet" element={<SharedCallSheet />} />
             <Route path="invite" element={<Invite />} />
             <Route path="*" element={<NotFound />} />

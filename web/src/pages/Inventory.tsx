@@ -28,11 +28,6 @@ export function Inventory() {
         <h2 id="inventory" className="text-xl font-bold">
           Inventory
         </h2>
-        {canLendItems(role) && data.some(({ out }) => out > 0) && (
-          <Link to="out" className="inline-flex min-h-11 items-center font-semibold text-cue underline underline-offset-4">
-            See what is out
-          </Link>
-        )}
         {canEdit && (
           <div className="flex flex-wrap gap-3">
             <Link to="import" className="inline-flex min-h-11 items-center rounded border border-ink-soft bg-sheet px-4 font-semibold">
@@ -42,6 +37,20 @@ export function Inventory() {
           </div>
         )}
       </div>
+      {data.length > 0 && canLendItems(role) && (
+        <div className="mt-2 flex flex-wrap gap-x-6">
+          {[
+            ['scan', 'Scan a label'],
+            ['out', 'See what is out'],
+            ['stock-checks', 'Stock check'],
+            ['labels', 'Print labels'],
+          ].map(([to, label]) => (
+            <Link key={to} to={to} className="inline-flex min-h-11 items-center font-semibold text-cue underline underline-offset-4">
+              {label}
+            </Link>
+          ))}
+        </div>
+      )}
       {data.length === 0 ? (
         <p className="mt-3 max-w-prose">
           {canEdit

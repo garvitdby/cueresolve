@@ -71,6 +71,7 @@ public static class ItemEndpoints
 
         items.MapItemPhotoEndpoints(managed);
         items.MapLendingEndpoints(managed);
+        items.MapStockCheckEndpoints(managed);
         managed.MapItemImportEndpoints();
     }
 
