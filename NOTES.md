@@ -3,24 +3,27 @@
 Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 
 ## Done
-- Phases 0, 1 and 2, and Phase 3 parts 3a (scripts), 3b (casting), 3c (cues) and 3d (new versions keep the cues), PRs #1 to #19: live, each confirmed by the user, the last on 2027-01-01. 3a was confirmed with short test scripts, not a full real one.
-- Phase 3 part 3e, show mode: PR #20 (b907950), live 2027-01-01, website version 1edf16ec; the user tried it and reported on 2027-01-01 that it worked, which ends Phase 3. Only the website changed. The eleven code review findings were fixed; the fixes were not reviewed again.
-- Last tests, 2027-01-01, on 3e: web 97/97, lint, types and build passed locally; CI passed on PR #20 and on `main` at b907950. Last full local run, on 3d: unit 184/185 (only `Harmful_files_are_read_quickly`, see Rules), API integration 280/280; CI passed on PR #19 and on `main` at 5345e68.
-- Phase 4 slice 4a, scene-based calls: built and committed 2027-01-01 PR #21 (679fead), live 2027-01-01, website version 41389bc2; confirmed by the user 2027-01-01. Migration `AddSceneCalls` adds a nullable column and the table `EventScenes`. The thirteen code review findings were fixed; the fixes were not reviewed again. Passed locally: web 103/103, lint, types, build, format, unit 189/189, API integration 294/294. Tried in local headless Edge at 1200 px and 375 px.
-- Phase 4 slice 4b, call sheets, sharing and answers: PR #22 (1cc0461), live 2027-01-01, website version 5f9d901c; confirmed by the user 2027-01-01. Migration `AddCallSheets` adds two nullable columns to `EventCalls` and the table `CallSheetLinks`. The seven code review findings were fixed; the fixes were not reviewed again. Passed locally: web 106/106, lint, types, build, API integration 307/307, unit 196/197 (only `Harmful_files_are_read_quickly`, on battery, see Rules). CI passed on PR #22 and on `main`, with all 197 unit tests. Tried in local headless Edge at 1200 px and 375 px, signed out, and as an A4 PDF with 49 people and Hindi names. Not verified: a real phone, a real printer, WhatsApp itself.
-- Phase 4 slice 4c, attendance and reports: PR #23 (5eed3f0), live 2027-01-01, website version 85ded863; confirmed by the user 2027-01-01, which closes Phase 4. CI passed on the PR and on `main` (unit 202/202, integration 318/318). Migration `AddReports` adds two nullable columns to `EventCalls` and the tables `RehearsalReports` and `ReportNotes`. The fifteen code review findings were fixed; the fixes were not reviewed again. Tried in local headless Edge at 1200 px and 375 px, without a connection, with two people writing at once, and as an A4 PDF. Not verified: a real phone during a real rehearsal.
-- Phase 5 slice 5a, inventory: built and committed 2027-01-01 on the branch `phase-5-catalogue`; pushed with a pull request into `main`, not merged, not live. Passed locally: web 116/116, lint, types, build, format, API integration 331/331, unit 207/208 (only `Harmful_files_are_read_quickly`, see Rules). Migration `AddInventory` adds the tables `InventoryItems` and `ItemPhotos`. The four code review findings were fixed; the fixes were not reviewed again. Tried in local headless Edge at 1200 px and 375 px, with a 4000 x 3000 sideways photo. Not verified: a photo from a real phone camera, above all an iPhone's HEIC.
-- Show mode was tried in local headless Edge with the web server switched off (reload and new tab), at 1200 px and 375 px, with 3,000 lines, a new version arriving mid-show, a turned screen, a second person on the device, and after signing out.
-- Last live check, 2027-01-01: `/api/status` reports 5eed3f0 and schema `AddReports`; every live website file matched the build; signed-out calls get 401, direct API calls 403. About an hour after the merge the API first answered 502 and recovered by itself within minutes, most likely Render waking up (not confirmed in Render's logs).
-- Not verified, show mode: a real phone, a clicker, the screen staying on, a browser that blocks storage, two saves at once.
+- Phases 0 to 4 are live, PRs #1 to #23, each part confirmed by the user, the last on 2027-01-01. Website version 85ded863.
+- Phase 5 slice 5a, inventory (catalogue, photos, CSV import): PR #24, branch `phase-5-catalogue`, open and mergeable on 2027-01-01; not merged, not live. Migration `AddInventory` adds the tables `InventoryItems` and `ItemPhotos`.
+- Last tests, 2027-01-01: CI passed on PR #24 (unit 208/208, API integration 331/331, web and secrets). Locally also web 116/116, lint, types, build and format; unit 207/208 (only `Harmful_files_are_read_quickly`, see Rules).
+- Last live check, 2027-01-01: `/api/status` reports 5eed3f0 and schema `AddReports`; every live website file matched the build; signed-out calls get 401, direct API calls 403.
+- Code review findings of 3e, 4a, 4b, 4c and 5a were all fixed; the fixes were not reviewed again.
+- Not verified, 5a: a photo from a real phone camera, above all an iPhone's HEIC.
+- Not verified, Phase 4: the user said all of it worked, but not whether that included a real printer, the WhatsApp button or a real rehearsal.
+- Not verified, show mode: the user said it worked on 2027-01-01, but not which parts they tried; open are a clicker, the screen staying on, a browser that blocks storage, and two saves at once.
+- Not verified, script import: confirmed with short test scripts; the user was asked on 2027-01-01 to import one full English and one full Hindi script and answered only "it worked".
 - Not verified, older: staying signed in after an API restart on the live site (checked locally only, with a stand-in for Google); the event form's link to Productions when none is in progress (PR #8) and the fix that refreshes an out-of-date cues page after a refusal (PR #18, no test either) have not been seen in a browser.
 
 ## Next
-1. Phase 5, slice 5a: merge the pull request of `phase-5-catalogue` and deploy, each after the user's OK. Then 5b lending, 5c labels and stock check, 5d scene needs. The plan is under Sources.
-2. Around 2027-01-07: the user checks Neon's compute hours in its dashboard (asked 2026-12-30). If phone calendars use too much, lengthen the hour in `CalendarFeedCache`.
+1. Ask the user whether to merge PR #24 (it changes the production database). After the merge check `commit` in `/api/status`, build the website, and ask again before deploying it once CI on `main` has passed. Then compare the live files with the build and let the user try it, with a photo from a real phone.
+2. Then 5b lending and reservations, 5c labels, scanning and stock check, 5d scene needs, each on its own branch, with its own PR, `/code-review` and live check. Details are in the Phase 5 plan (see Sources).
+3. Before building 5c, test that the npm package `qr` both draws and reads codes from a phone photo; if not, `barcode-detector` reads them. 5c needs the user to try a printed label with a real phone.
+4. Around 2027-01-07: the user checks Neon's compute hours in its dashboard (asked 2026-12-30). If phone calendars use too much, lengthen the hour in `CalendarFeedCache`.
 
 ## Open decisions
 - Is the site faster on the phone with mobile data than on Wi-Fi? Asked 2026-12-28, not answered; it shows whether the slow Cloudflare route (see Hosting settings) is specific to the home connection.
+- Merge PR #24 into `main`? Not asked yet; the user approved only pushing it and opening the PR.
+- Is "Keep my email addresses private" on in the user's GitHub settings (Settings, Emails)? Asked 2027-01-01, not answered.
 
 ## Decisions made in chat
 - Name: CueResolve. Site: `https://cueresolve.garvitdubey.me`. API: `https://cueresolve-api.onrender.com`. Repo: `garvitdby/cueresolve`, public.
@@ -39,7 +42,7 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 - Slice 5 (2026-12-30, plan approved): every member sees all tasks; admins, production managers and stage managers edit them; the assigned person changes only the status. Only people in the production's team can be assigned. Left out: dragging cards, reminders, comments, attachments. Released as 5a and 5b.
 - Phase 3 (2026-12-31, plan approved): every member reads the published script; admins, production managers and stage managers import, correct, cast and add cues, and only they see drafts. Word and PDF files are not read (people paste the text). Old Hindi fonts get a warning, no conversion. Show mode runs on one device at a time. Never commit a user's own script: the repository is public.
 - Phase 4 (2027-01-01, plan approved): a chosen scene may have a start time; people are called for their first scene, and any time can be changed by hand. Only signed-in people confirm or decline; managers can answer for others. Attendance and reports are for the three manager roles only. The shared call sheet shows full names, never phone numbers, and its link expires after the event.
-- Phase 5 (2027-01-01, plan approved): identical things are one entry with a count and one label; the three manager roles edit items, crew also lend, take back and do the stock check, every member looks; each scene has a needs list, and a need without an item is still missing; one photo per item. Only people who can lend see who has an item; crew lend only to the production's team. The shared call sheet link does not change.
+- Phase 5 (2027-01-01, plan approved): identical things are one entry with a count and one label; the three manager roles edit items, crew also lend, take back and do the stock check, every member looks; each scene has a needs list, and a need without an item is still missing; one photo per item. Only people who can lend see who has an item; crew lend only to the production's team. The shared call sheet link does not change. Left out: prices, reminders, photos on shared links, scanning without a connection, numbers for identical pieces, and costume measurements, which are private and need a talk with a pilot group.
 - Activity log: only admins and production managers see it, and entries are kept for one year.
 
 ## Technical decisions
@@ -99,7 +102,7 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 - Reports open with the earliest call and are closed for cancelled events; clearing attendance always works. An event with attendance or a report cannot move to a later day that has not come, or to another production. A corrected date takes the actual times along.
 - Changes to a report or note send what the field said when the edit began, and get a 409 if it says something else now. Unsaved report text is in `drafts.ts`, in memory only, because it can mention injuries; signing out clears it.
 - Attendance taps are saved one after the other per person (`scope`), so the last one wins. Without a connection React Query holds them back, and the page says so.
-- Inventory: an item's four-character `Code` is for labels and typing; it is random, unique in the organization and never changes. Photos are two JPEGs made in the browser (`shrinkPhoto.ts`, about 110 KB and 12 KB) in the table `ItemPhotos`; a new photo gets a new id, so browsers keep them. The planned `IFileStore` was left out, because it would have one implementation.
+- Inventory: an item's four-character `Code` is for labels and typing; it is random, unique in the organization and never changes. Photos are two JPEGs made in the browser (`shrinkPhoto.ts`, about 110 KB and 12 KB) in the table `ItemPhotos`; a new photo gets a new id, so browsers keep them. The planned `IFileStore` was left out, because it would have one implementation. At most 500 photos (about 55 MB) and 2,000 items per organization; look at the photo limit again if many groups join, because Neon's storage is shared.
 - Photo requests have their own rate limit (`RateLimits.Photos`), because one list asks for hundreds.
 - Both CSV imports share `CsvSheet.cs` and `CsvImport.tsx`. "Number" and "संख्या" are not read as counts, because they often head serial numbers.
 - From/to edits share `StaleEdits.cs`.
@@ -117,7 +120,7 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 
 ## Hosting settings
 - **Render:** web service `cueresolve-api`, Docker, health check path `/health`. Free instance type, confirmed by the user 2026-12-26. Region Singapore, same as Neon. It sleeps when idle, but was still awake after 16 and 25 idle minutes on 2026-12-23, so allow hours when testing a cold start; waking took about 35 seconds. On 2026-12-29 the site answered 502 several times before the first good reply, most likely while the API was waking; wait a minute and retry before suspecting the code. Variables: `ConnectionStrings__Default`, `Proxy__Secret`, `Google__ClientId`, `Google__ClientSecret`. A merge into `main` redeploys the API automatically (seen 2026-12-26, about a minute); the website is deployed by hand.
-- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #23 switched over normally.
+- **Check that new API code is really live before deploying the website.** On 2026-12-28 Render showed the merge deploy as Live, but the old code kept answering for over 10 minutes; Manual Deploy > Clear build cache & deploy fixed it. Cause unknown. Compare `commit` in `/api/status` with the merge commit (from Render's `RENDER_GIT_COMMIT`). `schemaVersion` cannot tell, because old code reads it from the same database. The merges of PR #4 to #23 switched over normally. An hour after the merge of #23 the API answered 502 and recovered within minutes, most likely waking up.
 - For a minute or two after a website deploy, some requests still get the previous version, and new asset paths return the old index.html. Check again before suspecting the deploy.
 - **Render values must have no quotes around them.** Quotes most likely caused the failed first deploy ("Format of the initialization string", index 178).
 - **Postgres extension:** the calendar needs `btree_gist`; it is installed in production by the `AddSchedule` migration.
@@ -133,8 +136,8 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 - Plan for Phase 2 slice 4: `~/.claude/plans/cueresolve-phase-2-slice-4-my-schedule.md` (outside the repo).
 - Plan for Phase 2 slice 5: `~/.claude/plans/cueresolve-phase-2-slice-5-tasks.md` (outside the repo), approved 2026-12-30.
 - Plan for Phase 3: `~/.claude/plans/cueresolve-phase-3-script-prompt-book.md` (outside the repo), approved 2026-12-31. Built differently from it: there is no `Script`, `Scene` or `Character` table yet. A scene is its heading line and a speaker is a name on lines; `Character` came with 3b and belongs to the production.
-- Plan for Phase 5: `~/.claude/plans/cueresolve-phase-5-inventory.md` (outside the repo), approved 2027-01-01.
 - Plan for Phase 4: `~/.claude/plans/it-worked-now-continue-snuggly-quiche-of-7b1057ee-df39-43fb-8d5a-ff791823c127.md` (outside the repo), approved 2027-01-01.
+- Plan for Phase 5: `~/.claude/plans/cueresolve-phase-5-inventory.md` (outside the repo), approved 2027-01-01. Built differently from it: no `IFileStore`.
 - `.env.local`: Neon CLI credentials for the **production** branch. The .NET app does not read it.
 - `.env.render`: the connection string for Render, tested against Neon from this PC.
 - `.env.proxy`: the proxy secret. All three `.env.*` files are git-ignored; never print their values.
@@ -144,7 +147,7 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 - Local dev database (Docker container `cueresolve-db-1`, running on 2027-01-01; otherwise start Docker Desktop, then `docker compose up -d --wait`): held, when last used, test data, including the organizations "Rangmanch", "Productions Test" and "अस्मिता Theatre Group", and six "Calendar check …" ones made by the 2026-12-29 browser checks. Their admin, the stand-in user "Asha", can administer at most 10.
 
 ## Later follow-ups
-- Before Phase 6: the user finds 1-3 theatre groups; early contact can shape Phase 4.
+- Before Phase 6: the user finds 1-3 theatre groups; early contact can shape Phase 5.
 - Phase 6 gate: fix the top pilot issues before starting ticketing; if pilots don't want ticketing, build what they ask for.
 - Phase 7: needs a Razorpay test account. Live payments stay off until the user approves and an organizer finishes gateway onboarding. SignalR must work through the proxy.
 - Before the pilot: publish the Google consent screen. Uploading a logo there would trigger Google's verification.
@@ -153,7 +156,8 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 
 ## Rules
 - One phase at a time, each on its own feature branch. A phase ends when build and tests pass and the user has tried it.
-- Ask before pushing to `main` or deploying.
+- Push, merge and deploy each need the user's OK; one OK covers only that step.
+- Merge with `gh pr merge <number> --merge --match-head-commit <commit> --author-email "$(git config user.email)"`, so that the merge commit has the no-reply address too.
 - Zero cost: no paid APIs or add-ons. No payment card on Render: without one, passing 5 GB a month suspends the service instead of billing.
 - Never commit `.env*` files or secrets.
 - Commit with the GitHub no-reply address (already set for this repo), not the user's real one.
@@ -161,8 +165,8 @@ Updated 2027-01-01. Setup, test and migration commands are in `README.md`.
 - Migrations run when the API starts, so merging into `main` changes the production database.
 - New required production settings must be saved in Render before the merge, or the API will not start.
 - Run suites that don't depend on each other side by side (unit, integration, web tests, lint, build) after one `dotnet build`; stop a locally running API first, because it locks the build files.
-- `Harmful_files_are_read_quickly` has a 5-second limit and fails now and then with about 7 on this laptop on battery (2026-12-31, and 2027-01-01 also when run alone), but passed later and in CI. Run the unit tests on their own before suspecting the importer.
+- `Harmful_files_are_read_quickly` has a 5-second limit and often fails on this laptop on battery (8 to 21 seconds on 2027-01-01, also alone), but passed in CI on PRs #22 to #24. Let CI decide before suspecting the importer.
 - CI runs only on pull requests and pushes to `main`, so open a PR to test a branch. It starts with `dotnet format --verify-no-changes`, which failed PRs #9 and #13 at first; run it before pushing. On Windows it also reports every file with LF line endings, and filtering that noise hid the real errors on PR #13: commit, then run it in a fresh `git clone -c core.autocrlf=false -c core.eol=lf` outside the repo with `end_of_line = lf` set, or let CI decide.
 
 ## Known bugs
-- None in the app. The merge commits of PRs #1 to #21 on GitHub carry the user's real email address, because GitHub makes them. PR #22 was merged with `--author-email` set to the no-reply address, which works since 2027-01-01; keep doing that.
+- None
