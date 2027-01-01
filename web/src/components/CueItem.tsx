@@ -1,15 +1,6 @@
-import { cueTypeNames, describePlace, type Cue, type CueType } from '../api/cues'
+import { cueTypeNames, describePlace, type Cue } from '../api/cues'
 import type { ScriptLine } from '../api/scripts'
-
-/** The name is always written too, so nothing depends on seeing the colour. */
-const tapes: Record<CueType, string> = {
-  Light: 'border-l-tape-yellow',
-  Sound: 'border-l-tape-pink',
-  Prop: 'border-l-tape-green',
-  Entrance: 'border-l-cue',
-  Exit: 'border-l-ink',
-  Other: 'border-l-ink-soft',
-}
+import { tapes } from './tapes'
 
 const action = 'min-h-11 min-w-11 shrink-0 font-semibold text-cue underline underline-offset-4'
 

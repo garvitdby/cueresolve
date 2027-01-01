@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { Layout } from './components/Layout'
 import './index.css'
 import { Availability } from './pages/Availability'
@@ -24,6 +25,7 @@ import { Productions } from './pages/Productions'
 import { PublishScript } from './pages/PublishScript'
 import { Script } from './pages/Script'
 import { ScriptVersions } from './pages/ScriptVersions'
+import { ShowMode } from './pages/ShowMode'
 import { Tasks } from './pages/Tasks'
 import { Venues } from './pages/Venues'
 
@@ -34,6 +36,8 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
+          {/* Outside the layout, because it must open without a network and with nobody signed in any more. */}
+          <Route path="show/:orgId/:productionId" element={<ErrorBoundary path="show"><ShowMode /></ErrorBoundary>} />
           <Route element={<Layout />}>
             <Route index element={<Home />} />
             <Route path="orgs/:orgId" element={<Organization />}>

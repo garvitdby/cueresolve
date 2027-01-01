@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
+import { deleteAllShows } from '../api/offline'
 import { useSession } from '../api/useSession'
 
 export function AccountMenu() {
@@ -11,7 +12,10 @@ export function AccountMenu() {
       if (!response.ok) throw new Error('Sign out failed')
     },
     // Drop everything the last person could see, not just their session.
-    onSuccess: () => queryClient.resetQueries(),
+    onSuccess: async () => {
+      await deleteAllShows().catch(() => undefined)
+      await queryClient.resetQueries()
+    },
   })
 
   if (!user) return null

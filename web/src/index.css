@@ -26,6 +26,18 @@
 }
 
 @layer base {
+  /* Show mode runs beside the stage in the dark, so nothing in it may light up the room. */
+  :root.show {
+    color-scheme: dark;
+    --color-floor: #0b0d12;
+    --color-sheet: #171b24;
+    --color-ink: #e8ebf2;
+    --color-ink-soft: #a3adc2;
+    --color-line: #343c4d;
+    --color-cue: #8fb0ff;
+    --color-danger: #ff8fb0;
+    --color-tape-green: #6fd3a4;
+  }
   body {
     @apply bg-floor font-sans text-ink antialiased;
   }
@@ -33,4 +45,9 @@
     outline: 3px solid var(--color-cue);
     outline-offset: 2px;
   }
+}
+
+/* Outside the layers, to win over the dialog's own backdrop, which is light here. */
+:root.show dialog::backdrop {
+  background: rgb(0 0 0 / 0.7);
 }

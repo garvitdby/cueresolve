@@ -100,6 +100,12 @@ export function Cues() {
         <Link to={`/orgs/${organizationId}/productions/${productionId}/script`} className={link}>
           Read the script
         </Link>
+        {section && (
+          // A page load of its own, because only then can the browser keep it for later without a network.
+          <a href={`/show/${organizationId}/${productionId}`} className={link}>
+            Show mode
+          </a>
+        )}
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <h2 id="cues" tabIndex={-1} className="text-xl font-bold">
